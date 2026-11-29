@@ -11,6 +11,8 @@ export const rewardsSettingsSchema = z.object({
 }).strict();
 export type RewardsSettings = z.infer<typeof rewardsSettingsSchema>;
 export const defaultRewardsSettings = rewardsSettingsSchema.parse({});
+// Keep previously shared codes valid alongside the shorter word-and-number format.
+export const referralCodePattern = /^(?:[A-Z]{4}[2-9]{4}|DT[A-F0-9]{12})$/i;
 export function rechargeDiscountPaise(months: number, originalPaise: number, settings = defaultRewardsSettings) {
   return settings.enabled ? Math.min(originalPaise, months === 6 ? settings.rechargeSixMonthPaise : months === 12 ? settings.rechargeTwelveMonthPaise : 0) : 0;
 }

@@ -63,6 +63,7 @@ it('serializes concurrent awards against the monthly cap', async () => {
 });
 it('assigns a stable referral code and makes signup attribution immutable', async () => {
   fixture.records.delete('server_referrals/customer'); const code = await ensureReferralCode('referrer');
+  expect(code).toMatch(/^[A-Z]{4}[2-9]{4}$/);
   expect(await ensureReferralCode('referrer')).toBe(code);
   await applyReferral('customer', code); await applyReferral('customer', code);
   expect(fixture.records.get('server_referrals/customer')).toMatchObject({ recharge: 'pending', connection: 'pending', code });
@@ -71,6 +72,17 @@ it('assigns a stable referral code and makes signup attribution immutable', asyn
 it('rejects referral attribution for established accounts', async () => {
   fixture.users.get('customer').metadata.creationTime = '2020-01-01T00:00:00Z';
   await expect(applyReferral('customer', 'DT000000000000')).rejects.toThrow('creating an account');
+});
+it('keeps old shared referral codes working and resolves short-code collisions without reassigning an owner', async () => {
+  fixture.records.delete('server_referrals/customer');
+  const first = await ensureReferralCode('referrer');
+  fixture.records.delete('server_referral_customers/referrer');
+  fixture.records.set(`server_referral_codes/${first}`, { uid: 'another-owner' });
+  const replacement = await ensureReferralCode('referrer'); expect(replacement).not.toBe(first);
+  expect(fixture.records.get(`server_referral_codes/${first}`).uid).toBe('another-owner');
+  fixture.records.set('server_referral_codes/DT123456ABCDEF', { uid: 'referrer' });
+  await applyReferral('customer', 'dt123456abcdef');
+  expect(fixture.records.get('server_referrals/customer').referrerUid).toBe('referrer');
 });
 it('calculates discounts for exact 6/12-month terms, preserves face value and never discounts custom terms', () => {
   expect(rechargeDiscountPaise(6, 100000)).toBe(3000); expect(rechargeDiscountPaise(12, 200000)).toBe(6000);

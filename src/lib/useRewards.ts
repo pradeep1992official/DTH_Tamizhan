@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { defaultRewardsSettings, rewardsSettingsSchema } from './rewards';
+import { defaultRewardsSettings, rewardsSettingsSchema, referralCodePattern } from './rewards';
 import { paymentAuthHeaders } from './paymentAuth';
 let cachedSettings: { value: typeof defaultRewardsSettings; at: number } | undefined;
 let pendingSettings: Promise<typeof defaultRewardsSettings> | undefined;
@@ -23,7 +23,7 @@ export function useRewardsSettings() {
 }
 const referralKey = 'dth:signup-referral';
 export function savedReferralCode() {
-  try { const fromLink = new URLSearchParams(window.location.search).get('ref'); if (fromLink && /^DT[A-F0-9]{12}$/i.test(fromLink)) localStorage.setItem(referralKey, fromLink.toUpperCase()); return localStorage.getItem(referralKey) ?? ''; } catch { return ''; }
+  try { const fromLink = new URLSearchParams(window.location.search).get('ref'); if (fromLink && referralCodePattern.test(fromLink)) localStorage.setItem(referralKey, fromLink.toUpperCase()); return localStorage.getItem(referralKey) ?? ''; } catch { return ''; }
 }
 export function saveReferralCode(code: string) { try { if (code.trim()) localStorage.setItem(referralKey, code.trim().toUpperCase()); else localStorage.removeItem(referralKey); } catch {} }
 export async function applySavedReferral() {

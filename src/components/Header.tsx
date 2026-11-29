@@ -1,6 +1,6 @@
 import { clientRechargeEnabled } from '../lib/rechargeFeature';
 import { Link } from 'react-router-dom';
-import { WhatsappLogo } from '@phosphor-icons/react';
+import { WhatsappLogo, House, Lightning, SquaresFour, Television, Lifebuoy, Wrench, Translate } from '@phosphor-icons/react';
 import { BUSINESS_DETAILS } from '../lib/trustContent';
 import React, { useState, useRef, useEffect } from 'react';
 import {
@@ -326,17 +326,19 @@ export const Header: React.FC<HeaderProps> = ({
 
       {/* Mobile Navigation Tab Bar */}
       <nav id="header-mobile-navigation" aria-label={t.uiMainNavigation} className={`mobile-navigation header-mobile-menu ${isMobileMenuOpen ? 'is-open' : ''}`}>
-        <Link to="/" onClick={() => setIsMobileMenuOpen(false)} aria-current={activeTab === 'home' ? 'page' : undefined}>{currentLang === 'ta' ? 'முகப்பு' : 'Home'}</Link>
-        <button type="button" className="mobile-account-shortcut" onClick={() => { setIsMobileMenuOpen(false); setIsProfileDropdownOpen(true); }}>{firstName ? `Hi, ${firstName}` : t.uiAccount}</button>
+        <Link to="/" onClick={() => setIsMobileMenuOpen(false)} aria-current={activeTab === 'home' ? 'page' : undefined}><House size={20} aria-hidden="true" />{currentLang === 'ta' ? 'முகப்பு' : 'Home'}</Link>
+        {recharge && <Link to="/recharge" onClick={() => setIsMobileMenuOpen(false)} aria-current={activeTab === 'recharge' ? 'page' : undefined}><Lightning size={20} aria-hidden="true" />{t.navRecharge}</Link>}
+        {recharge && <Link to="/plans" onClick={() => setIsMobileMenuOpen(false)} aria-current={activeTab === 'plans' ? 'page' : undefined}><SquaresFour size={20} aria-hidden="true" />{t.navPlans}</Link>}
+        <Link to="/new-connection" onClick={() => setIsMobileMenuOpen(false)} aria-current={activeTab === 'new-connection' ? 'page' : undefined}><Television size={20} aria-hidden="true" />{t.ncNav}</Link>
+        <Link to="/service-request" onClick={() => setIsMobileMenuOpen(false)} aria-current={activeTab === 'help' ? 'page' : undefined}><Wrench size={20} aria-hidden="true" />{currentLang === 'ta' ? 'சேவை கோரிக்கை' : 'Service Request'}</Link>
+        <Link className="mobile-help-link" to="/help" onClick={() => setIsMobileMenuOpen(false)}><Lifebuoy size={20} aria-hidden="true" />{currentLang === 'ta' ? 'உதவி' : 'Help & support'}</Link>
+        <div className="mobile-language-footer"><span><Translate size={18} aria-hidden="true" />{t.uiLanguage}</span>
         <div className="header-language mobile-language" role="group" aria-label={t.uiLanguage}>
           <button type="button" lang="ta" aria-pressed={currentLang === 'ta'} onClick={() => onLanguageChange('ta')}>தமிழ்</button>
           <span aria-hidden="true">|</span>
           <button type="button" lang="en" aria-pressed={currentLang === 'en'} onClick={() => onLanguageChange('en')}>EN</button>
         </div>
-        {recharge && <Link to="/recharge" onClick={() => setIsMobileMenuOpen(false)} aria-current={activeTab === 'recharge' ? 'page' : undefined}>{t.navRecharge}</Link>}
-        {recharge && <Link to="/plans" onClick={() => setIsMobileMenuOpen(false)} aria-current={activeTab === 'plans' ? 'page' : undefined}>{t.navPlans}</Link>}
-        <Link to="/new-connection" onClick={() => setIsMobileMenuOpen(false)} aria-current={activeTab === 'new-connection' ? 'page' : undefined}>{t.ncNav}</Link>
-        <Link to="/service-request" onClick={() => setIsMobileMenuOpen(false)} aria-current={activeTab === 'help' ? 'page' : undefined}>{currentLang === 'ta' ? '\u0b9a\u0bc7\u0bb5\u0bc8 \u0b95\u0bcb\u0bb0\u0bbf\u0b95\u0bcd\u0b95\u0bc8' : 'Service Request'}</Link>
+        </div>
       </nav>
       <div id="mobile-assistance-control" className="mobile-assistance-slot" />
     </header>

@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { getAuth } from 'firebase-admin/auth';
 import type { Transaction } from 'firebase-admin/firestore';
 import { getAdminFirestore } from '../middleware/auth';
-import { rewardsSettingsSchema, referralMonth } from '../../src/lib/rewards';
+import { rewardsSettingsSchema, referralMonth, referralCodePattern } from '../../src/lib/rewards';
 import { prepareWalletMovement } from './wallet';
 
 export const rewardHash = (s: string) => createHash('sha256').update(s).digest('hex');
@@ -11,14 +11,26 @@ export async function readRewardsSettings() {
   return rewardsSettingsSchema.parse(snapshot.data()?.settings ?? {});
 }
 export async function ensureReferralCode(uid: string) {
-  const db = getAdminFirestore(); const code = `DT${rewardHash(uid).slice(0, 12).toUpperCase()}`;
-  const ref = db.doc(`server_referral_codes/${code}`);
-  await db.runTransaction(async tx => { const existing = await tx.get(ref); if (existing.exists && existing.data()?.uid !== uid) throw new Error('Referral code unavailable.'); if (!existing.exists) tx.create(ref, { uid, code, createdAt: new Date().toISOString() }); });
-  return code;
+  const words = ['STAR', 'MOON', 'GOLD', 'BLUE', 'MINT', 'ROSE', 'JADE', 'RUBY', 'PEAR', 'LIME', 'KIWI', 'PLUM', 'DOVE', 'SWAN', 'DEER', 'LION', 'BEAR', 'WOLF', 'FROG', 'FISH', 'TREE', 'LEAF', 'PALM', 'PINE', 'RAIN', 'SNOW', 'WIND', 'WAVE', 'SAND', 'ROCK', 'LAKE', 'HILL'];
+  const db = getAdminFirestore(); const owner = db.doc(`server_referral_customers/${uid}`);
+  for (let attempt = 0; attempt < 64; attempt++) {
+    const digest = createHash('sha256').update(`${uid}:${attempt}`).digest();
+    const candidate = words[digest[0] % words.length] + [...digest.subarray(1, 5)].map(byte => String(2 + byte % 8)).join('');
+    const code = await db.runTransaction(async tx => {
+      const saved = await tx.get(owner); if (saved.exists) return saved.data()!.code as string;
+      const ref = db.doc(`server_referral_codes/${candidate}`); const existing = await tx.get(ref);
+      if (existing.exists && existing.data()?.uid !== uid) return null;
+      const at = new Date().toISOString();
+      if (!existing.exists) tx.create(ref, { uid, code: candidate, createdAt: at });
+      tx.create(owner, { uid, code: candidate, createdAt: at }); return candidate;
+    });
+    if (code) return code;
+  }
+  throw new Error('Referral code unavailable. Please retry.');
 }
 export async function applyReferral(uid: string, rawCode: string) {
   const code = rawCode.trim().toUpperCase();
-  if (!/^DT[A-F0-9]{12}$/.test(code)) throw new Error('Enter a valid referral code.');
+  if (!referralCodePattern.test(code)) throw new Error('Enter a valid referral code.');
   const account = await getAuth().getUser(uid);
   const createdAt = Date.parse(account.metadata.creationTime);
   if (!Number.isFinite(createdAt) || Date.now() - createdAt > 24 * 3600000) throw new Error('Referral codes can only be applied when creating an account.');
