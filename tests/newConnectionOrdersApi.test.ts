@@ -5,10 +5,11 @@ import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { seedCatalog } from './fixtures/newConnectionCatalog';
 import { advanceQuote, calculateNewConnectionPrice, installationDateBounds, type BookingInput, type NewConnectionOrder } from '../src/lib/newConnectionOrders';
 import { compatibleEquipment, visibleCatalog } from '../src/lib/newConnectionBrowse';
+import { applyBookingWallet } from '../src/lib/newConnectionPricing';
 
 const f = vi.hoisted(() => ({ records: new Map<string, any>(), tail: Promise.resolve(), catalog: null as any, catalogRead: vi.fn(), create: vi.fn(), getStatus: vi.fn(), verify: vi.fn(), enabled: true }));
 const snapshot = (path: string) => ({ exists: f.records.has(path), data: () => structuredClone(f.records.get(path)) });
-const ref = (path: string) => ({ path, get: async () => snapshot(path), set: async (value: unknown, options?: any) => { f.records.set(path, options?.merge ? { ...f.records.get(path), ...(value as any) } : value); } });
+const ref = (path: string): any => ({ path, collection: (name: string) => ({ doc: (id: string) => ref(`${path}/${name}/${id}`) }), get: async () => snapshot(path), set: async (value: unknown, options?: any) => { f.records.set(path, options?.merge ? { ...f.records.get(path), ...(value as any) } : value); } });
 const db = {
   doc: ref, collection: (name: string) => ({ doc: (id: string) => ref(`${name}/${id}`) }),
   runTransaction: (action: any) => {
@@ -47,9 +48,25 @@ beforeEach(() => {
 function input(provider: 'none' | 'razorpay' | 'youpi' = 'none', packIndex = 0): BookingInput {
   const item = visibleCatalog(f.catalog)[packIndex]; const offer = compatibleEquipment(item, f.catalog.equipment)[0];
   if (provider !== 'none') f.catalog.settings = { ...f.catalog.settings, enabledProviders: ['razorpay', 'youpi'], defaultProvider: provider, advanceMode: 'full' };
-  return { brandId: item.brand.id, packId: item.pack.id, offerId: offer.id, selectedValidityDays: 30, connectionCount: 1, customer: { name: 'Sample Customer', phone: '9876543210', altPhone: '', email: '', address: '12 Sample Road, Chennai', landmark: '', pincode: '600001', district: 'Chennai', preferredDate: installationDateBounds().min, preferredSlot: 'Any', notes: '' }, provider, consent: { terms: true, contact: true }, displayedQuote: advanceQuote(calculateNewConnectionPrice(item.pack.pricingOptions[0].price, offer, 1), f.catalog.settings), idempotencyKey: randomUUID(), honeypot: '', formStartedAt: Date.now() - 10000 };
+  return { brandId: item.brand.id, packId: item.pack.id, offerId: offer.id, selectedValidityDays: 30, connectionCount: 1, customer: { name: 'Sample Customer', phone: '9876543210', altPhone: '', email: '', address: '12 Sample Road, Chennai', landmark: '', pincode: '600001', district: 'Chennai', preferredDate: installationDateBounds().min, preferredSlot: 'Any', notes: '' }, provider, consent: { terms: true, contact: true }, displayedQuote: advanceQuote(calculateNewConnectionPrice(item.pack.pricingOptions[0].price, offer, 1, 10000), f.catalog.settings), idempotencyKey: randomUUID(), honeypot: '', formStartedAt: Date.now() - 10000 };
 }
 async function call(path: string, token?: string, body?: unknown) { return fetch(`${base}${path}`, { method: body === undefined ? 'GET' : 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) }); }
+it('atomically pays a booking with rewards and does not debit twice on retries', async () => {
+  const value = input('razorpay'); const amountPaise = Math.round(value.displayedQuote.priceBreakdown.total * 100);
+  f.records.set('server_wallets/buyer', { balancePaise: amountPaise, lots: [{ id: 'reward', remainingPaise: amountPaise, expiresAt: '2030-01-01T00:00:00.000Z' }] });
+  const request = { ...value, provider: 'none', walletPaise: amountPaise, displayedQuote: applyBookingWallet(value.displayedQuote, amountPaise) };
+  const result = await createBooking('buyer', request); await createBooking('buyer', request);
+  expect(result.order).toMatchObject({ paymentStatus: 'paid', balance: 0, amountDueNow: 0 });
+  expect(result.order.ledger).toHaveLength(1); expect(result.order.ledger[0].method).toBe('wallet');
+  expect(f.records.get('server_wallets/buyer').balancePaise).toBe(0);
+  expect([...f.records.keys()].filter(path => path.includes('/entries/'))).toHaveLength(1);
+});
+it('rejects unavailable rewards without saving an order or partial wallet changes', async () => {
+  const value = input(); const request = { ...value, walletPaise: 100, displayedQuote: applyBookingWallet(value.displayedQuote, 100) };
+  await expect(createBooking('buyer', request)).rejects.toThrow('INSUFFICIENT_WALLET_CREDITS');
+  expect([...f.records.keys()].some(path => path.startsWith('newConnectionOrders/'))).toBe(false);
+  expect(f.records.has('server_wallets/buyer')).toBe(false);
+});
 it('saves the server-selected box type in the order and rejects a stale box selection', async () => {
   f.catalog.packs[0].packageType = 'full_set';
   f.catalog.packs[0].boxType = 'Android';

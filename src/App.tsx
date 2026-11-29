@@ -1,4 +1,5 @@
 import { LaunchHome } from './components/NewConnection/LaunchHome';
+import { useSignupReferral } from './lib/useRewards';
 import { clientRechargeEnabled, setClientRechargeEnabled, rechargeReturnTarget } from './lib/rechargeFeature';
 import { paymentAuthHeaders } from './lib/paymentAuth';
 import { MyBookings } from './components/NewConnection/MyBookings';
@@ -87,6 +88,7 @@ function AdminRouteWrapper({
     if (param === 'new-connections') return 'new-connections';
     if (param === 'catalog') return 'catalog';
     if (param === 'tickets') return 'tickets';
+    if (param === 'rewards') return 'rewards';
     if (param === 'api-test') return 'api-test';
     if (!param) return 'customers';
     if (param === 'ai') return 'ai';
@@ -157,6 +159,7 @@ export function MainApp() {
 
   // User Authentication State
   const [user, setUser] = useState<UserProfile | null>(null);
+  useSignupReferral(user?.uid);
   const [authInitializing, setAuthInitializing] = useState(!!auth);
   const [sessionError, setSessionError] = useState('');
   const [pastOrders, setPastOrders] = useState<{ uid: string; has: boolean } | null>(null);
@@ -522,7 +525,6 @@ export function MainApp() {
         {sessionError && <p role="alert" className="border border-rule rounded-lg p-3 my-3 text-error">{sessionError}</p>}
         {recharge && location.pathname !== '/' && user && (Object.values(assistantPages) as string[]).includes(location.pathname) && <React.Suspense fallback={null}><RechargeAssistant key={user.uid} currentLang={currentLang} displayName={user.displayName}
           onCheckout={(plan, box, operator) => handleInitiatePayment(plan, null, operator, box.smartCardNumber, false)} /></React.Suspense>}
-        {recharge && location.pathname === '/recharge' && <aside className="flex flex-wrap items-center justify-between gap-3 border border-rule rounded-xl bg-accent-soft p-4 mb-5"><div><h2 className="text-base font-bold">{t.ncHomeTitle}</h2><p className="text-sm text-muted mt-1">{t.ncHomeText}</p></div><Link to="/new-connection" className="bg-accent text-accent-ink px-4 py-2.5 rounded-lg text-sm font-bold">{t.ncBrowse}</Link></aside>}
         <React.Suspense fallback={<p role="status">{translations[currentLang].loadingCatalog}</p>}>
         <Routes>
           <Route path="/new-connection/*" element={<NewConnectionPages currentLang={currentLang} user={user} onOpenAuth={() => setIsAuthOpen(true)} />} />

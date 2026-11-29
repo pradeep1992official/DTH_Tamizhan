@@ -10,6 +10,7 @@ import { PaymentError } from '../payments';
 import { collections, paymentKey, readCollection, usesFirestore, cleanData } from '../persistence';
 import { getAdminFirestore } from '../middleware/auth';
 import { limitedRecords } from '../queries';
+import { prepareReferralReward } from './rewards';
 
 // The durable provider ledger is also the source for the paid recharge queue.
 // Payment capture queues the request; it never confirms operator fulfillment.
@@ -32,7 +33,7 @@ export function mergePaidRechargeOrders(existing: RechargeOrder[], payments: Pay
       operator: payment.operator as DthOperatorId, operatorName: operator.name,
       smartCardNumber: payment.smartCardNumber, customerName: payment.customerName,
       registeredMobile: payment.customerPhone,
-      amount: payment.amount, packId: payment.packId || 'legacy-unavailable', packName: payment.packName,
+      amount: payment.amount, rechargeFaceValue: payment.rechargeFaceValue, instantDiscount: payment.instantDiscount, packId: payment.packId || 'legacy-unavailable', packName: payment.packName,
       packValidity: payment.packValidity || 'Not recorded',
       paymentMethod: payment.paymentMethod as RechargeOrder['paymentMethod'], paymentStatus: 'paid',
       rechargeStatus: 'pending', operatorRefId: '', createdAt: payment.createdAt, updatedAt: payment.createdAt,
@@ -77,7 +78,8 @@ export async function updatePaidRechargeStatus(orderId: string, status: Recharge
       const now = new Date().toISOString();
       const updated = { ...current, rechargeStatus: status, ...(operatorRefId ? { operatorRefId } : {}), workerNotes: workerNotes || current.workerNotes, updatedAt: now,
         ...(status === 'completed' ? { completedAt: now, receiptPending: true } : {}) };
-      transaction.set(orderRef, cleanData(updated)); return updated;
+      const reward = status === 'completed' ? await prepareReferralReward(transaction, current.user_id, 'recharge', orderId, current.testMode === true) : null;
+      reward?.(); transaction.set(orderRef, cleanData(updated)); return updated;
     });
     if (result.receiptPending) await import('../emailDelivery').then(module => module.enqueueReceiptEvents(payment, result)).catch(() => console.warn('[email] Recharge receipt remains queued for recovery.'));
     return result;

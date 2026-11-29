@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto';
-import { FieldPath, type Firestore, type Transaction } from 'firebase-admin/firestore';
+import type { Firestore, Transaction } from 'firebase-admin/firestore';
 import { getAdminFirestore } from '../middleware/auth';
 import { creditExpiry, type WalletEntry, type WalletPage } from '../../src/lib/wallet';
+import { queryRecords } from '../queries';
 
 interface Lot { id: string; remainingPaise: number; expiresAt: string }
 interface Wallet { balancePaise: number; lots: Lot[] }
@@ -11,6 +12,7 @@ export interface WalletMovement {
   amountPaise: number;
   reason: string;
   reference: string;
+  restoredLots?: { amountPaise: number; expiresAt: string }[];
 }
 const hash = (value: string) => createHash('sha256').update(value).digest('hex');
 function validateUid(uid: string) {
@@ -32,14 +34,25 @@ export async function prepareWalletMovement(db: Firestore, tx: Transaction, uid:
     state.lots.some(lot => !Number.isSafeInteger(lot.remainingPaise) || lot.remainingPaise <= 0 || !Number.isFinite(Date.parse(lot.expiresAt))) ||
     state.lots.reduce((sum, lot) => sum + lot.remainingPaise, 0) !== state.balancePaise) throw new Error('WALLET_RECONCILIATION_REQUIRED');
   const at = now.toISOString();
+  if (movement?.restoredLots && (movement.type !== 'credit' || movement.restoredLots.length > 1500 || movement.restoredLots.some(lot => !Number.isSafeInteger(lot.amountPaise) || lot.amountPaise <= 0 || !Number.isFinite(Date.parse(lot.expiresAt))) || movement.restoredLots.reduce((sum, lot) => sum + lot.amountPaise, 0) !== movement.amountPaise)) throw new Error('INVALID_WALLET_RESTORATION');
+  const allocations: { amountPaise: number; expiresAt: string }[] = [];
   const entries: WalletEntry[] = [];
+  const expiredGroups = new Map<string, Lot[]>();
+  function recordExpiry(expired: Lot[], balanceAfterPaise: number) {
+    if (!expired.length) return;
+    const id = `expiry_${hash(expired.map(lot => lot.id).join(':'))}`;
+    expiredGroups.set(id, expired);
+    entries.push({ id, type: 'expiry', amountPaise: expired.reduce((sum, lot) => sum + lot.remainingPaise, 0), balanceAfterPaise, reason: 'Credit expired after 15 months', reference: id, createdAt: at, expiresAt: null });
+  }
   let balance = state.balancePaise;
+  const expired: Lot[] = [];
   let lots = state.lots.filter(lot => {
     if (lot.expiresAt > at) return true;
     balance -= lot.remainingPaise;
-    entries.push({ id: `expiry_${lot.id}`, type: 'expiry', amountPaise: lot.remainingPaise, balanceAfterPaise: balance, reason: 'Credit expired after 15 months', reference: lot.id, createdAt: at, expiresAt: null });
+    expired.push(lot);
     return false;
   }).map(lot => ({ ...lot })).sort((a, b) => a.expiresAt.localeCompare(b.expiresAt) || a.id.localeCompare(b.id));
+  recordExpiry(expired, balance);
   let duplicate = false;
   if (movement) {
     const id = hash(movement.operationId);
@@ -50,23 +63,36 @@ export async function prepareWalletMovement(db: Firestore, tx: Transaction, uid:
       duplicate = true;
     } else {
       if (movement.type === 'credit') {
-        if (lots.length >= 350) throw new Error('WALLET_ACTIVE_CREDIT_LIMIT');
+        if (lots.length + (movement.restoredLots?.length ?? 1) > 1500) throw new Error('WALLET_ACTIVE_CREDIT_LIMIT');
         balance += movement.amountPaise;
         if (!Number.isSafeInteger(balance)) throw new Error('WALLET_AMOUNT_OVERFLOW');
-        lots.push({ id, remainingPaise: movement.amountPaise, expiresAt: creditExpiry(now) });
+        if (movement.restoredLots) movement.restoredLots.forEach((lot, index) => lots.push({ id: `${id}_${index}`, remainingPaise: lot.amountPaise, expiresAt: lot.expiresAt }));
+        else lots.push({ id, remainingPaise: movement.amountPaise, expiresAt: creditExpiry(now) });
       } else {
         if (movement.amountPaise > balance) throw new Error('INSUFFICIENT_WALLET_CREDITS');
         let remaining = movement.amountPaise;
-        for (const lot of lots) { const used = Math.min(remaining, lot.remainingPaise); lot.remainingPaise -= used; remaining -= used; }
+        for (const lot of lots) { const used = Math.min(remaining, lot.remainingPaise); if (used) allocations.push({ amountPaise: used, expiresAt: lot.expiresAt }); lot.remainingPaise -= used; remaining -= used; }
         lots = lots.filter(lot => lot.remainingPaise > 0);
         balance -= movement.amountPaise;
       }
       entries.push({ id, type: movement.type, amountPaise: movement.amountPaise, balanceAfterPaise: balance, reason: movement.reason, reference: movement.reference, createdAt: at, expiresAt: movement.type === 'credit' ? creditExpiry(now) : null });
+      if (movement.restoredLots) {
+        entries[entries.length - 1].expiresAt = null;
+        const expiredReturns: Lot[] = [];
+        lots = lots.filter(lot => {
+          if (lot.expiresAt > at) return true;
+          balance -= lot.remainingPaise;
+          expiredReturns.push(lot);
+          return false;
+        });
+        recordExpiry(expiredReturns, balance);
+      }
     }
   }
   return { balancePaise: balance, duplicate, commit: () => {
     if (!entries.length) return;
-    for (const entry of entries) tx.create(ledger.doc(entry.id), { ...entry, ...(movement && entry.type !== 'expiry' ? { fingerprint: hash(JSON.stringify(movement)) } : {}) });
+    if (entries.length > 450) throw new Error('WALLET_TRANSACTION_LIMIT');
+    for (const entry of entries) tx.create(ledger.doc(entry.id), { ...entry, ...(expiredGroups.has(entry.id) ? { expiredLots: expiredGroups.get(entry.id) } : {}), ...(movement && entry.type !== 'expiry' ? { fingerprint: hash(JSON.stringify(movement)), ...(entry.type === 'debit' ? { allocations } : {}) } : {}) });
     tx.set(account, { balancePaise: balance, lots, updatedAt: at });
   } };
 }
@@ -76,17 +102,17 @@ export async function getWallet(uid: string, cursor?: string): Promise<WalletPag
   const balancePaise = await db.runTransaction(async tx => {
     const prepared = await prepareWalletMovement(db, tx, uid); prepared.commit(); return prepared.balancePaise;
   });
-  let query = db.collection(`server_wallets/${uid}/entries`).orderBy('createdAt', 'desc').orderBy(FieldPath.documentId(), 'desc').limit(26);
+  let after: { time: string; id: string } | undefined;
   if (cursor) {
     const decoded = JSON.parse(Buffer.from(cursor, 'base64url').toString());
     if (!Array.isArray(decoded) || decoded.length !== 2 || typeof decoded[0] !== 'string' || !Number.isFinite(Date.parse(decoded[0])) || typeof decoded[1] !== 'string' || !/^[\w-]{1,128}$/.test(decoded[1])) throw new Error('INVALID_CURSOR');
-    query = query.startAfter(...decoded);
+    after = { time: decoded[0], id: decoded[1] };
   }
-  const rows = await query.get();
-  const entries = rows.docs.slice(0, 25).map(row => {
-    const { type, amountPaise, balanceAfterPaise, reason, reference, createdAt, expiresAt } = row.data();
-    return { id: row.id, type, amountPaise, balanceAfterPaise, reason, reference, createdAt, expiresAt } as WalletEntry;
+  const rows = await queryRecords<WalletEntry>(`server_wallets/${uid}/entries`, [], { limit: 26, cursor: after });
+  const entries = rows.slice(0, 25).map(row => {
+    const { id, type, amountPaise, balanceAfterPaise, reason, reference, createdAt, expiresAt } = row;
+    return { id, type, amountPaise, balanceAfterPaise, reason, reference, createdAt, expiresAt } as WalletEntry;
   });
   const last = entries.at(-1);
-  return { balancePaise, entries, nextCursor: rows.size > 25 && last ? Buffer.from(JSON.stringify([last.createdAt, last.id])).toString('base64url') : null };
+  return { balancePaise, entries, nextCursor: rows.length > 25 && last ? Buffer.from(JSON.stringify([last.createdAt, last.id])).toString('base64url') : null };
 }

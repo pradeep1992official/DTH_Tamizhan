@@ -47,6 +47,21 @@ describe('wallet ledger', () => {
   it('clamps expiry to the last day of the target month', () => {
     expect(creditExpiry(new Date('2026-01-31T12:00:00Z'))).toBe('2027-04-30T12:00:00.000Z');
   });
+  it('restores cancelled-booking credits with original deadlines and immediately expires overdue returns', async () => {
+    const s = store();
+    const restored = await prepareWalletMovement(s.db, s.tx, 'customer', { operationId: 'refund', type: 'credit', amountPaise: 3000, reason: 'Cancelled booking', reference: 'order', restoredLots: [{ amountPaise: 1000, expiresAt: '2026-01-01T00:00:00.000Z' }, { amountPaise: 2000, expiresAt: '2027-01-01T00:00:00.000Z' }] }, new Date('2026-11-01T00:00:00Z'));
+    restored.commit(); expect(restored.balancePaise).toBe(2000);
+    expect(s.records.get('server_wallets/customer').lots).toEqual([expect.objectContaining({ remainingPaise: 2000, expiresAt: '2027-01-01T00:00:00.000Z' })]);
+    expect([...s.records.values()].filter(row => row.type === 'expiry')).toHaveLength(1);
+  });
+  it('handles fifteen months of maximum referral credits without exceeding transaction write limits', async () => {
+    const s = store(); const lots = Array.from({ length: 900 }, (_, i) => ({ id: `reward_${i}`, remainingPaise: 2000, expiresAt: '2026-01-01T00:00:00.000Z' }));
+    s.records.set('server_wallets/customer', { balancePaise: 1800000, lots });
+    const expired = await prepareWalletMovement(s.db, s.tx, 'customer', undefined, new Date('2026-11-01T00:00:00Z')); expired.commit();
+    expect(expired.balancePaise).toBe(0); expect(s.tx.create).toHaveBeenCalledTimes(1);
+    const entry = [...s.records.values()].find(row => row.type === 'expiry');
+    expect(entry.amountPaise).toBe(1800000); expect(entry.expiredLots).toHaveLength(900);
+  });
   it('stages writes so the calling order transaction can still perform reads', async () => {
     const s = store();
     const result = await prepareWalletMovement(s.db, s.tx, 'customer', { operationId: 'a', type: 'credit', amountPaise: 20, reason: 'Reward', reference: 'order' });

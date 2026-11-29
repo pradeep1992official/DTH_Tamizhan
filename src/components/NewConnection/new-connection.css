@@ -843,3 +843,46 @@
 .connection-provider-booking dt{font-size:12px;color:var(--color-muted)}
 .connection-provider-booking dd{margin:4px 0 0;font-size:15px;font-weight:650;overflow-wrap:anywhere;user-select:all}
 @media(max-width:420px){.connection-provider-booking dl{grid-template-columns:1fr}}
+.connection-discount-breakdown { display: grid; gap: 12px; margin: 16px 0; padding: 16px 18px; border: 1px solid var(--color-rule); border-radius: 12px; background: var(--color-paper); }
+.connection-discount-breakdown > div { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; font-size: 14px; line-height: 1.5; }
+.connection-discount-breakdown dt { min-width: 0; }
+.connection-discount-breakdown dd { margin: 0; white-space: nowrap; font-variant-numeric: tabular-nums; font-weight: 600; }
+.connection-discount-breakdown .connection-discount-line { color: var(--color-brand); }
+.connection-discount-breakdown .connection-effective-price { border-top: 1px solid var(--color-rule); padding-top: 12px; font-size: 16px; font-weight: 700; }
+.connection-discount-breakdown .connection-effective-price dd { font-size: 24px; color: var(--color-brand); }
+
+/* One continuous price summary, with the final price carrying the emphasis. */
+.connection-plan-price:has(+ .connection-discount-breakdown) {
+  margin: 18px 0 0;
+  padding: 20px;
+  border: 1px solid var(--color-rule);
+  border-bottom: 0;
+  border-radius: 14px 14px 0 0;
+  background: var(--color-paper);
+}
+.connection-plan-price:has(+ .connection-discount-breakdown) .connection-plan-due > dt { font-size: 14px; font-weight: 600; color: var(--color-muted); }
+.connection-plan-price:has(+ .connection-discount-breakdown) .connection-plan-price-amount > strong { font-size: 26px; font-weight: 650; color: var(--color-ink-2); }
+.connection-plan-price:has(+ .connection-discount-breakdown) .connection-plan-price-amount > small { display: none; }
+.connection-plan-price:has(+ .connection-discount-breakdown) .connection-plan-validity-row,
+.connection-plan-price:has(+ .connection-discount-breakdown) .connection-plan-validity-text { font-size: 16px; }
+.connection-plan-price + .connection-discount-breakdown {
+  margin: 0 0 18px;
+  padding: 0 20px 20px;
+  border-radius: 0 0 14px 14px;
+  border-top: 0;
+  gap: 16px;
+}
+.connection-discount-breakdown .connection-discount-line { align-items: center; padding: 14px; border-radius: 10px; background: var(--color-accent-soft); font-weight: 600; }
+.connection-discount-label { display: flex; align-items: center; gap: 8px; }
+.connection-discount-label > svg { flex-shrink: 0; }
+.connection-discount-line dt > small { display: block; margin: 4px 0 0 28px; font-size: 12px; font-weight: 400; color: var(--color-muted); }
+.connection-discount-breakdown .connection-discount-line dd { font-size: 18px; }
+.connection-discount-breakdown .connection-effective-price { padding-top: 16px; align-items: center; font-size: 16px; }
+.connection-discount-breakdown .connection-effective-price dd { font-size: 32px; font-weight: 750; letter-spacing: -.7px; }
+@media(max-width:480px) {
+  .connection-plan-price:has(+ .connection-discount-breakdown) { padding: 16px; }
+  .connection-plan-price + .connection-discount-breakdown { padding: 0 16px 16px; }
+  .connection-discount-breakdown .connection-discount-line { padding: 12px; gap: 10px; }
+  .connection-discount-label { font-size: 13px; }
+  .connection-discount-breakdown .connection-effective-price dd { font-size: 28px; }
+}

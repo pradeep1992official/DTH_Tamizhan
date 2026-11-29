@@ -1,5 +1,6 @@
 import { clientRechargeEnabled } from '../lib/rechargeFeature';
 import { WalletCard } from './WalletCard';
+import { ReferralCard } from './ReferralCard';
 import { CalendarCheck, Lifebuoy, ClockCounterClockwise, Television, CaretRight, Wallet } from '@phosphor-icons/react';
 import { translations } from '../lib/translations';
 import React, { useEffect, useState } from 'react';
@@ -130,7 +131,7 @@ export function AccountPage({ recharge = clientRechargeEnabled(), hasPastRecharg
             {[
               { to: '/account/bookings', icon: CalendarCheck, label: ta ? 'எனது முன்பதிவுகள்' : 'My Bookings', hint: ta ? 'புதிய இணைப்பு நிலை மற்றும் விவரங்கள்' : 'Track new connections and booking details', visible: true },
               { to: '/my-tickets', icon: Lifebuoy, label: ta ? 'எனது கோரிக்கைகள்' : 'My Tickets', hint: ta ? 'உதவி மற்றும் சேவை கோரிக்கைகள்' : 'Follow your support and service requests', visible: true },
-              { to: '/history', icon: ClockCounterClockwise, label: ta ? 'ரீசார்ஜ் வரலாறு' : 'Recharge History', hint: ta ? 'கட்டண நிலை மற்றும் ரசீதுகள்' : 'Payment status and recharge receipts', visible: recharge || hasPastRecharges },
+              { to: '/history', icon: ClockCounterClockwise, label: ta ? 'ரீசார்ஜ் வரலாறு' : 'Recharge History', hint: ta ? 'கட்டண நிலை மற்றும் ரசீதுகள்' : 'Payment status and recharge receipts', visible: recharge },
               { to: '/connections', icon: Television, label: ta ? 'எனது பாக்ஸ்கள்' : 'My Boxes', hint: ta ? 'சேமித்த இணைப்புகளை நிர்வகிக்கவும்' : 'Manage your saved DTH connections', visible: recharge, count: saved.length },
             ].filter(item => item.visible).map(({ to, icon: Icon, label, hint, count }) => <Link key={to} to={to} className="account-service-link">
               <span className="account-service-icon"><Icon size={22} aria-hidden="true" /></span>
@@ -148,7 +149,9 @@ export function AccountPage({ recharge = clientRechargeEnabled(), hasPastRecharg
             </summary>
             <WalletCard key={user.uid} uid={user.uid} currentLang={currentLang} onBalanceChange={amount => setWalletBalance({ uid: user.uid, amount })} />
           </details>
+          {recharge && <div className="account-actions"><Link className="account-text-link" to="/recharge">{t.navRecharge}<span aria-hidden="true"> &rarr;</span></Link></div>}
         </section>
+        <ReferralCard key={user.uid} uid={user.uid} lang={currentLang} />
       </div>
     </div> : <section className="account-card account-guest">
       <h2>{recharge ? copy.guest : t.launchGuest}</h2><p>{recharge ? copy.guestHelp : t.launchGuestHint}</p>

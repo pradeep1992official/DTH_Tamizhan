@@ -6,6 +6,7 @@ const reference = (collection: string, id: string) => ({ key: `${collection}/${i
   update: async (data: any) => { const key = `${collection}/${id}`; state.docs.set(key, { ...state.docs.get(key), ...structuredClone(data) }); },
   set: async (data: any) => { if (state.fail) throw new Error('Storage unavailable'); state.docs.set(`${collection}/${id}`, structuredClone(data)); } });
 const db = {
+  doc: (path: string) => reference(path.split('/')[0], path.split('/').slice(1).join('/')),
   getAll: async (...refs: any[]) => refs.map(ref => snapshot(ref.key)),
   collection: (name: string) => ({ doc: (id: string) => reference(name, id) }),
   pipeline: () => ({ collection: (name: string) => ({ execute: async () => {

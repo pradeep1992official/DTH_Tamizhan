@@ -17,6 +17,8 @@ export interface PaymentLedgerEntry {
   receiptPending?: boolean;
   customerPhone?: string;
   customerEmail?: string;
+  rechargeFaceValue?: number;
+  instantDiscount?: number;
 }
 const ledgerFile = () => path.join(process.cwd(), 'data', 'razorpay_payments.json');
 let localWrites: Promise<void> = Promise.resolve();
@@ -55,6 +57,8 @@ export async function recordProviderPayment(payment: Payments.RazorpayPayment, o
     return {
       id: payment.id, orderId: payment.order_id || previous?.orderId || '', paymentMethod: payment.method || previous?.paymentMethod || 'unknown',
       amount: Number(payment.amount) / 100, currency: payment.currency,
+      rechargeFaceValue: Number(notes.dth_face_value_paise || Math.round((previous?.rechargeFaceValue ?? Number(payment.amount) / 100) * 100)) / 100,
+      instantDiscount: Number(notes.dth_discount_paise || Math.round((previous?.instantDiscount ?? 0) * 100)) / 100,
       status: payment.status === 'captured' ? 'paid' : payment.status === 'failed' ? 'failed' : payment.status === 'refunded' ? 'refunded' : 'initiated',
       providerStatus: payment.status, operator: notes.dth_operator || previous?.operator || 'unknown',
       customerName: notes.dth_customer_name || previous?.customerName || 'Subscriber',

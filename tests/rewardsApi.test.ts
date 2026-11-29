@@ -1,0 +1,37 @@
+import express from 'express';
+import { beforeEach, expect, it, vi } from 'vitest';
+import { defaultRewardsSettings } from '../src/lib/rewards';
+const f = vi.hoisted(() => ({ writes: [] as any[], previous: undefined as any }));
+vi.mock('../server/middleware/auth', () => ({
+  verifyAuthToken: async (req: any) => req.headers.authorization ? { uid: req.headers.authorization } : null,
+  isCallerAdminAuthorized: async (req: any) => ({ authorized: req.headers.authorization === 'admin', email: 'approved@example.com' }),
+  getAdminFirestore: () => ({ doc: (path: string) => ({ path, get: async () => ({ data: () => f.previous }) }), collection: () => ({ doc: () => ({ path: 'audit' }) }), runTransaction: async (fn: any) => fn({ get: async () => ({ data: () => f.previous }), set: (...args: any[]) => f.writes.push(args), create: (...args: any[]) => f.writes.push(args) }) }),
+}));
+vi.mock('../server/middleware/rateLimiter', () => ({ adminLimiter: (_req: any, _res: any, next: any) => next(), orderCreateLimiter: (_req: any, _res: any, next: any) => next() }));
+import { rewardsRouter } from '../server/routes/rewards';
+beforeEach(() => { f.writes = []; f.previous = undefined; });
+async function request(path: string, token?: string, body?: unknown) {
+  const app = express(); app.use(express.json()); app.use(rewardsRouter); const server = app.listen(0, '127.0.0.1');
+  await new Promise<void>(resolve => server.once('listening', resolve));
+  try { const response = await fetch(`http://127.0.0.1:${(server.address() as any).port}${path}`, { method: body === undefined ? 'GET' : 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: token } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) }); return { status: response.status, body: await response.json() }; }
+  finally { await new Promise<void>(resolve => server.close(() => resolve())); }
+}
+it('exposes only public policy defaults without authentication', async () => {
+  const result = await request('/api/rewards/settings'); expect(result.body).toEqual({ success: true, settings: defaultRewardsSettings });
+  expect((await request('/api/referrals')).status).toBe(401);
+});
+it.each([undefined, 'customer', 'revoked-admin'])('blocks non-admin settings and wallet writes (%s)', async token => {
+  expect((await request('/api/admin/rewards/settings', token, defaultRewardsSettings)).status).toBe(403);
+  expect((await request('/api/admin/rewards/wallet/adjust', token, { uid: 'victim', amountPaise: 100000 })).status).toBe(403);
+  expect((await request('/api/admin/rewards/retry', token, { uid: 'victim', kind: 'connection' })).status).toBe(403);
+  expect(f.writes).toHaveLength(0);
+});
+it('saves validated settings and an audit entry under the authenticated administrator', async () => {
+  const result = await request('/api/admin/rewards/settings', 'admin', { ...defaultRewardsSettings, connectionDiscountPaise: 9000 });
+  expect(result.status).toBe(200); expect(f.writes).toHaveLength(2);
+  expect(f.writes[1][1]).toMatchObject({ by: 'approved@example.com', settings: { connectionDiscountPaise: 9000 } });
+});
+it('rejects negative, fractional and unknown policy fields', async () => {
+  for (const invalid of [{ rechargeReferralPaise: -1 }, { rechargeSixMonthPaise: 1.5 }, { balance: 100000 }]) expect((await request('/api/admin/rewards/settings', 'admin', { ...defaultRewardsSettings, ...invalid })).status).toBe(400);
+  expect(f.writes).toHaveLength(0);
+});

@@ -5,6 +5,8 @@ import { getAdminFirestore } from '../middleware/auth';
 import { BookingError } from './newConnectionOrders';
 import { connectionTransitions, bookingStatusSchema, paymentStatusSchema, paymentProviders, TN_DISTRICTS, withConnectionLedger, deriveConnectionLedger, moneyUnits, type NewConnectionOrder } from '../../src/lib/newConnectionOrders';
 import { queueConnectionNotification, deliverConnectionNotifications } from './newConnectionNotifications';
+import { prepareReferralReward } from './rewards';
+import { prepareWalletMovement } from './wallet';
 
 export const connectionHash = (s: string) => createHash('sha256').update(s).digest('hex');
 const money = z.number().positive().max(10000000).refine(v => /^\d+(?:\.\d{1,2})?$/.test(String(v)));
@@ -76,7 +78,18 @@ export async function changeConnectionStatus(id: string, actor: string, input: u
     if (!decline && value.status === 'booked' && !(value.providerBookingId || current.providerBookingId)) throw new BookingError('PROVIDER_BOOKING_ID_REQUIRED', 400);
     const at = new Date().toISOString();
     const updated: NewConnectionOrder = { ...current, ...(value.providerCustomerId ? { providerCustomerId: value.providerCustomerId } : {}), ...(value.providerBookingId ? { providerBookingId: value.providerBookingId } : {}), status: value.status, updatedAt: at, schedule: value.status === 'scheduled' && !decline && !noteOnly ? value.schedule! : current.schedule, installedAt: value.status === 'installed' && !decline && !noteOnly ? at : current.installedAt, cancellationRequest: current.cancellationRequest && (value.cancellationResponse || value.status === 'cancelled') ? { ...current.cancellationRequest, status: value.cancellationResponse || 'accepted' } : current.cancellationRequest, statusHistory: noteOnly && !value.visibleNote ? current.statusHistory : [...current.statusHistory, { status: decline ? 'cancellation_declined' : noteOnly ? 'note_added' : value.status, at, by: actor, note: value.visibleNote }].slice(-100) };
-    tx.set(ref, updated); tx.set(fence, { updatedAt: at }); tx.create(op, { fingerprint, orderId: id, type: 'status', actor, status: updated.status, ...(value.providerCustomerId ? { providerCustomerId: value.providerCustomerId } : {}), ...(value.providerBookingId ? { providerBookingId: value.providerBookingId } : {}), visibleNote: value.visibleNote, cancellationResponse: value.cancellationResponse || '', at });
+    const walletPaid = current.ledger.filter(e => e.type === 'payment' && e.method === 'wallet').reduce((sum, e) => sum + moneyUnits(e.amount), 0);
+    const walletReturned = current.ledger.filter(e => e.type === 'refund' && e.method === 'wallet').reduce((sum, e) => sum + moneyUnits(e.amount), 0);
+    const walletDebit = updated.status === 'cancelled' && walletPaid > walletReturned ? (await tx.get(db.doc(`server_wallets/${current.uid}/entries/${connectionHash(`booking:${id}`)}`))).data() : null;
+    if (updated.status === 'cancelled' && walletPaid > walletReturned && !walletDebit?.allocations) throw new BookingError('WALLET_RECONCILIATION_REQUIRED');
+    const walletReturn = walletDebit ? await prepareWalletMovement(db, tx, current.uid, { operationId: `cancel-booking:${id}`, type: 'credit', amountPaise: walletPaid - walletReturned, reason: 'Cancelled booking: rewards returned', reference: id, restoredLots: walletDebit.allocations }) : null;
+    if (walletReturn) {
+      updated.ledger.push({ id: `wallet_return_${id}`, type: 'refund', amount: (walletPaid - walletReturned) / 100, method: 'wallet', reference: id, paymentEntryId: `wallet_${id}`, recordedBy: actor, recordedAt: at, note: 'Returned to wallet' });
+      Object.assign(updated, deriveConnectionLedger(updated));
+    }
+    const reward = updated.status === 'installed' && !noteOnly ? await prepareReferralReward(tx, current.uid, 'connection', id, current.testMode) : null;
+    walletReturn?.commit();
+    reward?.(); tx.set(ref, updated); tx.set(fence, { updatedAt: at }); tx.create(op, { fingerprint, orderId: id, type: 'status', actor, status: updated.status, ...(value.providerCustomerId ? { providerCustomerId: value.providerCustomerId } : {}), ...(value.providerBookingId ? { providerBookingId: value.providerBookingId } : {}), visibleNote: value.visibleNote, cancellationResponse: value.cancellationResponse || '', at });
     appendPrivateNote(tx, id, privateSnapshot.data() || {}, actor, [value.reason, value.privateNote].filter(Boolean).join('\n'), at);
     if (!noteOnly) queueConnectionNotification(tx, updated, decline ? 'cancellation_declined' : value.status, operationId); return updated;
   });

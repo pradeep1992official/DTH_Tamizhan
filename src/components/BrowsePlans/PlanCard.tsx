@@ -1,9 +1,10 @@
-import { formatPrice, formatMonthlyEquivalent, formatDuration, formatCatalogIssues, validateCatalogPack } from '../../lib/catalog';
+import { formatDuration, formatCatalogIssues, validateCatalogPack } from '../../lib/catalog';
 import React from 'react';
 import { BrowsePlan, Language } from '../../types';
 import { OperatorTheme } from '../../lib/theme';
 import { translations } from '../../lib/translations';
 import { OperatorCardLogo } from '../BrandAssets';
+import { RechargePlanPrice } from '../RechargeDiscount';
 import { channelFlyer, channelListLink } from '../../lib/channelFlyers';
 
 interface PlanCardProps {
@@ -97,13 +98,7 @@ export const PlanCard: React.FC<PlanCardProps> = ({
 
       <footer className="compact-plan-footer">
         <div className="compact-plan-price">
-          <span className="text-2xl font-bold tabular-nums tracking-tight">{formatPrice(plan.price, currentLang)}</span>
-          <span className="compact-plan-total block text-xs text-muted">
-            {currentLang === 'ta' ? `${duration} \u0bae\u0bca\u0ba4\u0bcd\u0ba4\u0bae\u0bcd` : `Total for ${duration.toLowerCase()}`}
-          </span>
-          <span className="compact-plan-monthly block text-xs text-muted">
-            {formatMonthlyEquivalent(plan.price, plan.duration_months, currentLang)}
-          </span>
+          <RechargePlanPrice months={plan.duration_months} amount={plan.price} lang={currentLang} />
         </div>
         <div className="compact-plan-actions">
         {showCompare && <label className="compact-plan-compare text-xs text-muted">

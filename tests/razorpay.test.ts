@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import express from 'express';
+vi.mock('../server/models/rewards', async () => { const { defaultRewardsSettings } = await import('../src/lib/rewards'); return { readRewardsSettings: async () => defaultRewardsSettings }; });
 import { createHmac } from 'node:crypto';
 import { paymentsRouter } from '../server/routes/payments';
 import { verifyPaymentSignature } from '../server/razorpay';

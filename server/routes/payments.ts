@@ -14,6 +14,8 @@ import { randomUUID } from 'node:crypto';
 import { razorpayClient, verifyPaymentSignature } from '../razorpay';
 import { verifyAuthToken } from '../middleware/auth';
 import { readOperators } from '../models/sharedStore';
+import { readRewardsSettings } from '../models/rewards';
+import { defaultRewardsSettings } from '../../src/lib/rewards';
 
 async function checkOperator(id: string) {
   const operator = (await readOperators(true)).find(item => item.id === id);
@@ -28,7 +30,8 @@ async function currentQuotePlans(packId: string) {
 export const paymentsRouter = Router();
 paymentsRouter.use(rechargeGuard);
 let sandboxPlans: Awaited<ReturnType<typeof planModel.getAll>> = [];
-const service = createPaymentService(() => sandboxPlans);
+let sandboxRewards = defaultRewardsSettings;
+const service = createPaymentService(() => sandboxPlans, paymentMode, Date.now, () => sandboxRewards);
 const sessionOwners = new Map<string, { uid: string; expiresAt: number }>();
 paymentsRouter.use(['/api/payments/youpi', '/api/create-order', '/api/verify-payment', '/api/payments/session', '/api/recharge/create'], async (req, res, next) => {
   try {
@@ -64,7 +67,7 @@ paymentsRouter.get('/api/payments/config', (_req, res) => {
   res.json({ mode, testMode, provider: mode === 'sandbox' ? 'Local sandbox simulator' : 'Razorpay' });
 });
 paymentsRouter.post('/api/payments/session', orderCreateLimiter, validateBody(prepareSchema), async (req, res, next) => {
-  try { await checkOperator(req.body.operator); sandboxPlans = await currentQuotePlans(req.body.packId); } catch (error) { next(error); return; }
+  try { await checkOperator(req.body.operator); sandboxPlans = await currentQuotePlans(req.body.packId); sandboxRewards = await readRewardsSettings(); } catch (error) { next(error); return; }
   respond(res, () => {
   for (const [id, entry] of sessionOwners) if (entry.expiresAt <= Date.now()) sessionOwners.delete(id);
   const session = service.prepare({ ...req.body, idempotencyKey: `${res.locals.customer.uid}:${req.body.idempotencyKey}` });
@@ -101,9 +104,10 @@ paymentsRouter.post('/api/create-order', orderCreateLimiter, validateBody(orderS
       const error = subscriberError(input.operator, input.smartCardNumber);
       if (error) throw new PaymentError(400, error);
       await checkOperator(input.operator);
-      const quote = calculatePayment(input, await currentQuotePlans(input.packId));
+      const quote = calculatePayment(input, await currentQuotePlans(input.packId), await readRewardsSettings());
       amount = quote.amountPaise;
       notes = { dth_operator: input.operator, dth_subscriber: input.smartCardNumber,
+        dth_face_value_paise: String(quote.originalPaise ?? quote.amountPaise), dth_discount_paise: String(quote.discountPaise ?? 0),
         dth_plan: quote.packName.slice(0, 256), dth_pack_id: input.packId.slice(0, 256),
         dth_validity: quote.validity.slice(0, 256), dth_app: 'dth-tamizhan' };
       if (input.customerName) notes.dth_customer_name = input.customerName;

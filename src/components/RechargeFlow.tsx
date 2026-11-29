@@ -1,4 +1,7 @@
 import { PaymentEnvironmentBanner } from './PaymentEnvironmentBanner';
+import { RechargePlanPrice, RechargeDiscountOffers } from './RechargeDiscount';
+import { useRewardsSettings } from '../lib/useRewards';
+import { rechargeDiscountPaise } from '../lib/rewards';
 import { CatalogColumnHeadings, PlanCard } from './BrowsePlans/PlanCard';
 import '../recharge-heading.css';
 import { deduplicateBrowsePlans, catalogItemToBrowsePlan } from '../lib/browsePlansData';
@@ -296,9 +299,12 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
       ? operatorCatalog.find(plan => plan.id === customSelectedPlan.id) || null
       : null);
 
+  const { settings: rewardsSettings, ready: rewardsReady } = useRewardsSettings();
+  const instantDiscount = activePlan && rewardsReady && effectivePackType !== 'CUSTOM'
+    ? rechargeDiscountPaise(activePlan.duration_months, Math.round(activePlan.amount * 100), rewardsSettings) / 100 : 0;
   const payablePrice = effectivePackType === 'CUSTOM'
     ? (validCustomAmount ?? NaN)
-    : (activePlan?.amount ?? 0);
+    : (activePlan?.amount ?? 0) - instantDiscount;
   const canProceed = effectivePackType === 'CUSTOM' ? validCustomAmount !== null : activePlan !== null;
 
   const handlePayClick = () => {
@@ -373,6 +379,7 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
 
   return (
     <div className="recharge-page">
+      <RechargeDiscountOffers lang={currentLang} />
       <PaymentEnvironmentBanner currentLang={currentLang} />
       {/* Hero Welcome & Quick Stats */}
       <div
@@ -709,33 +716,8 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
 
                   {/* Price and Dynamic Savings */}
                   <div>
-                    <div className={`pt-3 border-t ${currentTheme.surfaceBorder} flex items-center justify-between`}>
-                      <div>
-                        <div className="flex items-baseline gap-1.5">
-                          <span
-                            className="text-2xl sm:text-3xl font-bold tabular-nums tracking-tight"
-                            style={{ color: currentTheme.packHdBandBg }}
-                          >
-                            {recHDPlan ? formatPrice(recHDPlan.amount, currentLang) : '-'}
-                          </span>
-                          {recHDPlan && (
-                            <span className={`text-xs font-medium ${currentTheme.subText}`}>
-                              / {formatDuration(recHDPlan.duration_months, currentLang)}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-
-                      {/* Monthly equivalent */}
-                      <div className="text-right">
-                        {recHDPlan && (
-                          <span className={`inline-flex items-center gap-1 text-xs font-medium px-2.5 py-0.5 rounded-md border ${currentTheme.savingsBadgeBg} ${currentTheme.savingsBadgeText} ${currentTheme.savingsBadgeBorder}`}>
-                            <span>
-                              {formatMonthlyEquivalent(recHDPlan.amount, recHDPlan.duration_months, currentLang)}
-                            </span>
-                          </span>
-                        )}
-                      </div>
+                    <div className={`pt-3 border-t ${currentTheme.surfaceBorder}`}>
+                      {recHDPlan ? <RechargePlanPrice months={recHDPlan.duration_months} amount={recHDPlan.amount} lang={currentLang} /> : <span>?</span>}
                     </div>
 
                     {/* Card Select Button */}
@@ -839,33 +821,8 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
 
                   {/* Price and Dynamic Savings */}
                   <div>
-                    <div className={`pt-3 border-t ${currentTheme.surfaceBorder} flex items-center justify-between`}>
-                      <div>
-                        <div className="flex items-baseline gap-1.5">
-                          <span
-                            className="text-2xl sm:text-3xl font-bold tabular-nums tracking-tight"
-                            style={{ color: currentTheme.packSdBandBg }}
-                          >
-                            {recSDPlan ? formatPrice(recSDPlan.amount, currentLang) : '-'}
-                          </span>
-                          {recSDPlan && (
-                            <span className={`text-xs font-medium ${currentTheme.subText}`}>
-                              / {formatDuration(recSDPlan.duration_months, currentLang)}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-
-                      {/* Monthly equivalent */}
-                      <div className="text-right">
-                        {recSDPlan && (
-                          <span className={`inline-flex items-center gap-1 text-xs font-medium px-2.5 py-0.5 rounded-md border ${currentTheme.savingsBadgeBg} ${currentTheme.savingsBadgeText} ${currentTheme.savingsBadgeBorder}`}>
-                            <span>
-                              {formatMonthlyEquivalent(recSDPlan.amount, recSDPlan.duration_months, currentLang)}
-                            </span>
-                          </span>
-                        )}
-                      </div>
+                    <div className={`pt-3 border-t ${currentTheme.surfaceBorder}`}>
+                      {recSDPlan ? <RechargePlanPrice months={recSDPlan.duration_months} amount={recSDPlan.amount} lang={currentLang} /> : <span>?</span>}
                     </div>
 
                     {/* Card Select Button */}
@@ -1097,6 +1054,10 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
               <span className="recharge-step-number">4</span>
               <span>{t.step4ReviewPay}</span>
             </h2>
+            {canProceed && instantDiscount > 0 && <dl className="recharge-checkout-breakdown">
+              <div><dt>{currentLang === 'ta' ? 'பேக் விலை' : 'Pack price'}</dt><dd>{formatPrice(activePlan!.amount, currentLang)}</dd></div>
+              <div className="recharge-checkout-discount"><dt>{currentLang === 'ta' ? 'DTH Tamizhan தள்ளுபடி' : 'DTH Tamizhan Discount'}</dt><dd>−{formatPrice(instantDiscount, currentLang)}</dd></div>
+            </dl>}
             <span className={`text-xs block font-medium ${currentTheme.subText}`}>{t.totalPayable}</span>
             <div className="flex items-baseline gap-2">
               <span id="total-payable" aria-live="polite" className="text-3xl font-bold tabular-nums tracking-tight" style={{ color: currentTheme.primaryColor }}>

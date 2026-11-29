@@ -99,6 +99,8 @@ export interface DthConnection {
 }
 
 export interface RechargeOrder {
+  rechargeFaceValue?: number;
+  instantDiscount?: number;
   receiptPending?: boolean;
   completedAt?: string;
   testMode?: boolean;
@@ -228,7 +230,7 @@ export function isUserAdmin(user: UserProfile | null, approvedAdminEmails?: stri
   return false;
 }
 
-export type AdminTabId = 'new-connections' | 'catalog' | 'tickets' | 'ai' | 'customers' | 'reports' | 'pending' | 'recharges' | 'packs' | 'payments' | 'operators' | 'approvals' | 'api-test';
+export type AdminTabId = 'rewards' | 'new-connections' | 'catalog' | 'tickets' | 'ai' | 'customers' | 'reports' | 'pending' | 'recharges' | 'packs' | 'payments' | 'operators' | 'approvals' | 'api-test';
 
 export interface AdminAccount {
   uid: string;

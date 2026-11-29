@@ -17,6 +17,7 @@ export async function refundConnection(id: string, actor: string, input: unknown
       return { order, gateway: saved.gateway as boolean, done: saved.status === 'completed' || saved.status === 'failed', refundId: saved.providerRefundId as string | undefined, leased: (saved.leaseUntil || 0) > Date.now() };
     }
     const source = order.ledger.find(e => e.type === 'payment' && e.id === value.paymentEntryId); if (!source) throw new BookingError('PAYMENT_REQUIRED');
+    if (source.method === 'wallet') throw new BookingError('Wallet rewards are returned automatically when the booking is cancelled.', 409);
     const sourceRefunded = order.ledger.filter(e => e.type === 'refund' && e.paymentEntryId === source.id).reduce((n, e) => n + moneyUnits(e.amount), 0);
     const reserved = order.pendingRefunds.filter(r => r.status === 'initiated');
     if (order.ledger.length + reserved.length >= 500) throw new BookingError('LEDGER_LIMIT_REQUIRES_SUPPORT');

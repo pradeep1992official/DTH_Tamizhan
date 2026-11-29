@@ -1,4 +1,5 @@
 import express from 'express';
+vi.mock('../server/models/rewards', async () => { const { defaultRewardsSettings } = await import('../src/lib/rewards'); return { readRewardsSettings: async () => defaultRewardsSettings }; });
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 const f = vi.hoisted(() => ({ enabled: true, getById: vi.fn(), readOperators: vi.fn(), create: vi.fn() }));
 vi.mock('../server/middleware/auth', () => ({ getSuperAdminEmail: () => 'root@example.com', verifyAuthToken: async () => ({ uid: 'owner', emailVerified: false }) }));

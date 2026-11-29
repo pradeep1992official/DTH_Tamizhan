@@ -4,9 +4,9 @@ import { settingsSchema } from '../src/lib/newConnectionCatalog';
 import { compatibleEquipment, connectionQuote, visibleCatalog } from '../src/lib/newConnectionBrowse';
 import { seedCatalog } from './fixtures/newConnectionCatalog';
 
-it('charges a full pack, box and installation for every connection, without starter-pack discount', () => {
-  expect(calculateNewConnectionPrice(111, { hardwarePrice: 1001, installationCharge: 101 }, 3)).toEqual({ hardware: 1001, installation: 101, pack: 111, perConnectionTotal: 1213, total: 3639, currency: 'INR' });
-  expect(calculateNewConnectionPrice(.1, { hardwarePrice: .2, installationCharge: .3 }, 3).total).toBe(1.8);
+it('applies one flat discount per booking after pack, box and installation charges', () => {
+  expect(calculateNewConnectionPrice(111, { hardwarePrice: 1001, installationCharge: 101 }, 3, 10000)).toEqual({ hardware: 1001, installation: 101, pack: 111, perConnectionTotal: 1213, subtotal: 3639, discount: 100, total: 3539, currency: 'INR' });
+  expect(calculateNewConnectionPrice(.1, { hardwarePrice: .2, installationCharge: .3 }, 3, 0).total).toBe(1.8);
   expect(moneyUnits(123.45)).toBe(12345);
   for (const invalid of [-1, NaN, Infinity, .001]) expect(() => moneyUnits(invalid)).toThrow();
   for (const count of [0, 4, 1.5]) expect(() => calculateNewConnectionPrice(100, { hardwarePrice: 1, installationCharge: 1 }, count)).toThrow();
@@ -19,11 +19,11 @@ it('shares exactly the same price and compatibility rule with Part 2', () => {
 it('defaults to payment-free booking and computes full/partial/none balances without rounding drift', () => {
   const defaults = settingsSchema.parse({}); expect(defaults.advanceMode).toBe('none'); expect(defaults.enabledProviders).toEqual([]); expect(defaults.defaultProvider).toBe('none');
   expect(settingsSchema.parse({ advanceMode: 'full' }).advanceMode).toBe('none'); // Legacy config without gateways migrates safely on read.
-  const price = calculateNewConnectionPrice(100, { hardwarePrice: 1000, installationCharge: 100 }, 2);
-  expect(advanceQuote(price, { advanceMode: 'none', partialAmount: 0 })).toMatchObject({ amountDueNow: 0, balanceAtInstallation: 2400 });
-  expect(advanceQuote(price, { advanceMode: 'full', partialAmount: 0 })).toMatchObject({ amountDueNow: 2400, balanceAtInstallation: 0 });
-  expect(advanceQuote(price, { advanceMode: 'partial', partialAmount: 500 })).toMatchObject({ amountDueNow: 500, balanceAtInstallation: 1900 });
-  expect(advanceQuote(price, { advanceMode: 'partial', partialAmount: 5000 }).amountDueNow).toBe(2400);
+  const price = calculateNewConnectionPrice(100, { hardwarePrice: 1000, installationCharge: 100 }, 2, 10000);
+  expect(advanceQuote(price, { advanceMode: 'none', partialAmount: 0 })).toMatchObject({ amountDueNow: 0, balanceAtInstallation: 2300 });
+  expect(advanceQuote(price, { advanceMode: 'full', partialAmount: 0 })).toMatchObject({ amountDueNow: 2300, balanceAtInstallation: 0 });
+  expect(advanceQuote(price, { advanceMode: 'partial', partialAmount: 500 })).toMatchObject({ amountDueNow: 500, balanceAtInstallation: 1800 });
+  expect(advanceQuote(price, { advanceMode: 'partial', partialAmount: 5000 }).amountDueNow).toBe(2300);
   const quote = advanceQuote(price, defaults); expect(sameBookingQuote(quote, { ...quote, amountDueNow: 1 })).toBe(false);
 });
 it('computes tomorrow to fourteen days using IST across UTC midnight', () => {

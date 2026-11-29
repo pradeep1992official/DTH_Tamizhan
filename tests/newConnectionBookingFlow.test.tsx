@@ -1,6 +1,7 @@
 import React from 'react';
 import { beforeEach, afterEach, expect, it, vi } from 'vitest';
 import { seedCatalog } from './fixtures/newConnectionCatalog';
+vi.mock('../src/lib/useRewards', async () => { const { defaultRewardsSettings } = await import('../src/lib/rewards'); return { useRewardsSettings: () => ({ settings: defaultRewardsSettings, ready: true }) }; });
 import { visibleCatalog } from '../src/lib/newConnectionBrowse';
 import { installationDateBounds, newConnectionOrderSchema, TN_DISTRICTS } from '../src/lib/newConnectionOrders';
 import { PackageInclusions } from '../src/components/NewConnection/PackageInclusions';

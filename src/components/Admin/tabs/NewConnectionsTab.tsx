@@ -96,6 +96,8 @@ function ConnectionDrawer({ id, request, getAuthHeaders, onClose, onChange }: { 
       <details className="connection-detail"><summary><Receipt size={16} aria-hidden="true" />Price & payment details</summary><div className="connection-detail-content">
         <p>{order.snapshot.boxType && `${order.snapshot.boxType} box / `}{order.snapshot.offer} &middot; {order.connectionCount} connection(s)</p>
         <p>Per connection: hardware {money(order.priceBreakdown.hardware)} + installation {money(order.priceBreakdown.installation)} + pack {money(order.priceBreakdown.pack)}</p>
+        {Boolean(order.priceBreakdown.discount) && <p>Instant booking discount: {money(order.priceBreakdown.discount ?? 0)}</p>}
+        {Boolean(order.walletApplied) && <p>Wallet rewards applied: {money(order.walletApplied ?? 0)}</p>}
         <p>Provider: {order.provider === 'none' ? 'No payment provider' : label(order.provider)}</p>
         {order.providerOrderId && <small>Order reference: {order.providerOrderId}</small>}{order.providerPaymentId && <small>Payment reference: {order.providerPaymentId}</small>}
         <h4>Payment ledger</h4>{!order.ledger.length && <p>No collections recorded.</p>}

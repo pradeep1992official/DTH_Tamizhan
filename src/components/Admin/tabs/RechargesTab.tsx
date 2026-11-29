@@ -186,6 +186,7 @@ export const RechargesTab: React.FC<RechargesTabProps> = ({
                     </td>
                     <td data-label="Amount" className="p-3.5">
                       <span className="compact-plan-pill history-amount">Rs. {ord.amount.toLocaleString('en-IN')}</span>
+                      {Boolean(ord.instantDiscount) && <small className="block">Recharge value: ₹{ord.rechargeFaceValue?.toLocaleString('en-IN')} · Discount: ₹{ord.instantDiscount?.toLocaleString('en-IN')}</small>}
                     </td>
                     <td data-label="Payment method" className="p-3.5 text-sm text-muted">
                       {paymentNames[ord.paymentMethod] || ord.paymentMethod}

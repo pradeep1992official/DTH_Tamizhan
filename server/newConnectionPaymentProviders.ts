@@ -15,8 +15,9 @@ export interface PaymentProvider {
   createRefund?(order: NewConnectionOrder, paymentId: string, amount: number, operationId: string): Promise<any>;
   getRefund?(refundId: string): Promise<any>;
 }
-function testRazorpay() {
-  if (!process.env.RAZORPAY_KEY_ID?.startsWith('rzp_test_') || !process.env.RAZORPAY_KEY_SECRET) throw new Error('RAZORPAY_TEST_ONLY');
+function bookingRazorpay(booking?: NewConnectionOrder) {
+  if (!/^rzp_(test|live)_/.test(process.env.RAZORPAY_KEY_ID || '') || !process.env.RAZORPAY_KEY_SECRET) throw new Error('RAZORPAY_NOT_CONFIGURED');
+  if (booking && booking.testMode !== process.env.RAZORPAY_KEY_ID?.startsWith('rzp_test_')) throw new Error('PAYMENT_MODE_MISMATCH');
   return razorpayClient();
 }
 function validRazorpayOrder(order: any, booking: NewConnectionOrder) {
@@ -26,32 +27,32 @@ function validRazorpayOrder(order: any, booking: NewConnectionOrder) {
 export class RazorpayProvider implements PaymentProvider {
   readonly id = 'razorpay' as const; readonly supportsRefund = true;
   async createRefund(order: NewConnectionOrder, paymentId: string, amount: number, operationId: string) {
-    if (process.env.NC_RAZORPAY_TEST_ENABLED !== 'true') throw new Error('PROVIDER_DISABLED');
-    const client = testRazorpay(); const payment = await client.payments.fetch(paymentId);
+    if (!providerEnabled('razorpay')) throw new Error('PROVIDER_DISABLED');
+    const client = bookingRazorpay(order); const payment = await client.payments.fetch(paymentId);
     const providerOrder = await client.orders.fetch(payment.order_id); validRazorpayOrder(providerOrder, order);
     if (payment.id !== order.providerPaymentId || payment.status !== 'captured' || !payment.captured || payment.currency !== 'INR' || Number(payment.amount) !== moneyUnits(order.amountDueNow)) throw new Error('PROVIDER_MISMATCH');
     return createIdempotentRazorpayRefund(paymentId, operationId, { amount: moneyUnits(amount), speed: 'normal', receipt: operationId.slice(0, 40), notes: { purpose: 'new_connection', newConnectionOrderId: order.id, operationId } });
   }
-  async getRefund(refundId: string) { if (!/^rfnd_[a-zA-Z0-9]+$/.test(refundId)) throw new Error('INVALID_REFUND_REFERENCE'); return testRazorpay().refunds.fetch(refundId); }
+  async getRefund(refundId: string) { if (!/^rfnd_[a-zA-Z0-9]+$/.test(refundId)) throw new Error('INVALID_REFUND_REFERENCE'); return bookingRazorpay().refunds.fetch(refundId); }
   async createCheckout(booking: NewConnectionOrder): Promise<Checkout> {
-    if (process.env.NC_RAZORPAY_TEST_ENABLED !== 'true') throw new Error('PROVIDER_DISABLED');
-    const client = testRazorpay();
+    if (!providerEnabled('razorpay')) throw new Error('PROVIDER_DISABLED');
+    const client = bookingRazorpay(booking);
     const order = await client.orders.create({ amount: moneyUnits(booking.amountDueNow), currency: 'INR', receipt: booking.bookingId, notes: { purpose: 'new_connection', newConnectionOrderId: booking.id, uid: booking.uid } });
     validRazorpayOrder(order, { ...booking, providerOrderId: order.id });
-    return { provider: this.id, providerOrderId: order.id, keyId: process.env.RAZORPAY_KEY_ID, amount: Number(order.amount), currency: 'INR', testMode: true };
+    return { provider: this.id, providerOrderId: order.id, keyId: process.env.RAZORPAY_KEY_ID, amount: Number(order.amount), currency: 'INR', testMode: process.env.RAZORPAY_KEY_ID?.startsWith('rzp_test_') === true };
   }
   async verifyConfirmation(booking: NewConnectionOrder, value: Record<string, unknown>): Promise<ProviderResult> {
     if (value.razorpay_order_id !== booking.providerOrderId || typeof value.razorpay_payment_id !== 'string' || !/^pay_[a-zA-Z0-9]+$/.test(value.razorpay_payment_id) || typeof value.razorpay_signature !== 'string' || !verifyPaymentSignature(booking.providerOrderId, value.razorpay_payment_id, value.razorpay_signature, process.env.RAZORPAY_KEY_SECRET || '')) throw new Error('INVALID_CONFIRMATION');
-    const client = testRazorpay(); const order = await client.orders.fetch(booking.providerOrderId); validRazorpayOrder(order, booking);
+    const client = bookingRazorpay(booking); const order = await client.orders.fetch(booking.providerOrderId); validRazorpayOrder(order, booking);
     return this.payment(booking, await client.payments.fetch(value.razorpay_payment_id));
   }
   private payment(booking: NewConnectionOrder, payment: any): ProviderResult {
     if (payment.order_id !== booking.providerOrderId || payment.currency !== 'INR' || Number(payment.amount) !== moneyUnits(booking.amountDueNow)) throw new Error('PROVIDER_MISMATCH');
-    return { state: payment.status === 'captured' && payment.captured === true ? 'paid' : 'pending', paymentId: payment.id, raw: { status: String(payment.status).slice(0, 80), testMode: true } };
+    return { state: payment.status === 'captured' && payment.captured === true ? 'paid' : 'pending', paymentId: payment.id, raw: { status: String(payment.status).slice(0, 80), testMode: process.env.RAZORPAY_KEY_ID?.startsWith('rzp_test_') === true } };
   }
   async getStatus(booking: NewConnectionOrder): Promise<ProviderResult> {
     if (!booking.providerOrderId) return { state: 'pending', raw: {} };
-    const client = testRazorpay(); validRazorpayOrder(await client.orders.fetch(booking.providerOrderId), booking);
+    const client = bookingRazorpay(booking); validRazorpayOrder(await client.orders.fetch(booking.providerOrderId), booking);
     const payments = await client.orders.fetchPayments(booking.providerOrderId); const payment = payments.items.find(p => p.status === 'captured') ?? payments.items.find(p => p.status === 'authorized');
     return payment ? this.payment(booking, payment) : { state: 'pending', raw: {} };
   }
@@ -92,4 +93,4 @@ export class NoPaymentProvider implements PaymentProvider {
   async verifyConfirmation(): Promise<ProviderResult> { return this.getStatus(); }
 }
 export function paymentProvider(id: NewConnectionProvider): PaymentProvider { return id === 'razorpay' ? new RazorpayProvider() : id === 'youpi' ? new YoupiProvider() : new NoPaymentProvider(id); }
-export function providerEnabled(id: NewConnectionProvider) { return Boolean(id === 'none' || (id === 'razorpay' && process.env.NC_RAZORPAY_TEST_ENABLED === 'true' && process.env.RAZORPAY_KEY_ID?.startsWith('rzp_test_') && process.env.RAZORPAY_KEY_SECRET)); }
+export function providerEnabled(id: NewConnectionProvider) { return Boolean(id === 'none' || (id === 'razorpay' && process.env.RAZORPAY_KEY_SECRET && ((process.env.NC_RAZORPAY_TEST_ENABLED === 'true' && process.env.RAZORPAY_KEY_ID?.startsWith('rzp_test_')) || (process.env.NC_RAZORPAY_LIVE_ENABLED === 'true' && process.env.RAZORPAY_KEY_ID?.startsWith('rzp_live_'))))); }

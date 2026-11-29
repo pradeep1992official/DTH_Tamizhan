@@ -1,4 +1,7 @@
 import { ConsentNotice } from './ConsentNotice';
+import { RechargeDiscount } from './RechargeDiscount';
+import { useRewardsSettings } from '../lib/useRewards';
+import { rechargeDiscountPaise } from '../lib/rewards';
 import { PaymentEnvironmentBanner } from './PaymentEnvironmentBanner';
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -46,6 +49,8 @@ export function RazorpayCheckout({ onClose, plan, operator, smartCard, currentLa
   user?: UserProfile | null;
 }) {
   const [busy, setBusy] = useState(false);
+  const { settings: rewardsSettings } = useRewardsSettings();
+  const payablePrice = plan.price - rechargeDiscountPaise(plan.duration_months ?? 0, Math.round(plan.price * 100), rewardsSettings) / 100;
   const [customerName, setCustomerName] = useState(user?.displayName || '');
   const [customerPhone, setCustomerPhone] = useState(user?.phoneNumber || '');
   const locked = useRef(false);
@@ -120,7 +125,8 @@ export function RazorpayCheckout({ onClose, plan, operator, smartCard, currentLa
               {durationLabel && <span className="rzp-duration-pill"><Calendar size={14} />{durationLabel}</span>}
             </div>}
           </div>
-          <div className="rzp-total"><span>{label('Total payable', 'செலுத்த வேண்டிய தொகை')}</span><strong>{formatPrice(order.current ? order.current.amount / 100 : plan.price, currentLang)}</strong></div>
+          <RechargeDiscount months={plan.duration_months ?? 0} amount={plan.price} lang={currentLang} />
+          <div className="rzp-total"><span>{label('Total payable', 'செலுத்த வேண்டிய தொகை')}</span><strong>{formatPrice(order.current ? order.current.amount / 100 : payablePrice, currentLang)}</strong></div>
         </section>
         {error && <div role="alert" className="rzp-feedback rzp-error">{error}</div>}
         {error && <a href="/help">{label('Get Help', '\u0b89\u0ba4\u0bb5\u0bbf \u0baa\u0bc6\u0bb1\u0bc1\u0b99\u0bcd\u0b95\u0bb3\u0bcd')}</a>}
@@ -145,7 +151,7 @@ export function RazorpayCheckout({ onClose, plan, operator, smartCard, currentLa
           {!result && <ConsentNotice currentLang={currentLang} />}
           <button type="button" className="rzp-pay" disabled={busy} aria-busy={busy} onClick={() => result ? void verify(result) : void pay()}>
             {busy ? <RefreshCw size={19} className="rzp-spinner" /> : <Lock size={18} />}
-            <span>{busy ? result ? label('Confirming your payment…', 'கட்டணம் சரிபார்க்கப்படுகிறது…') : label('Opening secure checkout…', 'பாதுகாப்பான கட்டணப் பக்கம் திறக்கப்படுகிறது…') : result ? label('Check payment status', 'கட்டண நிலையைச் சரிபார்க்கவும்') : `${label('Pay', 'செலுத்தவும்')} ${formatPrice(order.current ? order.current.amount / 100 : plan.price, currentLang)}`}</span>
+            <span>{busy ? result ? label('Confirming your payment…', 'கட்டணம் சரிபார்க்கப்படுகிறது…') : label('Opening secure checkout…', 'பாதுகாப்பான கட்டணப் பக்கம் திறக்கப்படுகிறது…') : result ? label('Check payment status', 'கட்டண நிலையைச் சரிபார்க்கவும்') : `${label('Pay', 'செலுத்தவும்')} ${formatPrice(order.current ? order.current.amount / 100 : payablePrice, currentLang)}`}</span>
             {!busy && <ArrowRight size={19} />}
           </button>
         </>}

@@ -1,13 +1,13 @@
 import express from 'express';
 import type { Server } from 'node:http';
-import { randomUUID } from 'node:crypto';
+import { randomUUID, createHash } from 'node:crypto';
 import { beforeAll, afterAll, beforeEach, expect, it, vi } from 'vitest';
 import { seedCatalog } from './fixtures/newConnectionCatalog';
 import { newConnectionOrderSchema, withConnectionLedger, connectionTransitions, type NewConnectionOrder } from '../src/lib/newConnectionOrders';
 
 const f = vi.hoisted(() => ({ records: new Map<string, any>(), tail: Promise.resolve(), send: vi.fn(), refund: vi.fn(), fetchRefund: vi.fn(), queryLimits: [] as number[], enabled: true }));
 const snapshot = (path: string) => ({ exists: f.records.has(path), data: () => structuredClone(f.records.get(path)) });
-const ref = (path: string): any => ({ path, get: async () => snapshot(path), set: async (v: any, o?: any) => { f.records.set(path, o?.merge ? { ...f.records.get(path), ...structuredClone(v) } : structuredClone(v)); }, update: async (v: any) => { if (!f.records.has(path)) throw new Error('Missing record'); f.records.set(path, { ...f.records.get(path), ...structuredClone(v) }); } });
+const ref = (path: string): any => ({ path, collection: (name: string) => ({ doc: (key: string) => ref(`${path}/${name}/${key}`) }), get: async () => snapshot(path), set: async (v: any, o?: any) => { f.records.set(path, o?.merge ? { ...f.records.get(path), ...structuredClone(v) } : structuredClone(v)); }, update: async (v: any) => { if (!f.records.has(path)) throw new Error('Missing record'); f.records.set(path, { ...f.records.get(path), ...structuredClone(v) }); } });
 const db = {
   doc: ref, collection: (name: string) => ({ doc: (id: string) => ref(`${name}/${id}`) }),
   runTransaction: (fn: any) => {
@@ -47,6 +47,21 @@ let server: Server, base: string;
 beforeAll(async () => { const app = express(); app.use(express.json()); app.use(newConnectionOrdersRouter); server = await new Promise<Server>(resolve => { const s = app.listen(0, '127.0.0.1', () => resolve(s)); }); const address = server.address(); if (!address || typeof address === 'string') throw new Error(); base = 'http://127.0.0.1:' + address.port; });
 afterAll(async () => { await new Promise<void>(resolve => server.close(() => resolve())); });
 beforeEach(() => { f.records.clear(); f.tail = Promise.resolve(); vi.clearAllMocks(); f.queryLimits.length = 0; f.enabled = true; f.send.mockResolvedValue('message1'); fixture(); });
+it('returns wallet-funded booking payments to their original expiry on cancellation exactly once', async () => {
+  const at = new Date().toISOString(); const expiresAt = '2030-01-01T00:00:00.000Z';
+  fixture(id, { walletApplied: 100, ledger: [{ id: `wallet_${id}`, type: 'payment', amount: 100, method: 'wallet', reference: id, recordedBy: 'buyer', recordedAt: at, note: '', paymentEntryId: '' }] });
+  const debitId = createHash('sha256').update(`booking:${id}`).digest('hex');
+  f.records.set(`server_wallets/buyer/entries/${debitId}`, { allocations: [{ amountPaise: 10000, expiresAt }] });
+  f.records.set('server_wallets/buyer', { balancePaise: 0, lots: [] });
+  const input = { status: 'cancelled', reason: 'Customer changed plans', idempotencyKey: randomUUID() };
+  const cancelled = await changeConnectionStatus(id, 'approved-admin', input); await changeConnectionStatus(id, 'approved-admin', input);
+  expect(cancelled.status).toBe('cancelled'); expect(cancelled.ledger.filter(row => row.type === 'refund')).toHaveLength(1);
+  expect(f.records.get('server_wallets/buyer')).toMatchObject({ balancePaise: 10000, lots: [{ remainingPaise: 10000, expiresAt }] });
+});
+it('rejects cash refunds for a wallet payment', async () => {
+  const at = new Date().toISOString(); const order = fixture(id, { walletApplied: 100, ledger: [{ id: 'wallet_payment', type: 'payment', amount: 100, method: 'wallet', reference: id, recordedBy: 'buyer', recordedAt: at, note: '', paymentEntryId: '' }] });
+  await expect(refundConnection(id, 'approved-admin', refund(order, { method: 'cash' }))).rejects.toThrow('returned automatically');
+});
 async function call(path: string, uid?: string, body?: unknown) { return fetch(base + path, { method: body === undefined ? 'GET' : 'POST', headers: { 'Content-Type': 'application/json', ...(uid ? { Authorization: 'Bearer ' + uid } : {}) }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) }); }
 
 it('rejects guest, customer, unapproved and revoked identities on EVERY new admin endpoint', async () => {

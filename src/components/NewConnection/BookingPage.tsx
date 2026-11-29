@@ -1,7 +1,10 @@
 import { ConsentNotice } from '../ConsentNotice';
+import { useRewardsSettings } from '../../lib/useRewards';
+import { applyBookingWallet, moneyUnits } from '../../lib/newConnectionPricing';
 import { bookingRefundPolicy, NEW_CONNECTION_RENTAL } from '../../lib/newConnectionPolicy';
 import { BookingConfirmation } from './BookingConfirmation';
 import { BookingSummary } from './BookingSummary';
+import { BookingSavings } from './BookingSavings';
 import { reviewAddress, reviewDate } from '../../lib/newConnectionReview';
 import { monthlyComparison, packDisplayName, packageCardLabel, validityLabel } from '../../lib/newConnectionDisplay';
 import { PackageImage } from './PackageImage';
@@ -28,7 +31,7 @@ import { CatalogLogo, currency, SampleNote } from './Shared';
 const blankCustomer = { name: '', phone: '', altPhone: '', email: '', address: '', addressLine2: '', city: '', state: 'Tamil Nadu', landmark: '', pincode: '', district: '', preferredDate: '', preferredSlot: 'Any', notes: '' };
 interface Draft { lockedPack: boolean; brandId: string; packId: string; offerId: string; validity: number; count: number; customer: typeof blankCustomer; key: string; startedAt: number }
 interface Checkout { provider: NewConnectionProvider; providerOrderId: string; keyId?: string; amount?: number; checkoutUrl?: string; currency: string; testMode: boolean }
-interface Config { enabledProviders: 'razorpay'[]; settings: NewConnectionSettings }
+interface Config { testMode?: boolean; enabledProviders: 'razorpay'[]; settings: NewConnectionSettings }
 export function BookingPage({ data, items, lang, user, onOpenAuth }: { data: CatalogData; items: VisiblePack[]; lang: Language; user: UserProfile | null; onOpenAuth: () => void }) {
   const t = translations[lang]; const location = useLocation(); const navigate = useNavigate(); const params = new URLSearchParams(location.search); const orderId = params.get('order'); const owner = user?.uid ?? 'guest'; const storageKey = `dth:nc:booking:v1:${owner}`;
   const [draft, setDraft] = useState<Draft>(() => {
@@ -47,6 +50,16 @@ export function BookingPage({ data, items, lang, user, onOpenAuth }: { data: Cat
   const [provider, setProvider] = useState<NewConnectionProvider>('none'); const [terms, setTerms] = useState(false); const [contact, setContact] = useState(false); const [honeypot, setHoneypot] = useState('');
   const [serverQuote, setServerQuote] = useState<BookingQuote | null>(null); const [order, setOrder] = useState<NewConnectionOrder | null>(null); const [busy, setBusy] = useState(false); const locked = useRef(false); const [notice, setNotice] = useState(''); const [errors, setErrors] = useState<Record<string, string>>({});
   const [pincodeStatus, setPincodeStatus] = useState('');
+  const { settings: rewards, ready: rewardsReady } = useRewardsSettings();
+  const [wallet, setWallet] = useState<{ uid: string; balancePaise: number } | null>(null);
+  const [useWallet, setUseWallet] = useState(false);
+  useEffect(() => {
+    setUseWallet(false); if (!user) return; const controller = new AbortController();
+    (async () => { try {
+      const response = await fetch('/api/wallet', { headers: await paymentAuthHeaders(), cache: 'no-store', signal: controller.signal }); const value = await response.json();
+      if (response.ok && value.success && !controller.signal.aborted) setWallet({ uid: user.uid, balancePaise: value.balancePaise });
+    } catch {} })(); return () => controller.abort();
+  }, [user?.uid]);
   useEffect(() => {
     const pin = draft.customer.pincode;
     if (!/^[1-9][0-9]{5}$/.test(pin)) { setPincodeStatus(''); return; }
@@ -73,7 +86,9 @@ export function BookingPage({ data, items, lang, user, onOpenAuth }: { data: Cat
   const formRef = useRef<HTMLFormElement>(null);
   useEffect(() => { if (Object.keys(errors).length) formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(); }, [errors]);
   const settings = config?.settings ?? data.settings; const item = items.find(i => i.pack.id === draft.packId && i.brand.id === draft.brandId); const offers = item ? compatibleEquipment(item, data.equipment) : []; const offer = item && packPackageType(item.pack) ? offers[0] : offers.find(o => o.id === draft.offerId); const option = item?.pack.pricingOptions.find(o => o.validityDays === draft.validity); const bounds = installationDateBounds();
-  const quote = serverQuote ?? (offer && option ? advanceQuote(calculateNewConnectionPrice(option.price, offer, draft.count), settings) : null);
+  const baseQuote = offer && option ? advanceQuote(calculateNewConnectionPrice(option.price, offer, draft.count, rewards.enabled ? rewards.connectionDiscountPaise : 0), settings) : null;
+  const walletPaise = useWallet && baseQuote && wallet && wallet.uid === user?.uid ? Math.min(wallet.balancePaise, moneyUnits(baseQuote.priceBreakdown.total)) : 0;
+  const quote = serverQuote ?? (baseQuote ? applyBookingWallet(baseQuote, walletPaise) : null);
   const validSelection = Boolean(item && offer && option && Number.isInteger(draft.count) && draft.count === 1);
   const supportPhone = `tel:${BUSINESS_DETAILS.phone.replace(/[^+0-9]/g, '')}`;
   const supportWhatsApp = `https://wa.me/${whatsappRecipient(BUSINESS_DETAILS.phone)}`;
@@ -129,7 +144,7 @@ export function BookingPage({ data, items, lang, user, onOpenAuth }: { data: Cat
       return;
     }
     if (step === 2) { if (validateDetails()) setStep(3); return; }
-    if (!validateDetails() || !quote || !config) { setStep(2); return; }
+    if (!validateDetails() || !quote || !config || !rewardsReady) { setStep(2); return; }
     if (!terms || !contact) { setErrors(current => ({ ...current, terms: lang === 'en' ? 'Please accept the terms to continue.' : t.nbAcceptTerms })); return; }
     if (quote.amountDueNow > 0 && !config.enabledProviders.includes(provider as 'razorpay')) { setNotice(t.nbUnavailable); return; }
     const currentUser = auth?.currentUser;
@@ -138,7 +153,7 @@ export function BookingPage({ data, items, lang, user, onOpenAuth }: { data: Cat
     try {
       const token = await currentUser.getIdTokenResult();
       if ((token.claims.firebase as { sign_in_provider?: string })?.sign_in_provider !== 'google.com') { onOpenAuth(); setNotice(t.nbGoogleOnly); return; }
-      const payload: BookingInput = { brandId: draft.brandId, packId: draft.packId, offerId: offer!.id, boxType: packBoxType(item!.pack), selectedValidityDays: draft.validity, ...(option?.validityMonths ? { selectedValidityMonths: option.validityMonths } : {}), connectionCount: draft.count, customer: customerDetailsSchema.parse(draft.customer), provider: quote.amountDueNow ? provider : 'none', consent: { terms: true, contact: true }, displayedQuote: quote, idempotencyKey: draft.key, honeypot, formStartedAt: draft.startedAt };
+      const payload: BookingInput = { brandId: draft.brandId, packId: draft.packId, offerId: offer!.id, boxType: packBoxType(item!.pack), selectedValidityDays: draft.validity, ...(option?.validityMonths ? { selectedValidityMonths: option.validityMonths } : {}), connectionCount: draft.count, walletPaise, customer: customerDetailsSchema.parse(draft.customer), provider: quote.amountDueNow ? provider : 'none', consent: { terms: true, contact: true }, displayedQuote: quote, idempotencyKey: draft.key, honeypot, formStartedAt: draft.startedAt };
       const result = await request('', payload); setOrder(result.order); navigate(`/new-connection/book?order=${encodeURIComponent(result.order.id)}`, { replace: true });
       if (result.needsReview) setNotice(t.nbExisting); else { if (result.pending) setNotice(t.nbPendingHint); await openPayment(result.checkout, result.order); }
     } catch (e) { setNotice(e instanceof Error ? e.message : t.nbGenericError); } finally { locked.current = false; setBusy(false); }
@@ -153,7 +168,10 @@ export function BookingPage({ data, items, lang, user, onOpenAuth }: { data: Cat
     if (!packaged || current.priceBreakdown.hardware || current.priceBreakdown.installation) rows.push([t.ncHardware, current.priceBreakdown.hardware], [t.ncInstallation, current.priceBreakdown.installation]);
     rows.push([`${lang === 'en' ? 'Pack price' : t.ncChosenPrice} (${term})${count > 1 ? ` / ${lang === 'en' ? 'connection' : t.nbPerConnection}` : ''}`, current.priceBreakdown.pack]);
     if (count > 1) rows.push([t.nbPerConnection, current.priceBreakdown.perConnectionTotal]);
-    rows.push([count > 1 ? t.nbTotal : lang === 'en' ? 'Total' : t.nbTotal, current.priceBreakdown.total], [t.nbDue, current.amountDueNow], [t.nbBalance, current.balanceAtInstallation]);
+    if (current.priceBreakdown.discount) rows.push([lang === 'en' ? 'Instant discount' : 'உடனடி தள்ளுபடி', -current.priceBreakdown.discount]);
+    rows.push([count > 1 ? t.nbTotal : lang === 'en' ? 'Total' : t.nbTotal, current.priceBreakdown.total]);
+    if (current.walletApplied) rows.push([lang === 'en' ? 'Wallet rewards used' : 'பயன்படுத்திய வாலட் தொகை', -current.walletApplied]);
+    rows.push([t.nbDue, current.amountDueNow], [t.nbBalance, current.balanceAtInstallation]);
     return <dl className="connection-booking-breakdown" aria-live="polite">{rows.map(([label, amount]) => <div key={label}><dt>{label}</dt><dd>{currency(amount, lang)}</dd></div>)}</dl>;
   }
 
@@ -187,7 +205,8 @@ export function BookingPage({ data, items, lang, user, onOpenAuth }: { data: Cat
 
 
       </div><div className="connection-plan-product"><PackageImage brand={item.brand.name} pack={item.pack.name} packageType={packPackageType(item.pack)} boxType={packBoxType(item.pack)} /></div></div>
-        {quote && <dl className="connection-booking-breakdown connection-plan-price" aria-live="polite"><div className="connection-plan-due"><dt>{lang === 'en' ? 'Total price' : '\u0bae\u0bca\u0ba4\u0bcd\u0ba4 \u0bb5\u0bbf\u0bb2\u0bc8'}</dt><dd><div className="connection-plan-validity-row"><span>{t.ncValidity} :</span>{item.pack.pricingOptions.length === 1 ? <strong className="connection-plan-validity-text">{validityLabel(option.validityDays, lang, option.validityMonths)}</strong> : <select className="connection-plan-validity-text" aria-label={`${t.ncValidity}: ${packDisplayName(item.pack.name)}`} value={draft.validity} onChange={e => planChange({ validity: Number(e.target.value) })}>{item.pack.pricingOptions.map(value => <option key={value.validityDays} value={value.validityDays}>{validityLabel(value.validityDays, lang, value.validityMonths)}</option>)}</select>}</div><p className="connection-plan-coverage">{lang === 'en' ? `Pack ${validityLabel(option.validityDays, lang, option.validityMonths)} + ${packBoxType(item.pack)} set-top box + installation${packPackageType(item.pack) === 'full_set' ? ' + dish' : ''}` : `${t.ncPack} (${validityLabel(option.validityDays, lang, option.validityMonths)}) + ${packBoxType(item.pack)} ${t.nbOffer} + ${t.ncInstallation}`}</p><div className="connection-plan-price-amount"><strong>{currency(quote.priceBreakdown.total, lang)}</strong><small>{monthlyComparison(option.price, option.validityDays, lang, option.validityMonths)}</small></div></dd></div></dl>}
+        {quote && <dl className="connection-booking-breakdown connection-plan-price" aria-live="polite"><div className="connection-plan-due"><dt>{lang === 'en' ? 'Total price' : '\u0bae\u0bca\u0ba4\u0bcd\u0ba4 \u0bb5\u0bbf\u0bb2\u0bc8'}</dt><dd><div className="connection-plan-validity-row"><span>{t.ncValidity} :</span>{item.pack.pricingOptions.length === 1 ? <strong className="connection-plan-validity-text">{validityLabel(option.validityDays, lang, option.validityMonths)}</strong> : <select className="connection-plan-validity-text" aria-label={`${t.ncValidity}: ${packDisplayName(item.pack.name)}`} value={draft.validity} onChange={e => planChange({ validity: Number(e.target.value) })}>{item.pack.pricingOptions.map(value => <option key={value.validityDays} value={value.validityDays}>{validityLabel(value.validityDays, lang, value.validityMonths)}</option>)}</select>}</div><p className="connection-plan-coverage">{lang === 'en' ? `Pack ${validityLabel(option.validityDays, lang, option.validityMonths)} + ${packBoxType(item.pack)} set-top box + installation${packPackageType(item.pack) === 'full_set' ? ' + dish' : ''}` : `${t.ncPack} (${validityLabel(option.validityDays, lang, option.validityMonths)}) + ${packBoxType(item.pack)} ${t.nbOffer} + ${t.ncInstallation}`}</p><div className="connection-plan-price-amount"><strong>{currency(quote.priceBreakdown.subtotal ?? quote.priceBreakdown.total + (quote.priceBreakdown.discount ?? 0), lang)}</strong><small>{monthlyComparison(option.price, option.validityDays, lang, option.validityMonths)}</small></div></dd></div></dl>}
+        <BookingSavings quote={quote} lang={lang} />
       {packPackageType(item.pack) ? <PackageInclusions packageType={packPackageType(item.pack)!} boxType={packBoxType(item.pack)} lang={lang} existingDishNote={lang === 'en' ? 'Dish not included. Your existing dish is required.' : undefined} /> : <label>{t.nbOffer}<select value={draft.offerId} onChange={e => planChange({ offerId: e.target.value })}>{offers.map(o => <option key={o.id} value={o.id}>{o.name} ({o.boxType})</option>)}</select></label>}
       {packPackageType(item.pack) === 'only_box' && <p className="connection-plan-support">{lang === 'en' ? 'Not sure your dish is compatible?' : t.nbOffer} <a href={`tel:${BUSINESS_DETAILS.phone.replace(/[^+0-9]/g, '')}`}>{lang === 'en' ? 'Call support' : '\u0b89\u0ba4\u0bb5\u0bbf'}</a></p>}
       <SampleNote name={item.pack.name} lang={lang} />
@@ -218,15 +237,16 @@ export function BookingPage({ data, items, lang, user, onOpenAuth }: { data: Cat
           { id: 'address', title: lang === 'en' ? 'Installation address' : t.nbAddress, step: 2, content: <address>{reviewAddress(draft.customer).map(line => <div key={line}>{line}</div>)}</address> },
           { id: 'preferences', title: lang === 'en' ? 'Preferred visit' : t.nbDate, step: 2, content: <><p>{reviewDate(draft.customer.preferredDate, lang)}</p><p>{slotText(draft.customer.preferredSlot)} {lang === 'en' ? '(preferred, not confirmed)' : t.nbNoTerms}</p>{draft.customer.notes && <p>{t.nbNotes}: {draft.customer.notes}</p>}</> },
         ].map(section => <section className="connection-review-section" key={section.id}><header><h2>{section.title}</h2><button type="button" className="connection-edit-link" aria-label={`${lang === 'en' ? 'Edit' : t.nbBack} ${section.title}`} onClick={() => { setErrors({}); setStep(section.step); setTimeout(() => { if (typeof document !== 'undefined') document.getElementById(`booking-${section.id}`)?.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 0); }}>{lang === 'en' ? 'Edit' : t.nbBack}</button></header>{section.content}</section>)}
-        {quote && quote.amountDueNow > 0 && config && config.enabledProviders.length > 1 && <label className="connection-review-provider">{t.nbProvider}<select required value={provider} onChange={e => setProvider(e.target.value as NewConnectionProvider)}><option value="" disabled>{t.nbChoose}</option>{config.enabledProviders.map(p => <option key={p} value={p}>{'Razorpay (TEST)'}</option>)}</select></label>}
-        {provider === 'razorpay' && <p className="connection-feedback">{t.nbTest}</p>}
+        {quote && quote.amountDueNow > 0 && config && config.enabledProviders.length > 1 && <label className="connection-review-provider">{t.nbProvider}<select required value={provider} onChange={e => setProvider(e.target.value as NewConnectionProvider)}><option value="" disabled>{t.nbChoose}</option>{config.enabledProviders.map(p => <option key={p} value={p}>{config.testMode ? 'Razorpay (TEST)' : 'Razorpay'}</option>)}</select></label>}
+        {wallet?.uid === user?.uid && wallet && wallet.balancePaise > 0 && <label className="connection-check"><input type="checkbox" checked={useWallet} onChange={e => { setUseWallet(e.target.checked); setServerQuote(null); setDraft(current => ({ ...current, key: crypto.randomUUID() })); }} /><span>{lang === 'en' ? 'Use wallet rewards' : 'வாலட் தொகையைப் பயன்படுத்தவும்'} · {currency(wallet.balancePaise / 100, lang)} {lang === 'en' ? 'available' : 'இருப்பு'}</span></label>}
+        {provider === 'razorpay' && config?.testMode && <p className="connection-feedback">{t.nbTest}</p>}
         <details className="connection-review-terms"><summary>{t.nbTerms}</summary><p className="connection-policy">{settings.terms || t.nbNoTerms}</p><p className="connection-policy">{rentalTerms}</p><h3>{t.nbRefund}</h3><p className="connection-policy connection-review-refund">{bookingRefundPolicy(settings.refundPolicy, lang)}</p></details>
         <ConsentNotice currentLang={lang} />
         <label className="connection-check"><input required type="checkbox" aria-invalid={Boolean(errors.terms)} aria-describedby={errors.terms ? 'booking-terms-error' : undefined} checked={terms && contact} onChange={e => { setTerms(e.target.checked); setContact(e.target.checked); setErrors(current => { const { terms: ignored, ...rest } = current; return rest; }); }} /> <span>{t.nbAcceptTerms} {t.nbAcceptContact}</span></label>
         {errors.terms && <p id="booking-terms-error" role="alert" className="connection-field-error">{errors.terms}</p>}
       </div>}
 
-        <div className="connection-booking-actions connection-details-actions">{step > 1 ? <button type="button" onClick={() => setStep(s => s - 1)}>{t.nbBack}</button> : <Link to="/new-connection">{lang === 'en' ? 'Change pack' : t.ncBack}</Link>}<button className="connection-primary" type="submit" aria-busy={busy} disabled={busy || !config || !quote || !validSelection || (step === 3 && (!terms || !contact || Boolean(quote?.amountDueNow && !config.enabledProviders.includes(provider as 'razorpay'))))}>{busy ? t.nbWorking : step < 3 ? t.nbNext : !user ? t.nbGoogle : quote?.amountDueNow ? `${t.nbPay} ${currency(quote.amountDueNow, lang)}` : lang === 'en' ? 'Book without payment' : t.nbBook}</button></div>{step === 3 && Boolean(quote?.amountDueNow && !config?.enabledProviders.length) && <p role="alert">{t.nbUnavailable}</p>}
+        <div className="connection-booking-actions connection-details-actions">{step > 1 ? <button type="button" onClick={() => setStep(s => s - 1)}>{t.nbBack}</button> : <Link to="/new-connection">{lang === 'en' ? 'Change pack' : t.ncBack}</Link>}<button className="connection-primary" type="submit" aria-busy={busy} disabled={busy || !config || !rewardsReady || !quote || !validSelection || (step === 3 && (!terms || !contact || Boolean(quote?.amountDueNow && !config.enabledProviders.includes(provider as 'razorpay'))))}>{busy ? t.nbWorking : step < 3 ? t.nbNext : !user ? t.nbGoogle : quote?.amountDueNow ? `${t.nbPay} ${currency(quote.amountDueNow, lang)}` : lang === 'en' ? 'Book without payment' : t.nbBook}</button></div>{step === 3 && Boolean(quote?.amountDueNow && !config?.enabledProviders.length) && <p role="alert">{t.nbUnavailable}</p>}
       </div><BookingSummary item={item} option={option} offer={offer} quote={quote} settings={settings} validSelection={validSelection} lang={lang} review={step === 3} /></div>
     </fieldset></form></>;
 }
