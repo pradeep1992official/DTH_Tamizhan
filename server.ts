@@ -29,6 +29,8 @@ import { ordersRouter } from './server/routes/orders';
 import { plansRouter } from './server/routes/plans';
 import { adminRouter } from './server/routes/admin';
 import { ticketsRouter } from './server/routes/tickets';
+import { walletRouter } from './server/routes/wallet';
+import { accountSummaryRouter } from './server/routes/accountSummary';
 import { serviceBrandsRouter } from './server/routes/serviceBrands';
 import { servicePaymentsRouter, serviceWebhookRouter } from './server/routes/servicePayments';
 import { ticketScheduleRouter } from './server/routes/ticketSchedule';
@@ -94,6 +96,8 @@ async function startServer() {
   app.use(adminRouter);
   app.use(newConnectionOrdersRouter);
   app.use(ticketsRouter);
+  app.use(walletRouter);
+  app.use(accountSummaryRouter);
   app.use(serviceBrandsRouter);
   app.use(servicePaymentsRouter);
   app.use(ticketScheduleRouter);

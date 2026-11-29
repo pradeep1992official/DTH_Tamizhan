@@ -1,7 +1,9 @@
 import { clientRechargeEnabled } from '../lib/rechargeFeature';
-import { lookupOperators } from '../lib/dthLookup';
+import { WalletCard } from './WalletCard';
+import { CalendarCheck, Lifebuoy, ClockCounterClockwise, Television, CaretRight, Wallet } from '@phosphor-icons/react';
 import { translations } from '../lib/translations';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { paymentAuthHeaders } from '../lib/paymentAuth';
 import { localizeCustomerError } from '../lib/customerMessages';
 import { Link } from 'react-router-dom';
 import type { DthConnection, Language, UserProfile } from '../types';
@@ -26,6 +28,23 @@ export function AccountPage({ recharge = clientRechargeEnabled(), hasPastRecharg
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [savedProfile, setSavedProfile] = useState(false);
+  const [totals, setTotals] = useState<{ uid: string; bookings: number; tickets: number } | null>(null);
+  const [walletBalance, setWalletBalance] = useState<{ uid: string; amount: number } | null>(null);
+  useEffect(() => {
+    if (!user?.uid) return;
+    const controller = new AbortController();
+    const refresh = async () => {
+      try {
+        const response = await fetch('/api/account/summary', { headers: await paymentAuthHeaders(), cache: 'no-store', signal: controller.signal });
+        const data = await response.json();
+        if (response.ok && data.success && !controller.signal.aborted) setTotals({ uid: user.uid, bookings: data.bookings, tickets: data.tickets });
+      } catch { /* Keep unknown totals distinct from zero. */ }
+    };
+    void refresh();
+    window.addEventListener('focus', refresh);
+    return () => { controller.abort(); window.removeEventListener('focus', refresh); };
+  }, [user?.uid]);
+  const accountTotals = totals?.uid === user?.uid ? totals : null;
   const saveProfile = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!onUpdateProfile || saving) return;
@@ -70,6 +89,7 @@ export function AccountPage({ recharge = clientRechargeEnabled(), hasPastRecharg
       {user && onSignOut && <button type="button" className="account-signout" onClick={onSignOut}>{t.signOut}</button>}
     </header>
     {user ? <div className="account-grid">
+      <div className="account-secondary account-settings">
       <section className="account-card account-profile">
         <div className="account-identity">
           <span className="account-avatar" aria-hidden="true">{Array.from(displayName)[0]?.toLocaleUpperCase()}</span>
@@ -93,26 +113,41 @@ export function AccountPage({ recharge = clientRechargeEnabled(), hasPastRecharg
           <div key={label}><dt>{label}</dt><dd>{value || copy.missing}</dd></div>
         )}</dl>}
         {savedProfile && <p role="status">{ta ? 'சுயவிவரம் சேமிக்கப்பட்டது.' : 'Profile saved.'}</p>}
-        <Link className="account-text-link" to="/privacy-policy"><span className="link-label">{copy.privacy}</span> <span className="link-arrow" aria-hidden="true">&rarr;</span></Link>
       </section>
-      <div className="account-secondary">
-        <section className="account-card account-bookings"><h2>{t.ctTitle}</h2><p>{t.ctIntro}</p><Link className="account-primary" to="/account/bookings">{t.ctTitle}<span aria-hidden="true">&nbsp;&rarr;</span></Link></section>
         <section className="account-card"><h2>{ta ? 'உள்நுழைவு முறைகள்' : 'Sign-in methods'}</h2><p className="text-sm text-muted mt-2 mb-4">{ta ? 'இதே கணக்கில் மின்னஞ்சல் கடவுச்சொல் அல்லது சரிபார்த்த தொலைபேசி எண்ணைச் சேர்க்கவும்.' : 'Add email/password or a verified phone number to this account, keeping your boxes and history together.'}</p><button type="button" className="account-primary" onClick={onOpenAuth}>{ta ? 'உள்நுழைவு முறைகளை நிர்வகிக்கவும்' : 'Manage sign-in methods'}</button></section>
-        {recharge ? (<section className="account-card"><h2>{ta ? 'உங்கள் ரீசார்ஜ் வரலாறு' : 'Your recharge history'}</h2><p className="text-sm text-muted mt-2 mb-4">{ta ? 'அனைத்து பாக்ஸ்களின் ரீசார்ஜ், கட்டண நிலை மற்றும் ரசீதுகளைப் பார்க்கவும்.' : 'View recharges, payment status and PDF receipts for all your boxes.'}</p><Link className="account-primary" to="/history">{ta ? 'வரலாற்றைப் பார்க்கவும்' : 'View history'}</Link></section>) : null}
-{recharge && (        <section className="account-card">
-          <div className="account-card-heading"><h2>{copy.boxes}</h2><span className="account-count">{saved.length}</span></div>
-          {saved.length ? <ul className="account-boxes">{saved.slice(0, 3).map(connection => <li key={connection.id}>
-            <span><strong>{connection.nickname || (connection.operator === 'd2h' ? 'D2H' : lookupOperators[connection.operator as keyof typeof lookupOperators] || connection.operatorName)}</strong><small>{connection.operator === 'd2h' ? 'D2H' : lookupOperators[connection.operator as keyof typeof lookupOperators] || connection.operatorName}</small></span>
-            <span className="account-box-id">&bull;&bull;&bull;&bull; {connection.smartCardNumber.slice(-4)}</span>
-          </li>)}</ul> : <div className="account-empty"><h3>{copy.empty}</h3><p>{copy.emptyHelp}</p></div>}
-          <div className="account-actions"><Link className="account-primary" to="/connections">{copy.manage}</Link><Link className="account-text-link" to="/recharge"><span className="link-label">{t.navRecharge}</span> <span className="link-arrow" aria-hidden="true">&rarr;</span></Link></div>
-        </section>)}
         <section className="account-card account-help">
           <h2>{copy.help}</h2><p>{recharge ? copy.helpText : t.launchSupport}</p>
           <div className="account-actions flex-wrap">
             <Link className="account-text-link" to="/help"><span className="link-label">{ta ? 'உதவி பெறுக' : 'Get help'}</span> <span className="link-arrow" aria-hidden="true">&rarr;</span></Link>
-            <Link className="account-text-link" to="/my-tickets"><span className="link-label">{ta ? 'எனது கோரிக்கைகள்' : 'My tickets'}</span> <span className="link-arrow" aria-hidden="true">&rarr;</span></Link>
           </div>
+        </section>
+      </div>
+      <div className="account-secondary account-activity">
+        <section className="account-card account-shortcuts">
+          <h2>{ta ? 'எனது சேவைகள்' : 'My services'}</h2>
+          <p>{ta ? 'உங்கள் முன்பதிவுகள், உதவி கோரிக்கைகள் மற்றும் இணைப்புகள் ஒரே இடத்தில்.' : 'Your bookings, support requests and connections in one place.'}</p>
+          <nav className="account-service-links" aria-label={ta ? 'எனது சேவைகள்' : 'My services'}>
+            {[
+              { to: '/account/bookings', icon: CalendarCheck, label: ta ? 'எனது முன்பதிவுகள்' : 'My Bookings', hint: ta ? 'புதிய இணைப்பு நிலை மற்றும் விவரங்கள்' : 'Track new connections and booking details', visible: true },
+              { to: '/my-tickets', icon: Lifebuoy, label: ta ? 'எனது கோரிக்கைகள்' : 'My Tickets', hint: ta ? 'உதவி மற்றும் சேவை கோரிக்கைகள்' : 'Follow your support and service requests', visible: true },
+              { to: '/history', icon: ClockCounterClockwise, label: ta ? 'ரீசார்ஜ் வரலாறு' : 'Recharge History', hint: ta ? 'கட்டண நிலை மற்றும் ரசீதுகள்' : 'Payment status and recharge receipts', visible: recharge || hasPastRecharges },
+              { to: '/connections', icon: Television, label: ta ? 'எனது பாக்ஸ்கள்' : 'My Boxes', hint: ta ? 'சேமித்த இணைப்புகளை நிர்வகிக்கவும்' : 'Manage your saved DTH connections', visible: recharge, count: saved.length },
+            ].filter(item => item.visible).map(({ to, icon: Icon, label, hint, count }) => <Link key={to} to={to} className="account-service-link">
+              <span className="account-service-icon"><Icon size={22} aria-hidden="true" /></span>
+              <span className="account-service-copy"><strong>{label}</strong><small>{hint}</small></span>
+              {(count !== undefined || to === '/account/bookings' || to === '/my-tickets') && <span className="account-count">{count ?? (to === '/account/bookings' ? accountTotals?.bookings : accountTotals?.tickets) ?? '—'}</span>}
+              <CaretRight size={18} aria-hidden="true" />
+            </Link>)}
+          </nav>
+          <details className="account-wallet-details">
+            <summary className="account-service-link">
+              <span className="account-service-icon"><Wallet size={22} aria-hidden="true" /></span>
+              <span className="account-service-copy"><strong>{ta ? 'எனது வாலட்' : 'My Wallet'}</strong><small>{ta ? 'இருப்பு மற்றும் பரிவர்த்தனை வரலாறு' : 'View your balance and transaction history'}</small></span>
+              <span className="account-count account-wallet-amount">{walletBalance?.uid === user.uid ? new Intl.NumberFormat(ta ? 'ta-IN' : 'en-IN', { style: 'currency', currency: 'INR' }).format(walletBalance.amount / 100) : '—'}</span>
+              <CaretRight size={18} aria-hidden="true" />
+            </summary>
+            <WalletCard key={user.uid} uid={user.uid} currentLang={currentLang} onBalanceChange={amount => setWalletBalance({ uid: user.uid, amount })} />
+          </details>
         </section>
       </div>
     </div> : <section className="account-card account-guest">
