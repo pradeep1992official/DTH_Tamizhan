@@ -53,6 +53,7 @@ export const Header: React.FC<HeaderProps> = ({
   const [adminAccessRetry, setAdminAccessRetry] = useState(0);
   const [adminAccessError, setAdminAccessError] = useState<'session' | 'server' | 'network'>('server');
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const supportRef = useRef<HTMLDetailsElement>(null);
   const isAdmin = !!user && adminAccess?.uid === user.uid && adminAccess.status === 'allowed';
 
   useEffect(() => {
@@ -92,13 +93,16 @@ export const Header: React.FC<HeaderProps> = ({
   // Close dropdowns on click outside
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
+      if (supportRef.current && !supportRef.current.contains(event.target as Node)) supportRef.current.open = false;
       if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
         setIsProfileDropdownOpen(false);
       }
     };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    document.addEventListener('pointerdown', handleClickOutside);
+    return () => document.removeEventListener('pointerdown', handleClickOutside);
   }, []);
+
+  useEffect(() => { if (supportRef.current) supportRef.current.open = false; }, [activeTab]);
 
   useEffect(() => { setIsMobileMenuOpen(false); }, [activeTab]);
   useEffect(() => {
@@ -147,7 +151,9 @@ export const Header: React.FC<HeaderProps> = ({
         <div className="header-actions" ref={dropdownRef} onBlur={event => {
           if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget as Node)) setIsProfileDropdownOpen(false);
         }}>
-          <details className="header-support" onKeyDown={event => {
+          <details ref={supportRef} className="header-support" onToggle={event => { if (event.currentTarget.open) setIsProfileDropdownOpen(false); }} onBlur={event => {
+            if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget as Node)) event.currentTarget.open = false;
+          }} onKeyDown={event => {
             if (event.key === 'Escape') {
               event.currentTarget.open = false;
               event.currentTarget.querySelector('summary')?.focus();
@@ -175,7 +181,7 @@ export const Header: React.FC<HeaderProps> = ({
               id="profile-dropdown-trigger-btn"
               type="button"
               aria-label={[t.uiAccount, user?.displayName || user?.email].filter(Boolean).join(': ')}
-              onClick={() => setIsProfileDropdownOpen(!isProfileDropdownOpen)}
+              onClick={() => { if (supportRef.current) supportRef.current.open = false; setIsProfileDropdownOpen(!isProfileDropdownOpen); }}
               onKeyDown={event => {
                 if (event.key === 'ArrowDown') {
                   event.preventDefault();

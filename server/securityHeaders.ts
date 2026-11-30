@@ -14,7 +14,7 @@ export function productionCsp(enforce = process.env.CSP_MODE === 'enforce') {
       fontSrc: ["'self'", 'https://fonts.gstatic.com', 'data:'],
       imgSrc: ["'self'", 'data:', 'blob:', 'https://*.googleusercontent.com', 'https://*.gstatic.com', 'https://*.razorpay.com'],
       connectSrc: ["'self'", 'https://*.googleapis.com', 'https://*.firebaseio.com', 'wss://*.firebaseio.com', 'https://*.razorpay.com', 'https://www.google.com', 'https://www.recaptcha.net', authOrigin],
-      frameSrc: ["'self'", 'https://*.razorpay.com', 'https://www.google.com', 'https://www.recaptcha.net', 'https://accounts.google.com', authOrigin],
+      frameSrc: ["'self'", 'blob:', 'https://*.razorpay.com', 'https://www.google.com', 'https://www.recaptcha.net', 'https://accounts.google.com', authOrigin],
       frameAncestors: ["'self'"], formAction: ["'self'", 'https://*.razorpay.com'],
       workerSrc: ["'self'", 'blob:'], reportUri: ['/api/csp-report'],
     },

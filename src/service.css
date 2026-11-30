@@ -745,12 +745,12 @@ html[lang="ta"] :is(.task-language,.tabular-nums) { unicode-bidi: isolate; }
 }
 /* Header utilities share visible control styling and stable toolbar sizing. */
 .app-header-inner{height:64px;min-height:64px}
-.app-header .header-support{padding:0;font-size:14px;min-height:44px}
+.app-header .header-support{position:relative;padding:0;font-size:14px;min-height:44px}
 .header-support summary{display:flex;align-items:center;gap:6px;min-height:44px;padding:8px 12px;cursor:pointer;list-style:none;border:1px solid #ffffff66;border-radius:6px;font-weight:600}
 .header-support summary::-webkit-details-marker{display:none}
 .header-support summary:hover{background:#ffffff26}
 .app-header summary:focus-visible{outline:3px solid #fff;outline-offset:3px;box-shadow:0 0 0 5px var(--color-brand)}
-.header-support-panel{position:absolute;right:16px;top:100%;width:min(280px,calc(100vw - 24px));box-sizing:border-box;padding:16px;background:var(--color-ivory);color:var(--color-ink);border:1px solid var(--color-rule);border-radius:14px;box-shadow:0 8px 24px #0003;z-index:2;white-space:normal}
+.header-support-panel{position:absolute;right:0;top:calc(100% + 8px);width:min(280px,calc(100vw - 24px));box-sizing:border-box;padding:16px;background:var(--color-ivory);color:var(--color-ink);border:1px solid var(--color-rule);border-radius:14px;box-shadow:0 8px 24px #0003;z-index:2;white-space:normal}
 .app-header .header-support-panel a{display:flex;align-items:center;min-height:44px;color:var(--color-brand);text-decoration:underline;font-size:14px}
 .header-support-panel p{font-size:14px;line-height:1.5;margin:8px 0}
 .header-support-panel>strong{display:block;font-size:16px;line-height:1.4}
@@ -774,7 +774,7 @@ html[lang="ta"] :is(.task-language,.tabular-nums) { unicode-bidi: isolate; }
 @media(min-width:1100px) and (max-width:1199px){.app-header .desktop-navigation a{padding-inline:8px;font-size:13px}.header-actions #profile-dropdown-trigger-btn{max-width:165px}}
 @media(max-width:767px){
  .app-header-inner{height:104px;min-height:104px}
- .header-actions .header-support-panel{position:fixed;top:104px;right:12px}
+ .header-actions .header-support-panel{position:absolute;top:calc(100% + 8px);right:auto;left:0}
  .header-actions .header-language{bottom:2px}
  .app-header .header-mobile-menu{max-height:calc(100dvh - 104px);overflow-y:auto}
 }

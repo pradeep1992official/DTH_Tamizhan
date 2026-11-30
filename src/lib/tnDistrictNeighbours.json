@@ -1,0 +1,244 @@
+{
+  "Ariyalur": [
+    "Cuddalore",
+    "Perambalur",
+    "Thanjavur",
+    "Tiruchirappalli"
+  ],
+  "Chengalpattu": [
+    "Chennai",
+    "Kancheepuram",
+    "Tiruvallur",
+    "Tiruvannamalai",
+    "Viluppuram"
+  ],
+  "Chennai": [
+    "Chengalpattu",
+    "Kancheepuram",
+    "Tiruvallur"
+  ],
+  "Coimbatore": [
+    "Erode",
+    "Nilgiris",
+    "Tiruppur"
+  ],
+  "Cuddalore": [
+    "Ariyalur",
+    "Kallakurichi",
+    "Mayiladuthurai",
+    "Perambalur",
+    "Thanjavur",
+    "Viluppuram"
+  ],
+  "Dharmapuri": [
+    "Kallakurichi",
+    "Krishnagiri",
+    "Salem",
+    "Tiruvannamalai"
+  ],
+  "Dindigul": [
+    "Karur",
+    "Madurai",
+    "Theni",
+    "Tiruchirappalli",
+    "Tiruppur"
+  ],
+  "Erode": [
+    "Coimbatore",
+    "Karur",
+    "Namakkal",
+    "Nilgiris",
+    "Salem",
+    "Tiruppur"
+  ],
+  "Kallakurichi": [
+    "Cuddalore",
+    "Dharmapuri",
+    "Perambalur",
+    "Salem",
+    "Tiruvannamalai",
+    "Viluppuram"
+  ],
+  "Kancheepuram": [
+    "Chengalpattu",
+    "Chennai",
+    "Ranipet",
+    "Tiruvallur",
+    "Tiruvannamalai"
+  ],
+  "Kanniyakumari": [
+    "Tirunelveli"
+  ],
+  "Karur": [
+    "Dindigul",
+    "Erode",
+    "Namakkal",
+    "Tiruchirappalli",
+    "Tiruppur"
+  ],
+  "Krishnagiri": [
+    "Dharmapuri",
+    "Tirupathur",
+    "Tiruvannamalai"
+  ],
+  "Madurai": [
+    "Dindigul",
+    "Sivaganga",
+    "Theni",
+    "Tiruchirappalli",
+    "Virudhunagar"
+  ],
+  "Mayiladuthurai": [
+    "Cuddalore",
+    "Thanjavur",
+    "Tiruvarur"
+  ],
+  "Nagapattinam": [
+    "Tiruvarur"
+  ],
+  "Namakkal": [
+    "Erode",
+    "Karur",
+    "Salem",
+    "Tiruchirappalli"
+  ],
+  "Nilgiris": [
+    "Coimbatore",
+    "Erode"
+  ],
+  "Perambalur": [
+    "Ariyalur",
+    "Cuddalore",
+    "Kallakurichi",
+    "Salem",
+    "Tiruchirappalli"
+  ],
+  "Pudukkottai": [
+    "Ramanathapuram",
+    "Sivaganga",
+    "Thanjavur",
+    "Tiruchirappalli"
+  ],
+  "Ramanathapuram": [
+    "Pudukkottai",
+    "Sivaganga",
+    "Thoothukudi",
+    "Virudhunagar"
+  ],
+  "Ranipet": [
+    "Kancheepuram",
+    "Tiruvallur",
+    "Tiruvannamalai",
+    "Vellore"
+  ],
+  "Salem": [
+    "Dharmapuri",
+    "Erode",
+    "Kallakurichi",
+    "Namakkal",
+    "Perambalur",
+    "Tiruchirappalli"
+  ],
+  "Sivaganga": [
+    "Madurai",
+    "Pudukkottai",
+    "Ramanathapuram",
+    "Tiruchirappalli",
+    "Virudhunagar"
+  ],
+  "Tenkasi": [
+    "Thoothukudi",
+    "Tirunelveli",
+    "Virudhunagar"
+  ],
+  "Thanjavur": [
+    "Ariyalur",
+    "Cuddalore",
+    "Mayiladuthurai",
+    "Pudukkottai",
+    "Tiruchirappalli",
+    "Tiruvarur"
+  ],
+  "Theni": [
+    "Dindigul",
+    "Madurai",
+    "Virudhunagar"
+  ],
+  "Thoothukudi": [
+    "Ramanathapuram",
+    "Tenkasi",
+    "Tirunelveli",
+    "Virudhunagar"
+  ],
+  "Tiruchirappalli": [
+    "Ariyalur",
+    "Dindigul",
+    "Karur",
+    "Madurai",
+    "Namakkal",
+    "Perambalur",
+    "Pudukkottai",
+    "Salem",
+    "Sivaganga",
+    "Thanjavur"
+  ],
+  "Tirunelveli": [
+    "Kanniyakumari",
+    "Tenkasi",
+    "Thoothukudi"
+  ],
+  "Tirupathur": [
+    "Krishnagiri",
+    "Tiruvannamalai",
+    "Vellore"
+  ],
+  "Tiruppur": [
+    "Coimbatore",
+    "Dindigul",
+    "Erode",
+    "Karur"
+  ],
+  "Tiruvallur": [
+    "Chengalpattu",
+    "Chennai",
+    "Kancheepuram",
+    "Ranipet",
+    "Vellore"
+  ],
+  "Tiruvannamalai": [
+    "Chengalpattu",
+    "Dharmapuri",
+    "Kallakurichi",
+    "Kancheepuram",
+    "Krishnagiri",
+    "Ranipet",
+    "Tirupathur",
+    "Vellore",
+    "Viluppuram"
+  ],
+  "Tiruvarur": [
+    "Mayiladuthurai",
+    "Nagapattinam",
+    "Thanjavur"
+  ],
+  "Vellore": [
+    "Ranipet",
+    "Tirupathur",
+    "Tiruvallur",
+    "Tiruvannamalai"
+  ],
+  "Viluppuram": [
+    "Chengalpattu",
+    "Cuddalore",
+    "Kallakurichi",
+    "Tiruvannamalai"
+  ],
+  "Virudhunagar": [
+    "Madurai",
+    "Ramanathapuram",
+    "Sivaganga",
+    "Tenkasi",
+    "Theni",
+    "Thoothukudi"
+  ]
+}

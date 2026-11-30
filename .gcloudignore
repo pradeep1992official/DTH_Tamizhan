@@ -11,3 +11,12 @@ dist/
 bun.lock
 *.log
 .firebase/
+.local-fixtures/
+tmp/
+artifacts/
+.vscode/
+.idea/
+test-results/
+playwright-report/
+*.pem
+*service-account*.json

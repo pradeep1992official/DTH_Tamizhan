@@ -5,9 +5,25 @@ vi.mock('firebase/auth', () => ({ signInWithEmailAndPassword: sdk.signin, create
   sendEmailVerification: sdk.verify, sendPasswordResetEmail: sdk.reset, linkWithCredential: sdk.link, updatePassword: sdk.password,
   signInWithPhoneNumber: sdk.phone, linkWithPhoneNumber: sdk.linkPhone, EmailAuthProvider: { credential: sdk.credential } }));
 vi.mock('../src/lib/accountProfile', () => ({ saveAccountProfile: sdk.save }));
-import { emailSignIn, emailSignUp, linkEmailPassword, normalizeLoginPhone, resetLoginPassword, sendPhoneCode, confirmPhoneCode, loginError } from '../src/lib/signInMethods';
+import { emailSignIn, emailSignUp, linkEmailPassword, normalizeLoginPhone, resetLoginPassword, sendPhoneCode, confirmPhoneCode, loginError, isLocalPhoneAuthHost } from '../src/lib/signInMethods';
 const user = () => ({ uid: 'owner', email: 'owner@example.com', emailVerified: true, providerData: [{ providerId: 'google.com' }] });
 beforeEach(() => { vi.clearAllMocks(); sdk.signup.mockResolvedValue({ user: user() }); sdk.update.mockResolvedValue(undefined); sdk.verify.mockResolvedValue(undefined); sdk.save.mockResolvedValue(undefined); });
+it('blocks real local SMS before calling Firebase while allowing an explicitly configured local emulator', async () => {
+  vi.stubGlobal('window', { location: { hostname: 'localhost' } });
+  try {
+    const auth = { currentUser: { uid: 'owner' } } as any;
+    await expect(sendPhoneCode(auth, '9876543210', {} as any, 'owner')).rejects.toMatchObject({ code: 'auth/local-phone-verification-unavailable' });
+    expect(sdk.linkPhone).not.toHaveBeenCalled(); expect(sdk.phone).not.toHaveBeenCalled();
+    await sendPhoneCode({ ...auth, emulatorConfig: { host: 'localhost', port: 9099 } }, '9876543210', {} as any, 'owner');
+    expect(sdk.linkPhone).toHaveBeenCalledTimes(1);
+  } finally { vi.unstubAllGlobals(); }
+});
+it('recognizes local development hosts and explains phone website-verification errors', () => {
+  for (const host of ['localhost', 'test.localhost', '127.0.0.1', '::1', '[::1]']) expect(isLocalPhoneAuthHost(host)).toBe(true);
+  expect(isLocalPhoneAuthHost('dthtamizhan.in')).toBe(false);
+  expect(loginError({ code: 'auth/invalid-app-credential' })).toContain('authorized HTTPS website');
+  expect(loginError({ code: 'auth/local-phone-verification-unavailable' }, true)).toMatch(/[\u0B80-\u0BFF]/);
+});
 it('signs in with the supplied email/password using Firebase, without storing the password in a profile', async () => {
   const auth = {} as any; await emailSignIn(auth, ' owner@example.com ', 'password');
   expect(sdk.signin).toHaveBeenCalledWith(auth, 'owner@example.com', 'password'); expect(sdk.save).not.toHaveBeenCalled();

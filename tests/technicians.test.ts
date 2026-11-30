@@ -22,7 +22,14 @@ vi.mock('../server/middleware/auth', () => ({ getAdminFirestore: () => db,
 vi.mock('firebase-admin/auth', () => ({ getAuth: () => ({ getUser: async (uid: string) => { const account = f.users.get(uid); if (!account) throw new Error('No account'); return account; } }) }));
 vi.mock('firebase-admin/storage', () => ({ getStorage: () => ({ bucket: () => ({ file: (path: string) => ({ save: async (bytes: Buffer) => f.files.set(path, Buffer.from(bytes)), download: async () => { f.downloads++; return [f.files.get(path) ?? Buffer.from('document')]; } }) }) }) }));
 vi.mock('../server/middleware/rateLimiter', () => ({ adminLimiter: (_req: any, _res: any, next: any) => next(), orderCreateLimiter: (_req: any, _res: any, next: any) => next() }));
+vi.mock('../server/technicianAssetDownload', () => ({ readTechnicianAsset: async (path: string) => { f.downloads++; return f.files.get(path) ?? Buffer.from('document'); } }));
 vi.mock('../server/queries', () => ({ queryRecords: async (collection: string, filters: any[], page: any) => [...f.records].filter(([path]) => path.startsWith(`${collection}/`)).map(([, row]) => row).filter(row => filters.every(filter => row[filter.field] === filter.value)).slice(0, page.limit) }));
+vi.mock('../server/technicianPostal', async () => {
+  const { serviceAreaIssue } = await import('../src/lib/technicianServiceAreas');
+  class PostalValidationError extends Error { constructor(message: string, public status = 400) { super(message); } }
+  const lookupTechnicianPin = async (pincode: string) => ({ pincode, district: pincode === '641004' ? 'Coimbatore' : pincode.startsWith('605') ? 'Viluppuram' : 'Chennai', state: 'Tamil Nadu', postOffices: ['Fixture post office'] });
+  return { PostalValidationError, lookupTechnicianPin, validateTechnicianPins: async (pins: string[]) => { const areas = await Promise.all(pins.map(lookupTechnicianPin)); const issue = serviceAreaIssue(areas); if (issue) throw new PostalValidationError(issue); return areas; } };
+});
 import { techniciansRouter, validTechnicianAsset } from '../server/routes/technicians';
 import { submitTechnicianApplication, reviewTechnicianApplication } from '../server/models/technicians';
 
@@ -165,4 +172,17 @@ it('recognizes both technician pages and their admin route without indexing priv
   expect(pageMetadata('/technician/signup')).toMatchObject({ status: 200, noindex: true });
   expect(pageMetadata('/technician')).toMatchObject({ status: 200, noindex: true });
   expect(pageMetadata('/admin/technicians')).toMatchObject({ status: 200, noindex: true });
+});
+
+it('blocks distant service districts in direct submission and legacy approval', async () => {
+  const bad = { ...input(), pincodes: ['641004', '605757', '605754'] };
+  const result = await call('/api/technician/application', 'applicant', bad);
+  expect(result.status).toBe(400);
+  expect(result.data.error).toMatch(/outside Coimbatore/);
+  expect(f.records.has('server_technician_applications/applicant')).toBe(false);
+  await submitTechnicianApplication('applicant', input());
+  f.records.get('server_technician_applications/applicant').pincodes = bad.pincodes;
+  const review = await call('/api/admin/technicians/applicant/review', 'owner', approve());
+  expect(review.status).toBe(400);
+  expect(f.records.get('server_technicians/applicant').active).toBe(false);
 });

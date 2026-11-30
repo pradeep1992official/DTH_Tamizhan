@@ -51,7 +51,7 @@ describe('service design and truthful content', () => {
   it('shows the monthly equivalent even for a one-month catalog row', () => {
     const plan: BrowsePlan = { id: 'fixture', operator: 'sun_direct', name: 'Fixture', type: 'HD', duration_months: 1, price: 259, monthly_equivalent_rate: 259, channel_counts_unavailable: true, channels: [], genre_tags: [], is_recommended: false };
     const html = renderToStaticMarkup(<PlanCard plan={plan} currentTheme={getOperatorTheme('sun_direct')} currentLang="en" isSelectedForCompare={false} canAddToCompare onToggleCompare={vi.fn()} onSelectPlan={vi.fn()} />);
-    expect(html).toContain('Rs. 259 / month');
+    expect(html).toContain('₹259 / month');
     expect(html).toContain('catalog-duration-cell');
     expect(html).toMatch(/class="compact-plan-actions">[\s\S]*type="checkbox"[\s\S]*type="button"/);
   });

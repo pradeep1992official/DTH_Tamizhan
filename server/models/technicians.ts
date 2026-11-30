@@ -1,3 +1,4 @@
+import { validateTechnicianPins } from '../technicianPostal';
 import { createHash } from 'node:crypto';
 import { getAuth } from 'firebase-admin/auth';
 import { getAdminFirestore } from '../middleware/auth';
@@ -13,6 +14,7 @@ export async function technicianApplication(uid: string) {
 }
 export async function submitTechnicianApplication(uid: string, input: unknown) {
   const value = technicianApplicationSchema.parse(input); const account = await getAuth().getUser(uid); const db = getAdminFirestore();
+  const serviceAreas = await validateTechnicianPins(value.pincodes);
   return db.runTransaction(async tx => {
     const ref = db.doc(`server_technician_applications/${uid}`); const previous = await tx.get(ref); const saved = previous.data() as TechnicianApplication | undefined;
     if (saved?.status === 'approved') throw new TechnicianError('Your profile is active. Contact support to request changes.');
@@ -22,7 +24,7 @@ export async function submitTechnicianApplication(uid: string, input: unknown) {
     const toolkit = (await tx.get(db.doc(`server_technician_assets/${value.toolkitAssetId}`))).data();
     if (!id || id.uid !== uid || id.kind !== 'identity-front' || !back || back.uid !== uid || back.kind !== 'identity-back' || !photo || photo.uid !== uid || photo.kind !== 'profile' || !toolkit || toolkit.uid !== uid || toolkit.kind !== 'toolkit') throw new TechnicianError('Upload your own ID front, ID back, profile photo and toolkit photo.', 400);
     const at = new Date().toISOString();
-    const application: TechnicianApplication = { ...value, uid, status: 'pending', revision: (saved?.revision ?? 0) + 1, createdAt: saved?.createdAt ?? at, submittedAt: at, updatedAt: at,
+    const application: TechnicianApplication = { ...value, serviceAreas, uid, status: 'pending', revision: (saved?.revision ?? 0) + 1, createdAt: saved?.createdAt ?? at, submittedAt: at, updatedAt: at,
       phoneVerified: technicianPhoneVerified(value.phone, account.phoneNumber), verification: { phone: false, identity: false, profile: false }, reviewNote: '', reviewedAt: '', reviewedBy: '' };
     tx.set(ref, application);
     tx.set(db.doc(`server_technicians/${uid}`), { uid, active: false, updatedAt: at }, { merge: true });
@@ -33,11 +35,15 @@ export async function submitTechnicianApplication(uid: string, input: unknown) {
 export async function reviewTechnicianApplication(uid: string, actor: string, input: unknown) {
   const value = technicianReviewSchema.parse(input); const db = getAdminFirestore();
   const account = await getAuth().getUser(uid);
+  const before = value.action === 'approve' ? await db.doc(`server_technician_applications/${uid}`).get() : null;
+  const checked = before?.data() as TechnicianApplication | undefined;
+  if (value.action === 'approve' && !checked) throw new TechnicianError('Application not found.', 404);
+  const serviceAreas = checked ? await validateTechnicianPins(checked.pincodes) : undefined;
   return db.runTransaction(async tx => {
     const ref = db.doc(`server_technician_applications/${uid}`); const snapshot = await tx.get(ref);
     if (!snapshot.exists) throw new TechnicianError('Application not found.', 404);
     const current = snapshot.data() as TechnicianApplication;
-    if (current.revision !== value.revision) throw new TechnicianError('The application changed. Refresh before reviewing it.');
+    if (current.revision !== value.revision || (checked && (checked.revision !== current.revision || JSON.stringify(checked.pincodes) !== JSON.stringify(current.pincodes)))) throw new TechnicianError('The application changed. Refresh before reviewing it.');
     if (value.action === 'suspend' ? current.status !== 'approved' : current.status !== 'pending') throw new TechnicianError('This application has already been reviewed. Refresh to see its status.');
     if (value.action === 'approve') {
       if (!current.idFrontAssetId || !current.idBackAssetId) throw new TechnicianError('Ask the technician to upload the front and back of their ID before approval.');
@@ -55,11 +61,11 @@ export async function reviewTechnicianApplication(uid: string, actor: string, in
     if (value.action === 'approve' && !phoneVerified) throw new TechnicianError('The technician must verify this phone number through their account before approval.');
     if (claim?.exists && claim.data()?.uid !== uid) throw new TechnicianError('This verified phone is already linked to another technician.');
     const at = new Date().toISOString(); const status = value.action === 'approve' ? 'approved' : value.action === 'reject' ? 'rejected' : 'suspended';
-    const updated: TechnicianApplication = { ...current, status, phoneVerified, verification: value.verification, reviewNote: value.note, reviewedBy: actor, reviewedAt: at, updatedAt: at, revision: current.revision + 1 };
+    const updated: TechnicianApplication = { ...current, ...(serviceAreas ? { serviceAreas } : {}), status, phoneVerified, verification: value.verification, reviewNote: value.note, reviewedBy: actor, reviewedAt: at, updatedAt: at, revision: current.revision + 1 };
     if (status === 'approved') tx.set(claimRef, { uid, verifiedAt: at });
     tx.set(ref, updated);
     // Operational registry deliberately excludes identity details and documents.
-    tx.set(db.doc(`server_technicians/${uid}`), { uid, active: status === 'approved', name: current.name, phone: current.phone, pincodes: current.pincodes, city: current.city, skills: current.skills, experienceYears: current.experienceYears, bio: current.bio, updatedAt: at });
+    tx.set(db.doc(`server_technicians/${uid}`), { uid, active: status === 'approved', name: current.name, phone: current.phone, pincodes: current.pincodes, serviceAreas: serviceAreas ?? current.serviceAreas ?? [], city: current.city, skills: current.skills, experienceYears: current.experienceYears, bio: current.bio, updatedAt: at });
     tx.create(db.collection('server_technician_audit').doc(), { uid, actor, action: value.action, revision: updated.revision, verification: value.verification, note: value.note, at });
     return updated;
   });

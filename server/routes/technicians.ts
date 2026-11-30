@@ -2,18 +2,22 @@ import express, { Router } from 'express';
 import { createHash } from 'node:crypto';
 import { getStorage } from 'firebase-admin/storage';
 import { z } from 'zod';
+import rateLimit from 'express-rate-limit';
 import config from '../../firebase-applet-config.json';
 import { verifyAuthToken, isCallerAdminAuthorized, getAdminFirestore } from '../middleware/auth';
 import { orderCreateLimiter, adminLimiter } from '../middleware/rateLimiter';
 import { technicianApplication, submitTechnicianApplication, reviewTechnicianApplication, TechnicianError } from '../models/technicians';
 import { technicianStatuses } from '../../src/lib/technicians';
 import { queryRecords } from '../queries';
+import { lookupTechnicianPin, PostalValidationError } from '../technicianPostal';
+import { readTechnicianAsset } from '../technicianAssetDownload';
 
 export const techniciansRouter = Router();
+const postalLookupLimiter = rateLimit({ windowMs: 60000, limit: 120, standardHeaders: true, legacyHeaders: false, message: { success: false, error: 'Too many postal lookups. Please wait a minute and retry.' } });
 const uidSchema = z.string().min(1).max(128).regex(/^[^/]+$/);
 function failure(res: express.Response, error: unknown) {
-  const message = error instanceof z.ZodError ? error.issues.map(issue => issue.message).join(' ') : error instanceof TechnicianError ? error.message : 'Technician details are temporarily unavailable. Please retry.';
-  res.status(error instanceof z.ZodError ? 400 : error instanceof TechnicianError ? error.status : 503).json({ success: false, error: message });
+  const message = error instanceof z.ZodError ? error.issues.map(issue => issue.message).join(' ') : (error instanceof TechnicianError || error instanceof PostalValidationError) ? error.message : 'Technician details are temporarily unavailable. Please retry.';
+  res.status(error instanceof z.ZodError ? 400 : (error instanceof TechnicianError || error instanceof PostalValidationError) ? error.status : 503).json({ success: false, error: message });
 }
 techniciansRouter.use(['/api/technician', '/api/admin/technicians'], async (req, res, next) => {
   res.setHeader('Cache-Control', 'no-store');
@@ -27,6 +31,9 @@ techniciansRouter.use('/api/admin/technicians', adminLimiter, async (req, res, n
     if (!verdict.authorized || !verdict.isSuperAdmin) { res.status(403).json({ success: false, error: 'Only the owner can review and activate technicians.' }); return; }
     res.locals.technicianReviewer = verdict.email; next();
   } catch (error) { failure(res, error); }
+});
+techniciansRouter.get('/api/technician/pincodes/:pin', postalLookupLimiter, async (req, res) => {
+  try { res.json({ success: true, area: await lookupTechnicianPin(String(req.params.pin)) }); } catch (error) { failure(res, error); }
 });
 techniciansRouter.get('/api/technician/application', async (_req, res) => {
   try { res.json({ success: true, application: await technicianApplication(res.locals.technicianUid) }); } catch (error) { failure(res, error); }
@@ -66,7 +73,7 @@ techniciansRouter.get('/api/technician/assets/:id', async (req, res) => {
       const verdict = await isCallerAdminAuthorized(req, new Set());
       if (!verdict.authorized || !verdict.isSuperAdmin) throw new TechnicianError('Document not found.', 404);
     }
-    const [bytes] = await getStorage().bucket(config.storageBucket).file(asset.path).download();
+    const bytes = await readTechnicianAsset(asset.path);
     res.setHeader('Content-Type', asset.mime); res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Content-Disposition', `attachment; filename="technician-${asset.kind}.${asset.mime === 'application/pdf' ? 'pdf' : asset.mime === 'image/png' ? 'png' : 'jpg'}"`);
     res.send(bytes);

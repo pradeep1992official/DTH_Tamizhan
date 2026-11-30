@@ -36,6 +36,19 @@ beforeEach(() => {
     onTabChange: vi.fn(), onOpenAuth: vi.fn(), onSignOut: vi.fn(), onLanguageChange: vi.fn(), onUpdateProfile: vi.fn(), activeTab: 'recharge' };
 });
 describe('header account and utility controls', () => {
+  it('keeps Help open for inside clicks and closes it for outside pointer interactions', () => {
+    const support = nodes(render()).find(node => node.type === 'details');
+    const inside = {};
+    const disclosure = { open: false, contains: (target: unknown) => target === inside };
+    support.props.ref.current = disclosure;
+    const cleanups = harness.effects.map(effect => effect());
+    disclosure.open = true;
+    const outsideHandler = vi.mocked(document.addEventListener).mock.calls.find(call => call[0] === 'pointerdown')![1] as (event: any) => void;
+    outsideHandler({ target: inside }); expect(disclosure.open).toBe(true);
+    outsideHandler({ target: {} }); expect(disclosure.open).toBe(false);
+    cleanups.forEach(cleanup => cleanup?.());
+    expect(document.removeEventListener).toHaveBeenCalledWith('pointerdown', outsideHandler);
+  });
   it('formats uppercase sign-in names without changing account data', () => {
     props.user.displayName = 'PRADEEP Kumar';
     const greeting = nodes(render()).find(node => node.type === 'p' && node.props.children === 'Hi, Pradeep');

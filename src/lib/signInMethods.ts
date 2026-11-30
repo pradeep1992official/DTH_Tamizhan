@@ -12,6 +12,9 @@ export function normalizeLoginPhone(value: string) {
   if (!/^\+[1-9]\d{7,14}$/.test(phone)) throw new Error('Enter a valid mobile number with country code.');
   return phone;
 }
+export function isLocalPhoneAuthHost(hostname: string) {
+  return hostname === 'localhost' || hostname.endsWith('.localhost') || hostname === '127.0.0.1' || hostname === '::1' || hostname === '[::1]';
+}
 
 export async function emailSignIn(auth: Auth, email: string, password: string) {
   return signInWithEmailAndPassword(auth, email.trim(), password);
@@ -43,6 +46,9 @@ export async function resetLoginPassword(auth: Auth, email: string) {
 }
 
 export async function sendPhoneCode(auth: Auth, phone: string, verifier: ApplicationVerifier, expectedUid?: string | null) {
+  if (typeof window !== 'undefined' && isLocalPhoneAuthHost(window.location?.hostname ?? '') && !auth.emulatorConfig) {
+    throw Object.assign(new Error('Real SMS verification is unavailable on localhost. Use the authorized live website to verify your phone.'), { code: 'auth/local-phone-verification-unavailable' });
+  }
   const number = normalizeLoginPhone(phone);
   if (expectedUid) {
     if (auth.currentUser?.uid !== expectedUid) throw new Error('Your account changed. Please sign in again.');
@@ -68,6 +74,11 @@ export function loginError(error: unknown, ta = false) {
     'auth/invalid-action-code': ['This link is invalid or has already been used. Request a new sign-in link.', 'இணைப்பு தவறானது அல்லது ஏற்கெனவே பயன்படுத்தப்பட்டது. புதிய இணைப்பைக் கோரவும்.'],
     'auth/weak-password': ['Your password does not meet the account password requirements.', 'கடவுச்சொல் தேவைகளைப் பூர்த்தி செய்யவும்.'],
     'auth/operation-not-allowed': ['This sign-in method is not enabled yet. Please use another method.', 'இந்த உள்நுழைவு முறை இன்னும் செயல்படுத்தப்படவில்லை. வேறு முறையைப் பயன்படுத்தவும்.'],
+    'auth/local-phone-verification-unavailable': ['Real SMS verification is unavailable on localhost. Verify your phone on the authorized live website.', 'localhost-இல் உண்மையான SMS சரிபார்ப்பு கிடைக்காது. அங்கீகரிக்கப்பட்ட நேரடி இணையதளத்தில் தொலைபேசியைச் சரிபார்க்கவும்.'],
+    'auth/invalid-app-credential': ['Phone verification could not validate this website. Use the authorized HTTPS website and try again.', 'இந்த இணையதளத்தைச் சரிபார்க்க முடியவில்லை. அங்கீகரிக்கப்பட்ட HTTPS இணையதளத்தில் மீண்டும் முயற்சிக்கவும்.'],
+    'auth/missing-app-credential': ['The phone security check did not complete. Refresh the page and try again.', 'தொலைபேசி பாதுகாப்புச் சோதனை முடியவில்லை. பக்கத்தைப் புதுப்பித்து மீண்டும் முயலவும்.'],
+    'auth/invalid-recaptcha-token': ['The security check expired or was rejected. Refresh the page and try again.', 'பாதுகாப்புச் சோதனை காலாவதியானது அல்லது நிராகரிக்கப்பட்டது. பக்கத்தைப் புதுப்பித்து மீண்டும் முயலவும்.'],
+    'auth/app-not-authorized': ['Phone verification is not configured for this website. Please contact support.', 'இந்த இணையதளத்திற்குத் தொலைபேசி சரிபார்ப்பு அமைக்கப்படவில்லை. உதவியை அணுகவும்.'],
     'auth/too-many-requests': ['Too many attempts. Please wait and try again.', 'பல முயற்சிகள் செய்யப்பட்டன. சிறிது நேரம் கழித்து முயற்சிக்கவும்.'],
     'auth/invalid-verification-code': ['The code is incorrect. Please check it and retry.', 'குறியீடு தவறு. சரிபார்த்து மீண்டும் முயற்சிக்கவும்.'],
     'auth/code-expired': ['Your code has expired. Request a new code.', 'குறியீடு காலாவதியானது. புதிய குறியீட்டைக் கோரவும்.'],

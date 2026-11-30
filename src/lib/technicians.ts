@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { TechnicianServiceArea } from './technicianServiceAreas';
 export const technicianSkills = ['New installation', 'Dish alignment', 'Set-top box setup', 'Repairs & service'] as const;
 export const technicianIdTypes = ['Driving licence', 'Voter ID', 'Passport', 'Aadhaar (last 4 digits)'] as const;
 export const technicianStatuses = ['pending', 'approved', 'rejected', 'suspended'] as const;
@@ -20,6 +21,7 @@ export const technicianApplicationSchema = z.object({
 });
 export type TechnicianInput = z.infer<typeof technicianApplicationSchema>;
 export interface TechnicianApplication extends TechnicianInput {
+  serviceAreas?: TechnicianServiceArea[];
   idAssetId?: string; // Older applications retain their original private document for review.
   uid: string; status: typeof technicianStatuses[number]; revision: number;
   createdAt: string; updatedAt: string; submittedAt: string; phoneVerified: boolean;

@@ -7,7 +7,7 @@ import type { Language, UserProfile } from '../types';
 import { auth, db, isFirebaseConfigured } from '../lib/firebase';
 import { signInWithPopup, GoogleAuthProvider, RecaptchaVerifier, sendEmailVerification, reload, type ConfirmationResult } from 'firebase/auth';
 import { doc, setDoc } from 'firebase/firestore';
-import { emailSignIn, emailSignUp, linkEmailPassword, loginError, normalizeLoginPhone, resetLoginPassword, sendPhoneCode, confirmPhoneCode } from '../lib/signInMethods';
+import { emailSignIn, emailSignUp, linkEmailPassword, loginError, normalizeLoginPhone, resetLoginPassword, sendPhoneCode, confirmPhoneCode, isLocalPhoneAuthHost } from '../lib/signInMethods';
 import { useAccessibleModal } from '../lib/useAccessibleModal';
 import './AuthModal.css';
 import { requestEmailSignInLink, emailLinkStorage } from '../lib/emailLinkAuth';
@@ -15,6 +15,7 @@ import { requestEmailSignInLink, emailLinkStorage } from '../lib/emailLinkAuth';
 interface AuthModalProps { isOpen: boolean; onClose: () => void; currentLang: Language; onSuccess: () => void; currentUser?: UserProfile | null }
 export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, currentLang, onSuccess, currentUser }) => {
   const [method, setMethod] = useState<'email' | 'phone'>('email');
+  const localPhoneBlocked = typeof window !== 'undefined' && isLocalPhoneAuthHost(window.location?.hostname ?? '') && !auth?.emulatorConfig;
   const [mode, setMode] = useState<'link' | 'signin' | 'signup' | 'reset'>('signin');
   const [email, setEmail] = useState(''); const [password, setPassword] = useState(''); const [name, setName] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -60,7 +61,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, currentLa
     try {
       if (!isFirebaseConfigured || !auth) throw new Error(text('Sign-in is unavailable. Please try later.', 'உள்நுழைவு தற்போது கிடைக்கவில்லை.'));
       await action();
-    } catch (e) { if (version === generation.current) setError(loginError(e, currentLang === 'ta')); }
+    } catch (e) {
+      const code = (e as { code?: unknown })?.code;
+      if (typeof code === 'string' && /^auth\/[a-z-]+$/.test(code)) console.warn('[auth] Verification/sign-in failed:', code);
+      if (version === generation.current) setError(loginError(e, currentLang === 'ta'));
+    }
     finally { if (version === generation.current) { locked.current = false; setBusy(false); } }
   }
   const done = () => { setPassword(''); setConfirmPassword(''); setCode(''); onSuccess(); onClose(); };
@@ -149,11 +154,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, currentLa
           {linkingUid && auth?.currentUser?.email && !auth.currentUser.emailVerified && <div className="signin-links"><button type="button" disabled={busy} onClick={() => void run(async () => { if (auth!.currentUser?.uid !== linkingUid) throw new Error('Please sign in again.'); await sendEmailVerification(auth!.currentUser!); setMessage(text('Verification email sent. Check your inbox.', 'சரிபார்ப்பு மின்னஞ்சல் அனுப்பப்பட்டது.')); })}>{text('Resend verification email', 'சரிபார்ப்பு மின்னஞ்சலை மீண்டும் அனுப்பவும்')}</button><button type="button" disabled={busy} onClick={() => void run(async () => { const account = auth!.currentUser; if (account?.uid !== linkingUid) throw new Error('Please sign in again.'); await reload(account); await account.getIdToken(true); setMessage(account.emailVerified ? text('Email verified. You can continue.', 'மின்னஞ்சல் சரிபார்க்கப்பட்டது. தொடரலாம்.') : text('Email is not verified yet. Open the verification link in your inbox.', 'உங்கள் மின்னஞ்சலில் உள்ள சரிபார்ப்பு இணைப்பைத் திறக்கவும்.')); })}>{text('Check verification', 'சரிபார்ப்பைச் சரிபார்க்கவும்')}</button></div>}
         </> : <>
           <form className="signin-form" onSubmit={event => { if (codeSent) void verifyCode(event); else { event.preventDefault(); void sendCode(); } }}>
+            {localPhoneBlocked && <div className="signin-message" role="note"><p>{text('Real SMS verification is not supported on localhost. Use your existing account on the live website to verify this number.', 'localhost-இல் உண்மையான SMS சரிபார்ப்பு கிடைக்காது. நேரடி இணையதளத்தில் உங்கள் கணக்கின் மூலம் இந்த எண்ணைச் சரிபார்க்கவும்.')}</p><a href="https://dthtamizhan.in/account" target="_blank" rel="noopener noreferrer">{text('Open live My Account', 'நேரடி இணையதளத்தில் எனது கணக்கைத் திறக்கவும்')}</a></div>}
             <label>{text('Mobile number', 'மொபைல் எண்')}<input type="tel" inputMode="tel" autoComplete="tel" placeholder="+91 98765 43210" value={phone} onChange={event => setPhone(event.target.value)} required disabled={busy || codeSent} maxLength={22} /></label>
             {codeSent && <label>{text('6-digit code', '6 இலக்கக் குறியீடு')}<input inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} value={code} onChange={event => setCode(event.target.value.replace(/\D/g, ''))} required disabled={busy} /></label>}
             <div id="phone-recaptcha" />
             {!phoneEnabled && <p className="text-sm text-muted">{phoneEnabled === null ? text('Checking phone sign-in…', 'தொலைபேசி உள்நுழைவு சரிபார்க்கப்படுகிறது…') : text('Phone sign-in is not enabled yet. Please use email or Google.', 'தொலைபேசி உள்நுழைவு இன்னும் செயல்படுத்தப்படவில்லை. மின்னஞ்சல் அல்லது Google ஐப் பயன்படுத்தவும்.')}</p>}
-            <button type="submit" className="signin-primary" disabled={busy || !phoneEnabled || (!codeSent && cooldown > 0)}>{busy ? text('Please wait…', 'காத்திருக்கவும்…') : codeSent ? text('Verify & continue', 'சரிபார்த்துத் தொடரவும்') : text('Send verification code', 'சரிபார்ப்புக் குறியீட்டை அனுப்பவும்')}</button>
+            <button type="submit" className="signin-primary" disabled={busy || !phoneEnabled || localPhoneBlocked || (!codeSent && cooldown > 0)}>{busy ? text('Please wait…', 'காத்திருக்கவும்…') : codeSent ? text('Verify & continue', 'சரிபார்த்துத் தொடரவும்') : text('Send verification code', 'சரிபார்ப்புக் குறியீட்டை அனுப்பவும்')}</button>
             {codeSent && <div className="signin-links"><button type="button" disabled={busy || cooldown > 0} onClick={() => void sendCode()}>{cooldown ? `${text('Resend in', 'மீண்டும் அனுப்ப')} ${cooldown}s` : text('Resend code', 'குறியீட்டை மீண்டும் அனுப்பவும்')}</button><button type="button" disabled={busy} onClick={() => { setCodeSent(false); confirmation.current = null; setCode(''); clearCaptcha(); }}>{text('Change number', 'எண்ணை மாற்றவும்')}</button></div>}
           </form><p className="signin-consent">{text('By continuing, you agree to receive a verification SMS; standard rates may apply. Google sends and stores your number to help prevent spam and abuse. Keep access to your number; email and Google sign-in are also available.', 'தொடர்வதன் மூலம் சரிபார்ப்பு SMS பெற ஒப்புக்கொள்கிறீர்கள்; வழக்கமான கட்டணங்கள் பொருந்தலாம். தவறான பயன்பாட்டைத் தடுக்க Google உங்கள் எண்ணைச் சேமிக்கிறது. உங்கள் எண்ணின் அணுகலைப் பாதுகாக்கவும்; மின்னஞ்சல் அல்லது Google மூலமும் உள்நுழையலாம்.')}</p>
         </>}
