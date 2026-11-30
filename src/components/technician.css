@@ -66,14 +66,18 @@
 .technician-status-details dt { display: flex; align-items: center; gap: 8px; }
 .technician-status-details dt > svg { color: var(--color-brand); flex-shrink: 0; }
 .technician-status .technician-section-heading h2 { margin: 0; }
+.technician-status[data-status=approved] .technician-section-heading > svg,
+.technician-status[data-status=approved] .technician-section-heading h2 { color: #166534; }
 .technician-status-pins { display: flex; flex-wrap: wrap; gap: 6px; }
-.technician-postal-results { display: grid; gap: 8px; min-width: 0; }
+.technician-postal-results { display: grid; grid-auto-rows: 1fr; align-items: stretch; gap: 8px; min-width: 0; }
 .technician-postal-area { display: flex; align-items: flex-start; gap: 8px; padding: 9px 11px; border: 1px solid var(--color-rule); border-radius: 9px; background: var(--color-paper); font-size: 12px; }
 .technician-postal-area > svg { flex-shrink: 0; color: var(--color-brand); margin-top: 2px; }
 .technician-postal-area > div { display: grid; gap: 3px; }
 .technician-postal-area strong { font-size: 13px; font-variant-numeric: tabular-nums; }
 .technician-postal-area span { font-weight: 500; }
 .technician-postal-area small { color: var(--color-muted); font-weight: 400; font-size: 11px; }
+.technician-localities-toggle { justify-self: start; min-height: 32px; padding: 4px 0; color: var(--color-brand); font-size: 12px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.technician-localities-toggle:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; border-radius: 3px; }
 .technician-postal-warning { display: flex; align-items: flex-start; gap: 8px; padding: 11px; border: 1px solid #f1dcad; border-radius: 9px; background: #fff7e6; color: #854d0e; font-size: 12px; line-height: 1.6; font-weight: 500; }
 .technician-postal-warning svg { flex-shrink: 0; margin-top: 2px; }
 .technician-status-pins > span { padding: 3px 8px; border: 1px solid var(--color-rule); border-radius: 6px; background: var(--color-accent-soft); font-variant-numeric: tabular-nums; }
@@ -84,6 +88,18 @@
 .technician-status-details dd { margin: 0; overflow-wrap: anywhere; }
 .technician-asset-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; margin-top: 18px; }
 .technician-profile-review { border-top: 3px solid var(--color-brand); }
+.technician-review-disclosure > summary { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 14px 16px; border: 1px solid var(--color-rule); border-radius: 12px; background: var(--color-paper); color: var(--color-brand); list-style: none; cursor: pointer; }
+.technician-review-disclosure > summary::-webkit-details-marker { display: none; }
+.technician-review-disclosure > summary strong { color: var(--color-ink); overflow-wrap: anywhere; font-size: 15px; }
+.technician-review-disclosure:not([data-status=approved]) > summary { display: none; }
+.technician-review-disclosure > summary:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 3px; }
+.technician-review-chevron { width: 8px; height: 8px; margin-left: auto; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(45deg); }
+.technician-review-disclosure[open] .technician-review-chevron { transform: rotate(225deg); }
+.technician-review-body { display: grid; gap: 16px; }
+.technician-dismissible-notice { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.technician-dismissible-notice > button { display: grid; place-items: center; width: 36px; min-height: 36px; flex-shrink: 0; border-radius: 6px; color: var(--color-brand); }
+.technician-dismissible-notice > button:hover { background: var(--color-accent-soft); }
+.technician-review-disclosure[data-status=approved][open] > summary { margin-bottom: 12px; }
 .technician-review-header { display: flex; align-items: flex-start; gap: 14px; padding-bottom: 20px; border-bottom: 1px solid var(--color-rule); }
 .technician-review-avatar { display: grid; place-items: center; width: 56px; height: 56px; flex-shrink: 0; border-radius: 16px; background: var(--color-accent-soft); color: var(--color-brand); }
 .technician-review-name { flex: 1; min-width: 0; }
@@ -94,9 +110,13 @@
 .technician-review-header > .technician-badge { display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; border-radius: 999px; padding: 6px 10px; }
 .technician-review-header > .technician-badge[data-status=pending] { background: #fff7e6; color: #854d0e; border: 1px solid #f1dcad; }
 .technician-review-facts { display: grid; grid-template-columns: minmax(0,1fr); align-items: start; gap: 12px; margin: 18px 0 22px; }
-.technician-review-facts > div:first-child { width: fit-content; max-width: 100%; }
-.technician-review-facts > div:nth-child(2) > dd { display: block; }
-.technician-review-facts .technician-postal-results { grid-template-columns: repeat(auto-fit,minmax(min(100%,220px),1fr)); align-items: start; }
+.technician-review-facts > div > dd { display: block; }
+.technician-review-phone { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 10px; font-size: 13px; }
+.technician-review-phone > svg { color: var(--color-brand); flex-shrink: 0; }
+.technician-review-phone > a { font-weight: 600; color: var(--color-ink); text-decoration: none; font-variant-numeric: tabular-nums; }
+.technician-review-phone > a:hover { text-decoration: underline; }
+.technician-review-phone .technician-phone-badge { padding: 3px 8px; font-size: 11px; }
+.technician-review-facts .technician-postal-results { grid-template-columns: repeat(auto-fill,minmax(min(100%,220px),1fr)); align-items: stretch; }
 .technician-review-facts .technician-postal-warning { grid-column: 1 / -1; }
 .technician-review-facts > div { min-width: 0; padding: 14px; border-radius: 10px; background: var(--color-accent-soft); }
 .technician-review-facts dt { display: flex; align-items: center; gap: 7px; color: var(--color-muted); font-size: 12px; margin-bottom: 10px; }

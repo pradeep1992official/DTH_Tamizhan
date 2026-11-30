@@ -1,3 +1,4 @@
+import { adminNavigationGroups } from '../lib/adminNavigationGroups';
 import { clientRechargeEnabled } from '../lib/rechargeFeature';
 import { NewConnectionsTab } from './Admin/tabs/NewConnectionsTab';
 import { CatalogTab } from './Admin/tabs/CatalogTab';
@@ -269,8 +270,11 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
           </p>
           <span className="admin-authorized"><ShieldCheck className="w-3.5 h-3.5" />{t.authorizedBadge}</span>
         </div>
-        <nav aria-label="Admin sections" className="admin-nav">
-          {NAV_ITEMS.map((item) => {
+        <nav aria-label="Admin sections" className="admin-nav admin-nav-grouped">
+          {adminNavigationGroups.map(group => <details className="admin-nav-group" key={group.id} open={group.tabs.includes(activeTab)} data-active={group.tabs.includes(activeTab)}>
+            <summary>{group.id === 'orders' ? <Ticket className="w-4 h-4" aria-hidden="true" /> : group.id === 'people' ? <Users className="w-4 h-4" aria-hidden="true" /> : group.id === 'catalog' ? <Layers className="w-4 h-4" aria-hidden="true" /> : <BarChart3 className="w-4 h-4" aria-hidden="true" />}<span>{currentLang === 'ta' ? group.ta : group.en}</span>{group.id === 'orders' && pendingCount > 0 && <span className="admin-count">{pendingCount}</span>}</summary>
+            <div className="admin-nav-group-items">
+          {group.tabs.map(id => NAV_ITEMS.find(item => item.id === id)!).map((item) => {
             const isActive = activeTab === item.id;
             return (
               <button
@@ -286,6 +290,8 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
               </button>
             );
           })}
+            </div>
+          </details>)}
         </nav>
       </aside>
 
