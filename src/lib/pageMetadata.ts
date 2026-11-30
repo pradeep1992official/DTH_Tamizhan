@@ -6,6 +6,7 @@ import { newConnectionCopy } from './newConnectionCopy';
 
 export interface PageMetadata { title: string; description: string; status: 200 | 404 | 500; noindex: boolean; path: string }
 const pages: Record<string, { en: [string, string]; ta: [string, string] }> = {
+  '/technician/jobs': { en: ['Technician jobs', 'Service requests for approved technicians.'], ta: ['Technician jobs', 'Service requests for approved technicians.'] },
   '/technician/signup': { en: ['Technician signup', 'Apply to join DTH Tamizhan as a technician. Profiles require owner approval.'], ta: ['தொழில்நுட்ப நிபுணர் பதிவு', 'உரிமையாளரின் ஒப்புதலுடன் DTH Tamizhan தொழில்நுட்ப நிபுணராக இணைய விண்ணப்பிக்கவும்.'] },
   '/technician': { en: ['Technician application', 'Manage your technician application.'], ta: ['தொழில்நுட்ப நிபுணர் விண்ணப்பம்', 'உங்கள் தொழில்நுட்ப நிபுணர் விண்ணப்பம்.'] },
   '/account/bookings': { en: ['My Bookings', 'Track your new DTH connection bookings.'], ta: ['எனது பதிவுகள்', 'உங்கள் புதிய DTH இணைப்புகளைக் கண்காணிக்கவும்.'] },

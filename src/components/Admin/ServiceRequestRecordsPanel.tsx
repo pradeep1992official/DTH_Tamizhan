@@ -1,6 +1,6 @@
 import { MatchingTechnicians } from './MatchingTechnicians';
 import { useEffect, useRef, useState } from 'react';
-import { ArrowClockwise, Plus, MapPin, Clock, UserCircle, Phone, Wrench } from '@phosphor-icons/react';
+import { ArrowClockwise, Plus, MapPin, Clock, UserCircle, Phone, Wrench, CheckCircle } from '@phosphor-icons/react';
 import type { ServiceRequestRecord } from '../../lib/serviceRequestRecords';
 import { helpProblems } from '../../lib/help';
 import type { ServiceBrand } from '../../lib/serviceBrands';
@@ -45,7 +45,7 @@ export function ServiceRequestRecordsPanel({ getAuthHeaders, brands }: { getAuth
     </fieldset></form>}
     <div className="technician-card">{busy && <p role="status">Loading…</p>}{!busy && !records.length && <p>No technician jobs yet. DTH issues submitted through Get Help will appear here.</p>}
       {!!records.length && <div className="service-job-list">{records.map(record => <article className="service-job-card" key={record.id}>
-        <header className="service-job-header"><div><strong>{record.ticketNo}</strong><time dateTime={record.createdAt}>{new Date(record.createdAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' })}</time></div><span className="technician-phone-badge is-pending"><Clock size={14} aria-hidden="true" />Requested</span></header>
+        <header className="service-job-header"><div><strong>{record.ticketNo}</strong><time dateTime={record.createdAt}>{new Date(record.createdAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' })}</time></div><span className={`technician-phone-badge ${record.status === 'accepted' ? 'is-verified' : 'is-pending'}`}>{record.status === 'accepted' ? <CheckCircle size={14} aria-hidden="true" /> : <Clock size={14} aria-hidden="true" />}{record.status === 'accepted' ? 'Accepted' : 'Requested'}</span></header>
         <div className="service-job-details"><div className="service-job-customer"><span className="service-job-icon"><UserCircle size={22} aria-hidden="true" /></span><div><span className="service-job-label">Customer</span><strong>{record.customer.name}</strong><a href={`tel:+91${record.customer.phone}`}><Phone size={13} aria-hidden="true" />{record.customer.phone}</a></div></div><div className="service-job-issue"><span className="service-job-label"><Wrench size={14} aria-hidden="true" />Issue</span><strong>{record.issue.category.replace(/_/g, ' ')}</strong><p>{record.issue.description}</p></div><div className="service-job-location"><span className="service-job-label"><MapPin size={14} aria-hidden="true" />Service PIN</span><strong>{record.pinCode}</strong></div></div>
         <footer className="service-job-footer"><div className="service-job-meta"><span>{record.type === 'dth_service' ? 'DTH service' : 'Service request'}</span><span>Raised by {record.raisedBy.role === 'admin' ? 'admin' : 'customer'}</span></div><MatchingTechnicians requestId={record.id} getAuthHeaders={getAuthHeaders} /></footer>
       </article>)}</div>}

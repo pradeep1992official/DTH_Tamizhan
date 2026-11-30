@@ -10,6 +10,8 @@ import { technicianApplication, submitTechnicianApplication, reviewTechnicianApp
 import { technicianStatuses } from '../../src/lib/technicians';
 import { queryRecords } from '../queries';
 import { lookupTechnicianPin, PostalValidationError } from '../technicianPostal';
+import { technicianJobs, acceptTechnicianJob } from '../models/technicianJobs';
+import { parsePage } from '../models/paymentPages';
 import { readTechnicianAsset } from '../technicianAssetDownload';
 
 export const techniciansRouter = Router();
@@ -30,6 +32,18 @@ techniciansRouter.use('/api/admin/technicians', adminLimiter, async (req, res, n
     const verdict = await isCallerAdminAuthorized(req, new Set());
     if (!verdict.authorized || !verdict.isSuperAdmin) { res.status(403).json({ success: false, error: 'Only the owner can review and activate technicians.' }); return; }
     res.locals.technicianReviewer = verdict.email; next();
+  } catch (error) { failure(res, error); }
+});
+techniciansRouter.get('/api/technician/jobs', postalLookupLimiter, async (req, res) => {
+  try {
+    const mode = z.enum(['open', 'mine']).parse(req.query.mode ?? 'open');
+    res.json({ success: true, ...await technicianJobs(res.locals.technicianUid, mode, parsePage(req.query as Record<string, unknown>)) });
+  } catch (error) { failure(res, error); }
+});
+techniciansRouter.post('/api/technician/jobs/:id/accept', orderCreateLimiter, async (req, res) => {
+  try {
+    const id = z.string().regex(/^[\w-]{1,128}$/).parse(req.params.id); z.object({}).strict().parse(req.body);
+    res.json({ success: true, job: await acceptTechnicianJob(res.locals.technicianUid, id) });
   } catch (error) { failure(res, error); }
 });
 techniciansRouter.get('/api/technician/pincodes/:pin', postalLookupLimiter, async (req, res) => {

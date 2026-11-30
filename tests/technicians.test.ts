@@ -23,7 +23,8 @@ vi.mock('firebase-admin/auth', () => ({ getAuth: () => ({ getUser: async (uid: s
 vi.mock('firebase-admin/storage', () => ({ getStorage: () => ({ bucket: () => ({ file: (path: string) => ({ save: async (bytes: Buffer) => f.files.set(path, Buffer.from(bytes)), download: async () => { f.downloads++; return [f.files.get(path) ?? Buffer.from('document')]; } }) }) }) }));
 vi.mock('../server/middleware/rateLimiter', () => ({ adminLimiter: (_req: any, _res: any, next: any) => next(), orderCreateLimiter: (_req: any, _res: any, next: any) => next() }));
 vi.mock('../server/technicianAssetDownload', () => ({ readTechnicianAsset: async (path: string) => { f.downloads++; return f.files.get(path) ?? Buffer.from('document'); } }));
-vi.mock('../server/queries', () => ({ queryRecords: async (collection: string, filters: any[], page: any) => [...f.records].filter(([path]) => path.startsWith(`${collection}/`)).map(([, row]) => row).filter(row => filters.every(filter => row[filter.field] === filter.value)).slice(0, page.limit) }));
+vi.mock('../server/models/paymentPages', () => ({ parsePage: () => ({ limit: 25 }) }));
+vi.mock('../server/queries', () => ({ queryRecords: async (collection: string, filters: any[], page: any) => [...f.records].filter(([path]) => path.startsWith(`${collection}/`)).map(([, row]) => row).filter(row => filters.every(filter => filter.op === 'in' ? filter.value.includes(row[filter.field]) : row[filter.field] === filter.value)).slice(0, page.limit) }));
 vi.mock('../server/technicianPostal', async () => {
   const { serviceAreaIssue } = await import('../src/lib/technicianServiceAreas');
   class PostalValidationError extends Error { constructor(message: string, public status = 400) { super(message); } }
@@ -185,4 +186,50 @@ it('blocks distant service districts in direct submission and legacy approval', 
   const review = await call('/api/admin/technicians/applicant/review', 'owner', approve());
   expect(review.status).toBe(400);
   expect(f.records.get('server_technicians/applicant').active).toBe(false);
+});
+
+function seedJobs() {
+  for (const uid of ['applicant', 'other']) {
+    f.records.set(`server_technician_applications/${uid}`, { status: 'approved', pincodes: ['600001'] });
+    f.records.set(`server_technicians/${uid}`, { active: true, pincodes: ['600001'] });
+  }
+  f.records.set('tickets/job', { status: 'open' });
+  f.records.set('server_service_requests/job', { id: 'job', ticketId: 'job', ticketNo: 'SUP-0001', pinCode: '600001', status: 'requested', type: 'dth_service', issue: { category: 'no_signal', description: 'PRIVATE description with phone 9876543210' }, customer: { uid: 'customer', name: 'Private Name', phone: '9876543210' }, fullAddress: 'PRIVATE ADDRESS', createdAt: '2026-11-30T12:00:00.000Z', updatedAt: '2026-11-30T12:00:00.000Z' });
+}
+it('keeps customer contact, address and free text out of the open job API', async () => {
+  seedJobs();
+  const result = await call('/api/technician/jobs', 'applicant');
+  expect(result.status).toBe(200); expect(result.data.jobs).toHaveLength(1);
+  expect(result.data.jobs[0]).toMatchObject({ pinCode: '600001', issueType: 'no_signal' });
+  expect(JSON.stringify(result.data)).not.toMatch(/PRIVATE|9876543210|Private Name|customer/);
+  f.records.get('server_technician_applications/applicant').pincodes = ['600002'];
+  expect((await call('/api/technician/jobs', 'applicant')).data.jobs).toHaveLength(0);
+});
+it('allows exactly one technician to accept and unlocks details only for that technician', async () => {
+  seedJobs();
+  const results = await Promise.all(['applicant', 'other'].map(uid => call('/api/technician/jobs/job/accept', uid, {})));
+  expect(results.map(result => result.status).sort()).toEqual([200, 409]);
+  const winner = f.records.get('server_service_requests/job').acceptedBy;
+  expect((await call('/api/technician/jobs?mode=mine', winner)).data.jobs[0]).toMatchObject({ customer: { phone: '9876543210' }, fullAddress: 'PRIVATE ADDRESS' });
+  const loser = winner === 'applicant' ? 'other' : 'applicant';
+  expect((await call('/api/technician/jobs?mode=mine', loser)).data.jobs).toEqual([]);
+  expect((await call('/api/technician/jobs/job/accept', winner, {})).status).toBe(200);
+  expect([...f.records.keys()].filter(path => path.startsWith('server_service_request_events/'))).toHaveLength(1);
+});
+it('blocks guests, pending or suspended technicians, uncovered PINs and cancelled requests', async () => {
+  seedJobs();
+  expect((await call('/api/technician/jobs')).status).toBe(401);
+  f.records.get('server_technician_applications/applicant').status = 'pending';
+  expect((await call('/api/technician/jobs', 'applicant')).status).toBe(403);
+  expect((await call('/api/technician/jobs/job/accept', 'applicant', {})).status).toBe(403);
+  f.records.get('server_technician_applications/applicant').status = 'approved';
+  f.records.get('server_technicians/applicant').active = false;
+  expect((await call('/api/technician/jobs', 'applicant')).status).toBe(403);
+  f.records.get('server_technicians/applicant').active = true;
+  f.records.get('server_service_requests/job').pinCode = '600002';
+  expect((await call('/api/technician/jobs/job/accept', 'applicant', {})).status).toBe(403);
+  f.records.get('server_service_requests/job').pinCode = '600001';
+  f.records.get('tickets/job').cancelledAt = new Date().toISOString();
+  expect((await call('/api/technician/jobs/job/accept', 'applicant', {})).status).toBe(409);
+  expect((await call('/api/technician/jobs', 'applicant')).data.jobs).toEqual([]);
 });

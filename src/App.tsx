@@ -1,3 +1,4 @@
+import { TechnicianJobs } from './components/TechnicianJobs';
 import { LaunchHome } from './components/NewConnection/LaunchHome';
 import { useSignupReferral } from './lib/useRewards';
 import { TechnicianSignup } from './components/TechnicianSignup';
@@ -589,7 +590,8 @@ export function MainApp() {
           {POLICY_ROUTES.map(route => <Route key={route.key} path={route.path} element={<PolicyPage policy={route.key} currentLang={currentLang} />} />)}
           <Route path="/account/bookings" element={<MyBookings key={user?.uid || 'guest'} user={user} lang={currentLang} onOpenAuth={() => setIsAuthOpen(true)} />} />
           <Route path="/technician/signup" element={<TechnicianSignup key={user?.uid || 'guest'} user={user} lang={currentLang} onOpenAuth={() => setIsAuthOpen(true)} />} />
-          <Route path="/technician" element={<Navigate to="/technician/signup" replace />} />
+          <Route path="/technician/jobs" element={<TechnicianJobs key={user?.uid || 'guest'} user={user} lang={currentLang} onOpenAuth={() => setIsAuthOpen(true)} />} />
+          <Route path="/technician" element={<Navigate to="/technician/jobs" replace />} />
           <Route path="/account" element={<AccountPage recharge={recharge} hasPastRecharges={hasPastRecharges} key={user?.uid || 'guest'} user={user} connections={connections} currentLang={currentLang} onOpenAuth={() => setIsAuthOpen(true)} onSignOut={handleSignOut} onUpdateProfile={handleUpdateProfile} />} />
           <Route path="/history" element={<CustomerHistoryPage user={user} currentLang={currentLang} onOpenAuth={() => setIsAuthOpen(true)} />} />
           <Route path="/help" element={<HelpPage key={`${user?.uid || 'guest'}-${location.key}`} user={user} currentLang={currentLang} onOpenAuth={() => setIsAuthOpen(true)} />} />
