@@ -1,3 +1,4 @@
+import { buildServiceRequestRecord, type RequestActor } from './serviceRequestRecords';
 import { randomUUID } from 'node:crypto';
 import { getAdminFirestore } from '../middleware/auth';
 import { ticketInputSchema, ticketSchema, type Ticket } from '../../src/lib/tickets';
@@ -6,7 +7,7 @@ import { TicketRequestError } from '../middleware/ticketProtection';
 
 // Internal repository: callers must verify identity and validate linked-order ownership.
 // No status, UID, payment or receipt fields are accepted in customer input.
-export async function createTicket(uid: string, input: unknown, now = new Date(), requestKey?: string): Promise<Ticket> {
+export async function createTicket(uid: string, input: unknown, now = new Date(), requestKey?: string, actor?: RequestActor): Promise<Ticket> {
   if (!uid) throw new Error('Sign in to create a ticket.');
   const value = ticketInputSchema.parse(input);
   const db = getAdminFirestore();
@@ -45,6 +46,8 @@ export async function createTicket(uid: string, input: unknown, now = new Date()
         gatewayOrderId: null, paymentId: null, paidAt: null, refundId: null, refundedAt: null },
       receipt: { number: null, path: null, generatedAt: null }, createdAt: timestamp, updatedAt: timestamp,
     });
+    const serviceRecord = buildServiceRequestRecord(ticket, actor);
+    if (serviceRecord) transaction.create(db.collection('server_service_requests').doc(ticket.id), serviceRecord);
     transaction.set(counter, { value: sequence });
     transaction.set(capRef, { count: used + 1, expiresAt: new Date(now.getTime() + 3 * 86_400_000) });
     transaction.create(ref, ticket);

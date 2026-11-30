@@ -1,3 +1,4 @@
+import { ServiceRequestRecordsPanel } from './ServiceRequestRecordsPanel';
 import React, { useEffect, useState } from 'react';
 import { Search } from '../../lib/icons';
 import { fullAddressSchema, pinCodeSchema, savedPinCode, type Ticket, type TicketStatus } from '../../lib/tickets';
@@ -7,6 +8,7 @@ const transitions: Partial<Record<TicketStatus, TicketStatus[]>> = { open: ['in_
 export function placementHoursLeft(ticket: Ticket, now: number) { return ticket.status === 'paid' && ticket.payment.paidAt ? Math.max(0, (Date.parse(ticket.payment.paidAt) + 24 * 3_600_000 - now) / 3_600_000) : null; }
 export function customerUpdateLink(ticket: Ticket) { return `https://wa.me/91${ticket.phone}?text=${encodeURIComponent(`${ticket.ticketNo}: ${ticket.status.replace(/_/g, ' ')}${ticket.companyRefNo ? `\nCompany complaint number: ${ticket.companyRefNo}` : ''}`)}`; }
 export function TicketsPanel({ getAuthHeaders }: { getAuthHeaders: () => Promise<Record<string, string>> }) {
+  const [recordsOpen, setRecordsOpen] = useState(false);
   const [type, setType] = useState('support'); const [tickets, setTickets] = useState<Ticket[]>([]); const [brands, setBrands] = useState<ServiceBrand[]>([]);
   const [selected, setSelected] = useState<Ticket | null>(null); const [messages, setMessages] = useState<{ id: string; message: string; author: string }[]>([]);
   const [attention, setAttention] = useState(false); const [error, setError] = useState(''); const [busy, setBusy] = useState(false); const [now, setNow] = useState(Date.now()); const [query, setQuery] = useState(''); const [cursor, setCursor] = useState<string | null>(null);
@@ -34,8 +36,9 @@ export function TicketsPanel({ getAuthHeaders }: { getAuthHeaders: () => Promise
       'Payment ID': selected.payment.paymentId || '-',
     } : {}),
   }) : [];
+  if (recordsOpen) return <section className="admin-tab space-y-3"><button type="button" className="admin-quiet" onClick={() => setRecordsOpen(false)}>Back to help tickets</button><ServiceRequestRecordsPanel getAuthHeaders={getAuthHeaders} brands={brands} /></section>;
   return <section className="admin-tab space-y-3" aria-busy={busy}>
-    <div className="flex gap-3">{['support', 'service_request'].map(value => <button key={value} className={type === value ? 'admin-primary' : 'admin-quiet'} disabled={busy} onClick={() => setType(value)}>{value === 'support' ? 'Support' : 'Service requests'}</button>)}</div>
+    <div className="flex flex-wrap gap-3"><button type="button" className="admin-quiet" onClick={() => setRecordsOpen(true)}>Technician jobs</button>{['support', 'service_request'].map(value => <button key={value} className={type === value ? 'admin-primary' : 'admin-quiet'} disabled={busy} onClick={() => setType(value)}>{value === 'support' ? 'Help tickets' : 'Paid DTH complaints'}</button>)}</div>
     {error && <p role="alert" className="text-error">{error}</p>}
     <form className="space-y-2" onSubmit={event => { event.preventDefault(); const values = new FormData(event.currentTarget); const parameters = new URLSearchParams(); for (const [key, value] of values) if (value) parameters.set(key, String(value)); setQuery(parameters.toString()); setSelected(null); setSearchOpen(false); void load(parameters.toString()); }}>
       <div className="flex items-end justify-end gap-2">
@@ -75,7 +78,7 @@ export function TicketsPanel({ getAuthHeaders }: { getAuthHeaders: () => Promise
     </div>
     {cursor && <button className="admin-quiet" disabled={busy} onClick={() => void load(`${query}&cursor=${encodeURIComponent(cursor)}`, true)}>Load more</button>}
     {selected && <article className="rounded-lg border border-rule p-3 space-y-3">
-      <header className="flex items-center justify-between gap-2"><div><p className="text-xs text-muted">{selected.type === 'service_request' ? 'Service request' : 'Support ticket'}</p><h3 className="font-semibold">{selected.ticketNo} - {selected.status.replace(/_/g, ' ')}</h3></div><button type="button" className="admin-quiet" onClick={() => setSelected(null)}>Close</button></header>
+      <header className="flex items-center justify-between gap-2"><div><p className="text-xs text-muted">{selected.type === 'service_request' ? 'Paid DTH complaint' : 'Help ticket'}</p><h3 className="font-semibold">{selected.ticketNo} - {selected.status.replace(/_/g, ' ')}</h3></div><button type="button" className="admin-quiet" onClick={() => setSelected(null)}>Close</button></header>
       {attention && <p role="alert" className="text-error">Refund needs attention</p>}
       {!selected.payment.required && ['open', 'in_progress'].includes(selected.status) && <form className="space-y-2 rounded border border-rule p-3" onSubmit={async event => {
         event.preventDefault(); const values = new FormData(event.currentTarget); setBusy(true); setError('');

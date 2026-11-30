@@ -125,3 +125,12 @@ it('checks the provider before discarding an expired unpaid checkout', async () 
   expect(f.resume).toHaveBeenCalledWith('owner', ticket.id, expect.any(Number), true);
   expect(f.records.get(`tickets/${ticket.id}`).status).toBe('closed');
 });
+
+it('creates a Requested service record from the existing customer form and keeps it on upgrade', async () => {
+  const ticket = await createHelpTicket('owner', request, 'Customer');
+  const record = f.records.get(`server_service_requests/${ticket.id}`);
+  expect(record).toMatchObject({ status: 'requested', pinCode: request.pinCode, customer: { uid: 'owner', name: 'Customer' }, issue: { category: 'no_signal' }, type: 'dth_service' });
+  await upgradeHelpTicket('owner', ticket.id, { acceptedTerms: true, brand: request.brand, subscriberId: request.subscriberId });
+  expect(f.records.get(`server_service_requests/${ticket.id}`)).toEqual(record);
+  expect([...f.records.keys()].filter(key => key.startsWith('server_service_requests/'))).toHaveLength(1);
+});

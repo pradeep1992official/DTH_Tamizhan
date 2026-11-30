@@ -43,7 +43,7 @@ export function homeRechargeFaqs(lang: Language) {
   ],
   [
     "Money was deducted, but my recharge is pending. What should I do?",
-    "Do not pay again. Check Recharge history for the latest update. If you still need help, send us your order and payment numbers through Service Request."
+    "Do not pay again. Check Recharge history for the latest update. If you still need help, send us your order and payment numbers through Get Help."
   ],
   [
     "What if I can’t find my pack?",
@@ -67,14 +67,14 @@ export function homeRechargeFaqs(lang: Language) {
   ],
   [
     "Where can I see my bookings or get help?",
-    "Open your profile menu and choose My Bookings for new connections, or My tickets for help requests and replies. To ask for help, choose Need help on Home or Service Request in the menu. You can also call or WhatsApp us."
+    "Open your profile menu and choose My Bookings for new connections, or My tickets for help requests and replies. To ask for help, choose Need help on Home or Get Help in the menu. You can also call or WhatsApp us."
   ]
 ];
 }
 export function HomeHowItWorks({ lang, connectionSteps, recharge }: { lang: Language; connectionSteps: Step[]; recharge: boolean }) {
   const [task, setTask] = useState<typeof tasks[number]>(recharge ? 'recharge' : 'connection');
   const ta = lang === 'ta';
-  const labels = ta ? ['ரீசார்ஜ்', 'புதிய இணைப்பு', 'சேவைக் கோரிக்கை'] : ['Recharge', 'New connection', 'Service request'];
+  const labels = ta ? ['ரீசார்ஜ்', 'புதிய இணைப்பு', 'சேவைக் கோரிக்கை'] : ['Recharge', 'New connection', 'Get Help'];
   const steps: Step[] = task === 'recharge' ? ta ? [
     { title: 'இணைப்பைத் தேர்ந்தெடுக்கவும்', body: 'நிறுவனம் மற்றும் வாடிக்கையாளர் எண்ணை உள்ளிடவும் அல்லது சேமித்த பெட்டியைத் தேர்ந்தெடுக்கவும்.' },
     { title: 'பேக் அல்லது தொகையைத் தேர்ந்தெடுக்கவும்', body: 'பேக், காலம் மற்றும் தொகையைச் சரிபார்த்து செலுத்தவும்.' },

@@ -1,16 +1,17 @@
 import express from 'express';
 import type { Server } from 'node:http';
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
-const f = vi.hoisted(() => ({ reclassify: vi.fn(), upgrade: vi.fn(), query: vi.fn() }));
+const f = vi.hoisted(() => ({ reclassify: vi.fn(), upgrade: vi.fn(), create: vi.fn(), customer: vi.fn(), query: vi.fn() }));
 vi.mock('../server/middleware/auth', () => ({ verifyAuthToken: async (req: any) => req.headers.authorization ? { uid: req.headers.authorization.slice(7) } : null,
   isCallerAdminAuthorized: async (req: any) => ({ authorized: req.headers.authorization === 'Bearer admin' }), getAdminFirestore: vi.fn() }));
-vi.mock('../server/models/help', () => ({ reclassifyHelpTicket: f.reclassify, upgradeHelpTicket: f.upgrade }));
+vi.mock('../server/models/help', () => ({ createHelpTicket: f.create, reclassifyHelpTicket: f.reclassify, upgradeHelpTicket: f.upgrade }));
 vi.mock('../server/models/servicePayments', () => ({ attachServiceCheckout: vi.fn() }));
 vi.mock('../server/models/serviceRefunds', () => ({ refundServiceRequest: vi.fn() }));
 vi.mock('../server/models/adminAnalytics', () => ({ analyticsBounds: vi.fn() }));
 vi.mock('../server/models/paymentPages', () => ({ parsePage: () => ({ limit: 25 }) }));
 vi.mock('../server/routes/tickets', () => ({ replySchema: { parse: (value: unknown) => value } }));
 vi.mock('../server/queries', () => ({ queryRecords: f.query }));
+vi.mock('firebase-admin/auth', () => ({ getAuth: () => ({ getUser: f.customer, getUserByEmail: f.customer }) }));
 import { adminTicketsRouter } from '../server/routes/adminTickets';
 let server: Server; let url: string;
 beforeAll(async () => { const app = express(); app.use(express.json()); app.use(adminTicketsRouter); server = await new Promise<Server>(resolve => { const s = app.listen(0, '127.0.0.1', () => resolve(s)); }); const address = server.address(); if (!address || typeof address === 'string') throw new Error(); url = `http://127.0.0.1:${address.port}/api/admin/tickets`; });
@@ -32,4 +33,18 @@ it('includes unpaid DTH tickets in the free queue and rejects raw query fields',
   expect((await call('?type=support', 'admin')).status).toBe(200);
   expect(f.query).toHaveBeenCalledWith('tickets', [{ field: 'type', op: 'in', value: ['support', 'dth_service'] }], { limit: 26 });
   expect((await call('?type=support&collection=users', 'admin')).status).toBe(400);
+});
+
+it('allows only admins to list or raise service records and binds the actor server-side', async () => {
+  const body = { customer: 'customer@example.com', name: 'Customer', request: { requestKey: '11111111-1111-4111-8111-111111111111', phone: '9876543210', brand: 'tata_play', subscriberId: '1234567890', fullAddress: '12 East Street, Chennai', pinCode: '600001', problem: 'no_signal', language: 'en' } };
+  for (const token of [undefined, 'customer']) {
+    expect([401, 403]).toContain((await call('/service-records', token)).status);
+    expect([401, 403]).toContain((await call('/service-records', token, body)).status);
+  }
+  f.customer.mockResolvedValue({ uid: 'customer-uid' }); f.create.mockResolvedValue({ id: 'one', ticketNo: 'SUP-0001' });
+  expect((await call('/service-records', 'admin', body)).status).toBe(201);
+  expect(f.create).toHaveBeenCalledWith('customer-uid', expect.objectContaining({ pinCode: '600001' }), 'Customer', { uid: 'admin', role: 'admin' });
+  expect((await call('/service-records', 'admin', { ...body, status: 'approved' })).status).toBe(400);
+  expect((await call('/service-records', 'admin')).status).toBe(200);
+  expect(f.query).toHaveBeenCalledWith('server_service_requests', [], { limit: 26 });
 });

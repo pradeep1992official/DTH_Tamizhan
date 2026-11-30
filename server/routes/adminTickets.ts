@@ -8,7 +8,13 @@ import { updateAdminTicket } from '../models/ticketAdmin';
 import { replySchema } from './tickets';
 import { stripTicketHtml, type Ticket } from '../../src/lib/tickets';
 import { refundServiceRequest } from '../models/serviceRefunds';
-import { reclassifyHelpTicket, upgradeHelpTicket } from '../models/help';
+import { createHelpTicket, reclassifyHelpTicket, upgradeHelpTicket } from '../models/help';
+import { getAuth } from 'firebase-admin/auth';
+import { helpInputSchema, helpProblems } from '../../src/lib/help';
+import { fullAddressSchema, pinCodeSchema } from '../../src/lib/tickets';
+import { TicketRequestError } from '../middleware/ticketProtection';
+import type { ServiceRequestRecord } from '../../src/lib/serviceRequestRecords';
+import { adminLimiter } from '../middleware/rateLimiter';
 import { attachServiceCheckout } from '../models/servicePayments';
 export const adminTicketsRouter = Router();
 adminTicketsRouter.use('/api/admin/tickets', async (req, res, next) => {
@@ -17,6 +23,29 @@ adminTicketsRouter.use('/api/admin/tickets', async (req, res, next) => {
     if (!(await isCallerAdminAuthorized(req, new Set())).authorized) { res.sendStatus(403); return; }
     res.locals.uid = account.uid; next();
   } catch { res.status(503).json({ success: false, error: 'Administrator access could not be verified.' }); }
+});
+adminTicketsRouter.get('/api/admin/tickets/service-records', adminLimiter, async (req, res) => {
+  try {
+    const page = parsePage(req.query as Record<string, unknown>);
+    const records = await queryRecords<ServiceRequestRecord>('server_service_requests', [], { ...page, limit: page.limit + 1 });
+    const rows = records.slice(0, page.limit); const last = rows.at(-1);
+    res.json({ success: true, records: rows, nextCursor: records.length > page.limit && last ? Buffer.from(JSON.stringify({ time: last.createdAt, id: last.id })).toString('base64url') : null });
+  } catch { res.status(503).json({ success: false, error: 'Service records could not be loaded. Please retry.' }); }
+});
+adminTicketsRouter.post('/api/admin/tickets/service-records', adminLimiter, async (req, res) => {
+  try {
+    const value = z.object({ customer: z.string().trim().min(1).max(254), name: z.string().trim().min(1).max(100), request: helpInputSchema }).strict().parse(req.body);
+    const problem = helpProblems[value.request.problem as keyof typeof helpProblems];
+    if (problem?.route !== 'dth_service') throw new TicketRequestError(400, 'Choose a DTH service issue.');
+    fullAddressSchema.parse(value.request.fullAddress); pinCodeSchema.parse(value.request.pinCode);
+    const customer = value.customer.includes('@') ? await getAuth().getUserByEmail(value.customer) : await getAuth().getUser(value.customer);
+    if (customer.disabled) throw new TicketRequestError(400, 'This customer account is disabled.');
+    const ticket = await createHelpTicket(customer.uid, value.request, value.name, { uid: res.locals.uid, role: 'admin' });
+    res.status(201).json({ success: true, ticket });
+  } catch (error) {
+    const missing = (error as { code?: string })?.code === 'auth/user-not-found';
+    res.status(missing ? 404 : error instanceof TicketRequestError ? error.status : error instanceof z.ZodError ? 400 : 503).json({ success: false, error: missing ? 'Customer account not found. Use their registered email or UID.' : error instanceof TicketRequestError ? error.message : error instanceof z.ZodError ? error.issues[0].message : 'Request could not be saved. Please retry.' });
+  }
 });
 adminTicketsRouter.post('/api/admin/tickets/:id/reclassify', async (req, res) => {
   try { if (!/^[\w-]{1,128}$/.test(req.params.id)) { res.sendStatus(404); return; }

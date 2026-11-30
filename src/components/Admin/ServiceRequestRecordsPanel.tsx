@@ -1,0 +1,50 @@
+import { useEffect, useRef, useState } from 'react';
+import { ArrowClockwise, Plus, MapPin, Clock } from '@phosphor-icons/react';
+import type { ServiceRequestRecord } from '../../lib/serviceRequestRecords';
+import { helpProblems } from '../../lib/help';
+import type { ServiceBrand } from '../../lib/serviceBrands';
+import '../technician.css';
+
+export function ServiceRequestRecordsPanel({ getAuthHeaders, brands }: { getAuthHeaders: () => Promise<Record<string, string>>; brands: ServiceBrand[] }) {
+  const [records, setRecords] = useState<ServiceRequestRecord[]>([]);
+  const [cursor, setCursor] = useState<string | null>(null);
+  const [showForm, setShowForm] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const requestKey = useRef(crypto.randomUUID());
+  const locked = useRef(false);
+  async function api(path: string, body?: unknown) {
+    const response = await fetch(`/api/admin/tickets/service-records${path}`, { method: body ? 'POST' : 'GET', headers: { ...await getAuthHeaders(), 'Content-Type': 'application/json' }, cache: 'no-store', body: body ? JSON.stringify(body) : undefined });
+    const data = await response.json(); if (!response.ok || !data.success) throw new Error(data.error || 'Service request could not be loaded.'); return data;
+  }
+  async function load(more = false) {
+    setBusy(true); setError('');
+    try { const data = await api(more && cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''); setRecords(previous => more ? [...previous, ...data.records] : data.records); setCursor(data.nextCursor); }
+    catch (error) { setError(error instanceof Error ? error.message : 'Please retry.'); } finally { setBusy(false); }
+  }
+  useEffect(() => { void load(); }, []);
+  useEffect(() => { if (!notice) return; const timer = setTimeout(() => setNotice(''), 5000); return () => clearTimeout(timer); }, [notice]);
+  return <section className="technician-admin">
+    <header className="rewards-toolbar"><div><h3>Technician jobs</h3><p>Requests awaiting review before technician assignment.</p></div><div className="technician-actions"><button type="button" className="technician-primary" disabled={busy} onClick={() => setShowForm(value => !value)}><Plus size={17} aria-hidden="true" />Raise request</button><button type="button" disabled={busy} aria-label="Refresh technician jobs" title="Refresh" onClick={() => void load()}><ArrowClockwise size={18} aria-hidden="true" /></button></div></header>
+    {error && <p role="alert" className="technician-postal-warning">{error}</p>}{notice && <p role="status" className="technician-notice">{notice}</p>}
+    {showForm && <form className="technician-card" onChange={() => { requestKey.current = crypto.randomUUID(); }} onSubmit={async event => {
+      event.preventDefault(); if (locked.current) return; locked.current = true; setBusy(true); setError('');
+      const form = event.currentTarget; const values = new FormData(form); const text = (key: string) => String(values.get(key) ?? '').trim();
+      try {
+        const data = await api('', { customer: text('customer'), name: text('name'), request: { requestKey: requestKey.current, phone: text('phone'), brand: text('brand'), subscriberId: text('subscriberId'), fullAddress: text('fullAddress'), pinCode: text('pinCode'), problem: text('problem'), description: text('description'), language: 'en' } });
+        form.reset(); requestKey.current = crypto.randomUUID(); setShowForm(false); setNotice(`${data.ticket.ticketNo}: service request saved as Requested.`); await load();
+      } catch (error) { setError(error instanceof Error ? error.message : 'Request could not be saved.'); } finally { locked.current = false; setBusy(false); }
+    }}><h3>Raise a request for a customer</h3><fieldset disabled={busy} className="technician-fields">
+      <label>Customer email or UID<input name="customer" required maxLength={254} /></label><label>Customer name<input name="name" required maxLength={100} /></label>
+      <label>Mobile number<input name="phone" required type="tel" inputMode="numeric" pattern="[6-9][0-9]{9}" maxLength={10} /></label><label>PIN code<input name="pinCode" required inputMode="numeric" pattern="[1-9][0-9]{5}" maxLength={6} /></label>
+      <label>Brand<select name="brand" required><option value="">Choose brand</option>{brands.filter(brand => brand.enabled).map(brand => <option key={brand.id} value={brand.id}>{brand.displayName}</option>)}</select></label><label>Subscriber ID<input name="subscriberId" required inputMode="numeric" pattern="[0-9]{1,25}" maxLength={25} /></label>
+      <label className="technician-wide">Full address<textarea name="fullAddress" required minLength={15} maxLength={500} rows={2} /></label><label>Issue<select name="problem" required>{Object.entries(helpProblems).filter(([, problem]) => problem.route === 'dth_service').map(([key, problem]) => <option key={key} value={key}>{problem.en}</option>)}</select></label><label>Issue details<textarea name="description" maxLength={1000} rows={2} /></label>
+      <div className="technician-actions technician-wide"><button className="technician-primary" type="submit">{busy ? 'Saving…' : 'Save request'}</button><button type="button" onClick={() => setShowForm(false)}>Cancel</button></div>
+    </fieldset></form>}
+    <div className="technician-card">{busy && <p role="status">Loading…</p>}{!busy && !records.length && <p>No technician jobs yet. DTH issues submitted through Get Help will appear here.</p>}
+      {!!records.length && <div className="technician-table-wrap"><table><thead><tr><th>Request</th><th>Customer</th><th>PIN code</th><th>Issue</th><th>Type / source</th><th>Status</th></tr></thead><tbody>{records.map(record => <tr key={record.id}><td><strong>{record.ticketNo}</strong><small>{new Date(record.createdAt).toLocaleString('en-IN')}</small></td><td>{record.customer.name}<small>{record.customer.phone}</small></td><td><MapPin size={14} aria-hidden="true" />{record.pinCode}</td><td>{record.issue.category.replace(/_/g, ' ')}<small>{record.issue.description}</small></td><td>{record.type === 'dth_service' ? 'DTH service' : 'Service request'}<small>Raised by {record.raisedBy.role}</small></td><td><span className="technician-phone-badge is-pending"><Clock size={14} aria-hidden="true" />Requested</span></td></tr>)}</tbody></table></div>}
+      {cursor && <button type="button" className="technician-text-button" disabled={busy} onClick={() => void load(true)}>Load more</button>}
+    </div>
+  </section>;
+}

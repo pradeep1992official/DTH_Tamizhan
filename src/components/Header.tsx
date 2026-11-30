@@ -1,6 +1,6 @@
 import { clientRechargeEnabled } from '../lib/rechargeFeature';
 import { Link } from 'react-router-dom';
-import { WhatsappLogo, House, Lightning, SquaresFour, Television, Lifebuoy, Wrench, Translate } from '@phosphor-icons/react';
+import { WhatsappLogo, House, Lightning, SquaresFour, Television, Lifebuoy, Translate } from '@phosphor-icons/react';
 import { BUSINESS_DETAILS } from '../lib/trustContent';
 import React, { useState, useRef, useEffect } from 'react';
 import {
@@ -144,7 +144,7 @@ export const Header: React.FC<HeaderProps> = ({
           {recharge && <Link to="/recharge" aria-current={activeTab === 'recharge' ? 'page' : undefined}>{t.navRecharge}</Link>}
           {recharge && <Link to="/plans" aria-current={activeTab === 'plans' ? 'page' : undefined}>{t.navPlans}</Link>}
           <Link to="/new-connection" aria-current={activeTab === 'new-connection' ? 'page' : undefined}>{t.ncNav}</Link>
-          <Link to="/service-request" aria-current={activeTab === 'help' ? 'page' : undefined}>{currentLang === 'ta' ? '\u0b9a\u0bc7\u0bb5\u0bc8 \u0b95\u0bcb\u0bb0\u0bbf\u0b95\u0bcd\u0b95\u0bc8' : 'Service Request'}</Link>
+          <Link to="/service-request" aria-current={activeTab === 'help' ? 'page' : undefined}>{currentLang === 'ta' ? '\u0b89\u0ba4\u0bb5\u0bbf \u0baa\u0bc6\u0bb1' : 'Get Help'}</Link>
         </nav>
 
         {/* Right Action: Unified Profile & Settings Dropdown */}
@@ -336,8 +336,7 @@ export const Header: React.FC<HeaderProps> = ({
         {recharge && <Link to="/recharge" onClick={() => setIsMobileMenuOpen(false)} aria-current={activeTab === 'recharge' ? 'page' : undefined}><Lightning size={20} aria-hidden="true" />{t.navRecharge}</Link>}
         {recharge && <Link to="/plans" onClick={() => setIsMobileMenuOpen(false)} aria-current={activeTab === 'plans' ? 'page' : undefined}><SquaresFour size={20} aria-hidden="true" />{t.navPlans}</Link>}
         <Link to="/new-connection" onClick={() => setIsMobileMenuOpen(false)} aria-current={activeTab === 'new-connection' ? 'page' : undefined}><Television size={20} aria-hidden="true" />{t.ncNav}</Link>
-        <Link to="/service-request" onClick={() => setIsMobileMenuOpen(false)} aria-current={activeTab === 'help' ? 'page' : undefined}><Wrench size={20} aria-hidden="true" />{currentLang === 'ta' ? 'சேவை கோரிக்கை' : 'Service Request'}</Link>
-        <Link className="mobile-help-link" to="/help" onClick={() => setIsMobileMenuOpen(false)}><Lifebuoy size={20} aria-hidden="true" />{currentLang === 'ta' ? 'உதவி' : 'Help & support'}</Link>
+        <Link to="/service-request" onClick={() => setIsMobileMenuOpen(false)} aria-current={activeTab === 'help' ? 'page' : undefined}><Lifebuoy size={20} aria-hidden="true" />{currentLang === 'ta' ? '\u0b89\u0ba4\u0bb5\u0bbf \u0baa\u0bc6\u0bb1' : 'Get Help'}</Link>
         <div className="mobile-language-footer"><span><Translate size={18} aria-hidden="true" />{t.uiLanguage}</span>
         <div className="header-language mobile-language" role="group" aria-label={t.uiLanguage}>
           <button type="button" lang="ta" aria-pressed={currentLang === 'ta'} onClick={() => onLanguageChange('ta')}>தமிழ்</button>

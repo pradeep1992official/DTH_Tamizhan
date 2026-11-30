@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { prepareServiceRequestRecord, type RequestActor } from './serviceRequestRecords';
 import { getAdminFirestore } from '../middleware/auth';
 import { helpInputSchema, helpProblems } from '../../src/lib/help';
 import { ticketSchema, fullAddressSchema, pinCodeSchema, savedPinCode, type Ticket } from '../../src/lib/tickets';
@@ -10,7 +11,7 @@ import { executeAssistantTool } from '../utils/assistantTools';
 import { documentKey } from '../persistence';
 import { TicketRequestError } from '../middleware/ticketProtection';
 
-export async function createHelpTicket(uid: string, input: unknown, name: string) {
+export async function createHelpTicket(uid: string, input: unknown, name: string, actor?: RequestActor) {
   const value = helpInputSchema.parse(input);
   const existing = await getAdminFirestore().collection('tickets').doc(documentKey(`${uid}:${value.requestKey}`)).get();
   if (existing.exists) { const ticket = ticketSchema.parse(existing.data()); if (ticket.uid !== uid) throw new Error('Request unavailable.'); return ticket; }
@@ -31,7 +32,7 @@ export async function createHelpTicket(uid: string, input: unknown, name: string
   return createTicket(uid, { type: route === 'free' ? 'support' : 'dth_service', helpRoute: route, name, phone: value.phone,
     brand: value.brand, subscriberId: route === 'dth_service' ? value.subscriberId : '', fullAddress: route === 'dth_service' ? value.fullAddress : '', pinCode: route === 'dth_service' ? value.pinCode : '', issueCategory: category, description,
     ...(value.orderId ? { orderId: value.orderId } : {}),
-  }, new Date(), value.requestKey);
+  }, new Date(), value.requestKey, actor);
 }
 export const upgradeHelpSchema = z.object({ acceptedTerms: z.literal(true), brand: z.string().max(50), subscriberId: z.string().regex(/^\d{1,25}$/), fullAddress: fullAddressSchema.optional(), pinCode: pinCodeSchema.optional() }).strict();
 export async function upgradeHelpTicket(uid: string, id: string, input: unknown, by = uid, admin = false, now = Date.now()) {
@@ -55,6 +56,8 @@ export async function upgradeHelpTicket(uid: string, id: string, input: unknown,
     const updated: Ticket = { ...ticket, fullAddress, pinCode, type: 'service_request', helpRoute: 'dth_service', status: 'pending_payment', brand: value.brand, subscriberId: value.subscriberId,
       payment: { ...ticket.payment, required: true, amount: 50, status: 'pending' }, updatedAt: timestamp, checkoutStartedAt: timestamp,
       statusHistory: [...ticket.statusHistory, { status: 'pending_payment', timestamp, by, type: 'service_request', event: 'upgraded' }] };
+    const saveRecord = await prepareServiceRequestRecord(tx, updated, { uid: by, role: admin ? 'admin' : 'customer' });
+    saveRecord();
     tx.set(ref, ticketSchema.parse(updated)); tx.set(capRef, { count: count + 1, expiresAt: new Date(now + 3 * 86_400_000) }); tx.set(lockRef, { active: true, ticketId: id });
     if (oldLock?.data()?.ticketId === id) tx.set(oldLockRef, { active: false, ticketId: id });
     return updated;
@@ -73,6 +76,8 @@ export async function chooseCustomerCare(uid: string, id: string, brandId?: stri
     const timestamp = new Date().toISOString();
     const updated = { ...ticket, fullAddress, pinCode, brand: brandId || ticket.brand, type: 'support' as const, issueCategory: 'other', updatedAt: timestamp,
       statusHistory: [...ticket.statusHistory, { status: ticket.status, timestamp, by: uid, type: 'support' as const, event: 'customer_care_selected' }] };
+    const saveRecord = await prepareServiceRequestRecord(tx, { ...ticket, fullAddress, pinCode });
+    saveRecord();
     tx.set(ref, updated); return updated;
   });
 }

@@ -12,6 +12,19 @@ vi.mock('../server/middleware/auth', () => ({ getAdminFirestore: () => ({
   },
 }) }));
 import { createTicket, customerTicket } from '../server/models/tickets';
+it('atomically creates one Requested service record with customer, issue, PIN and type', async () => {
+  const value = { type: 'dth_service', name: 'Customer', phone: '9876543210', brand: 'tata_play', subscriberId: '1234567890', issueCategory: 'no_signal', description: 'No signal on the box', fullAddress: '12 East Street, Chennai', pinCode: '600001' };
+  const first = await createTicket('customer', value, new Date(), 'record-key');
+  await createTicket('customer', value, new Date(), 'record-key');
+  const records = f.writes.filter(write => write.ref.collection === 'server_service_requests');
+  expect(records).toHaveLength(1);
+  expect(records[0].value).toMatchObject({ ticketId: first.id, status: 'requested', pinCode: '600001', issue: { category: 'no_signal', description: value.description }, customer: { uid: 'customer', name: 'Customer', phone: '9876543210' }, type: 'dth_service', raisedBy: { uid: 'customer', role: 'customer' } });
+  expect(f.counters.get(`tickets/${first.id}`).status).toBe('open');
+});
+it('records the verified admin actor while preserving customer ownership', async () => {
+  const ticket = await createTicket('customer', { type: 'dth_service', name: 'Customer', phone: '9876543210', brand: 'tata_play', subscriberId: '1234567890', issueCategory: 'no_signal', description: 'No signal on the box', pinCode: '600001' }, new Date(), 'admin-key', { uid: 'owner', role: 'admin' });
+  expect(f.counters.get(`server_service_requests/${ticket.id}`)).toMatchObject({ status: 'requested', customer: { uid: 'customer' }, raisedBy: { uid: 'owner', role: 'admin' } });
+});
 beforeEach(() => { f.counters.clear(); f.writes = []; f.transactions = Promise.resolve(); });
 const input = { type: 'support', name: 'Customer', phone: '9876543210', issueCategory: 'refund', description: 'Please review this order.' };
 it('allocates unique sequential numbers and creates each record in the same transaction', async () => {
