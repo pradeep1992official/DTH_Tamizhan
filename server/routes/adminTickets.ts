@@ -16,6 +16,7 @@ import { TicketRequestError } from '../middleware/ticketProtection';
 import type { ServiceRequestRecord } from '../../src/lib/serviceRequestRecords';
 import { adminLimiter } from '../middleware/rateLimiter';
 import { attachServiceCheckout } from '../models/servicePayments';
+import { matchingTechnicians } from '../models/technicianMatching';
 export const adminTicketsRouter = Router();
 adminTicketsRouter.use('/api/admin/tickets', async (req, res, next) => {
   res.setHeader('Cache-Control', 'no-store');
@@ -23,6 +24,15 @@ adminTicketsRouter.use('/api/admin/tickets', async (req, res, next) => {
     if (!(await isCallerAdminAuthorized(req, new Set())).authorized) { res.sendStatus(403); return; }
     res.locals.uid = account.uid; next();
   } catch { res.status(503).json({ success: false, error: 'Administrator access could not be verified.' }); }
+});
+adminTicketsRouter.get('/api/admin/tickets/service-records/:id/technicians', adminLimiter, async (req, res) => {
+  try {
+    const id = z.string().regex(/^[\w-]{1,128}$/).parse(req.params.id);
+    const { cursor } = z.object({ cursor: z.string().min(1).max(128).regex(/^[^/]+$/).optional() }).strict().parse(req.query);
+    const result = await matchingTechnicians(id, cursor);
+    if (!result) { res.status(404).json({ success: false, error: 'Service request not found.' }); return; }
+    res.json({ success: true, ...result });
+  } catch (error) { res.status(error instanceof z.ZodError ? 400 : 503).json({ success: false, error: 'Matching technicians could not be loaded. Please retry.' }); }
 });
 adminTicketsRouter.get('/api/admin/tickets/service-records', adminLimiter, async (req, res) => {
   try {

@@ -1,5 +1,6 @@
+import { MatchingTechnicians } from './MatchingTechnicians';
 import { useEffect, useRef, useState } from 'react';
-import { ArrowClockwise, Plus, MapPin, Clock } from '@phosphor-icons/react';
+import { ArrowClockwise, Plus, MapPin, Clock, UserCircle, Phone, Wrench } from '@phosphor-icons/react';
 import type { ServiceRequestRecord } from '../../lib/serviceRequestRecords';
 import { helpProblems } from '../../lib/help';
 import type { ServiceBrand } from '../../lib/serviceBrands';
@@ -43,7 +44,11 @@ export function ServiceRequestRecordsPanel({ getAuthHeaders, brands }: { getAuth
       <div className="technician-actions technician-wide"><button className="technician-primary" type="submit">{busy ? 'Saving…' : 'Save request'}</button><button type="button" onClick={() => setShowForm(false)}>Cancel</button></div>
     </fieldset></form>}
     <div className="technician-card">{busy && <p role="status">Loading…</p>}{!busy && !records.length && <p>No technician jobs yet. DTH issues submitted through Get Help will appear here.</p>}
-      {!!records.length && <div className="technician-table-wrap"><table><thead><tr><th>Request</th><th>Customer</th><th>PIN code</th><th>Issue</th><th>Type / source</th><th>Status</th></tr></thead><tbody>{records.map(record => <tr key={record.id}><td><strong>{record.ticketNo}</strong><small>{new Date(record.createdAt).toLocaleString('en-IN')}</small></td><td>{record.customer.name}<small>{record.customer.phone}</small></td><td><MapPin size={14} aria-hidden="true" />{record.pinCode}</td><td>{record.issue.category.replace(/_/g, ' ')}<small>{record.issue.description}</small></td><td>{record.type === 'dth_service' ? 'DTH service' : 'Service request'}<small>Raised by {record.raisedBy.role}</small></td><td><span className="technician-phone-badge is-pending"><Clock size={14} aria-hidden="true" />Requested</span></td></tr>)}</tbody></table></div>}
+      {!!records.length && <div className="service-job-list">{records.map(record => <article className="service-job-card" key={record.id}>
+        <header className="service-job-header"><div><strong>{record.ticketNo}</strong><time dateTime={record.createdAt}>{new Date(record.createdAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' })}</time></div><span className="technician-phone-badge is-pending"><Clock size={14} aria-hidden="true" />Requested</span></header>
+        <div className="service-job-details"><div className="service-job-customer"><span className="service-job-icon"><UserCircle size={22} aria-hidden="true" /></span><div><span className="service-job-label">Customer</span><strong>{record.customer.name}</strong><a href={`tel:+91${record.customer.phone}`}><Phone size={13} aria-hidden="true" />{record.customer.phone}</a></div></div><div className="service-job-issue"><span className="service-job-label"><Wrench size={14} aria-hidden="true" />Issue</span><strong>{record.issue.category.replace(/_/g, ' ')}</strong><p>{record.issue.description}</p></div><div className="service-job-location"><span className="service-job-label"><MapPin size={14} aria-hidden="true" />Service PIN</span><strong>{record.pinCode}</strong></div></div>
+        <footer className="service-job-footer"><div className="service-job-meta"><span>{record.type === 'dth_service' ? 'DTH service' : 'Service request'}</span><span>Raised by {record.raisedBy.role === 'admin' ? 'admin' : 'customer'}</span></div><MatchingTechnicians requestId={record.id} getAuthHeaders={getAuthHeaders} /></footer>
+      </article>)}</div>}
       {cursor && <button type="button" className="technician-text-button" disabled={busy} onClick={() => void load(true)}>Load more</button>}
     </div>
   </section>;

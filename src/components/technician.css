@@ -78,6 +78,32 @@
 .technician-postal-area small { color: var(--color-muted); font-weight: 400; font-size: 11px; }
 .technician-localities-toggle { justify-self: start; min-height: 32px; padding: 4px 0; color: var(--color-brand); font-size: 12px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 .technician-localities-toggle:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; border-radius: 3px; }
+.technician-matches { min-width: 210px; max-width: 300px; }
+.technician-matches > .technician-postal-results { margin-top: 10px; }
+.service-job-list { display: grid; gap: 14px; }
+.service-job-card { min-width: 0; border: 1px solid var(--color-rule); border-radius: 12px; overflow: hidden; background: var(--color-paper); }
+.service-job-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding: 12px 16px; background: var(--color-accent-soft); }
+.service-job-header > div { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px 14px; }
+.service-job-header strong { white-space: nowrap; font-size: 14px; color: var(--color-brand); }
+.service-job-header time { color: var(--color-muted); font-size: 11px; }
+.service-job-details { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.3fr) auto; gap: 20px; padding: 18px 16px; }
+.service-job-details strong { display: block; margin-top: 3px; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.service-job-customer { display: flex; align-items: flex-start; gap: 10px; }
+.service-job-customer > div { min-width: 0; }
+.service-job-icon { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 10px; flex-shrink: 0; background: var(--color-accent-soft); color: var(--color-brand); }
+.service-job-label { display: flex; align-items: center; gap: 5px; color: var(--color-muted); font-size: 11px; }
+.service-job-customer a { display: inline-flex; align-items: center; gap: 5px; margin-top: 6px; color: var(--color-brand); font-size: 12px; }
+.service-job-issue > strong { text-transform: capitalize; }
+.service-job-issue p { margin: 5px 0 0; color: var(--color-muted); font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
+.service-job-location > strong { font-variant-numeric: tabular-nums; letter-spacing: .03em; }
+.service-job-footer { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding: 12px 16px; border-top: 1px solid var(--color-rule); }
+.service-job-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-block: 7px; font-size: 11px; color: var(--color-muted); }
+.service-job-meta > span { padding: 4px 8px; border-radius: 6px; background: var(--color-accent-soft); }
+.service-job-footer .technician-matches { width: min(100%,320px); max-width: 320px; min-width: 0; }
+.technician-match-button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 40px; padding: 9px 14px; border: 1px solid var(--color-brand); border-radius: 8px; background: var(--color-brand); color: var(--color-ivory); font-size: 12px; font-weight: 600; }
+.technician-match-button:disabled { opacity: .6; }
+.technician-match-button:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 3px; }
+@media(max-width:640px) { .service-job-details { grid-template-columns: minmax(0,1fr) auto; gap: 16px; } .service-job-issue { grid-column: 1 / -1; grid-row: 2; } .service-job-footer .technician-matches { width: 100%; max-width: none; } .technician-match-button { width: 100%; min-height: 44px; } }
 .technician-postal-warning { display: flex; align-items: flex-start; gap: 8px; padding: 11px; border: 1px solid #f1dcad; border-radius: 9px; background: #fff7e6; color: #854d0e; font-size: 12px; line-height: 1.6; font-weight: 500; }
 .technician-postal-warning svg { flex-shrink: 0; margin-top: 2px; }
 .technician-status-pins > span { padding: 3px 8px; border: 1px solid var(--color-rule); border-radius: 6px; background: var(--color-accent-soft); font-variant-numeric: tabular-nums; }
