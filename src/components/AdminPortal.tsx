@@ -2,6 +2,7 @@ import { clientRechargeEnabled } from '../lib/rechargeFeature';
 import { NewConnectionsTab } from './Admin/tabs/NewConnectionsTab';
 import { CatalogTab } from './Admin/tabs/CatalogTab';
 import { RewardsPanel } from './Admin/RewardsPanel';
+import { TechniciansPanel } from './Admin/TechniciansPanel';
 import { AdminAiPanel } from './Admin/AdminAiPanel';
 import { DthLookupTestPanel } from './Admin/DthLookupTestPanel';
 import { ServiceReceiptsPanel } from './Admin/ServiceReceiptsPanel';
@@ -228,6 +229,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
     { id: 'catalog', label: currentLang === 'ta' ? 'பட்டியல்' : 'Connection Catalog', icon: <Layers className="w-4 h-4" /> },
     { id: 'tickets', label: 'Tickets', icon: <Ticket className="w-4 h-4" /> },
     { id: 'rewards', label: 'Rewards & Discounts', icon: <CreditCard className="w-4 h-4" /> },
+    { id: 'technicians', label: 'Technicians', icon: <Users className="w-4 h-4" /> },
     { id: 'customers', label: t.customersTab, icon: <Users className="w-4 h-4" /> },
     { id: 'pending', label: t.pendingOrdersTab, icon: <Clock className="w-4 h-4" />, badge: pendingCount },
     { id: 'recharges', label: t.rechargesTab, icon: <RefreshCw className="w-4 h-4" /> },
@@ -293,6 +295,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
         <div className="admin-workspace-heading"><h2>{NAV_ITEMS.find((item) => item.id === activeTab)?.label}</h2></div>
         {activeTab === 'tickets' && <TicketsPanel key={user.uid} getAuthHeaders={getAuthHeaders} />}
         {activeTab === 'rewards' && <RewardsPanel key={user.uid} getAuthHeaders={getAuthHeaders} />}
+        {activeTab === 'technicians' && <TechniciansPanel key={user.uid} getAuthHeaders={getAuthHeaders} />}
         {activeTab === 'api-test' && <DthLookupTestPanel key={user.uid} getAuthHeaders={getAuthHeaders} />}
         {activeTab === 'customers' && (
           <CustomersTab

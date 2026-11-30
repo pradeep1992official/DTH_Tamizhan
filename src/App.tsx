@@ -1,5 +1,6 @@
 import { LaunchHome } from './components/NewConnection/LaunchHome';
 import { useSignupReferral } from './lib/useRewards';
+import { TechnicianSignup } from './components/TechnicianSignup';
 import { clientRechargeEnabled, setClientRechargeEnabled, rechargeReturnTarget } from './lib/rechargeFeature';
 import { paymentAuthHeaders } from './lib/paymentAuth';
 import { MyBookings } from './components/NewConnection/MyBookings';
@@ -89,6 +90,7 @@ function AdminRouteWrapper({
     if (param === 'catalog') return 'catalog';
     if (param === 'tickets') return 'tickets';
     if (param === 'rewards') return 'rewards';
+    if (param === 'technicians') return 'technicians';
     if (param === 'api-test') return 'api-test';
     if (!param) return 'customers';
     if (param === 'ai') return 'ai';
@@ -586,6 +588,8 @@ export function MainApp() {
           {!recharge && ['/recharge/*', '/plans/*', '/connections/*'].map(path => <Route key={path} path={path} element={<Navigate to={rechargeReturnTarget(location.search)} replace />} />)}
           {POLICY_ROUTES.map(route => <Route key={route.key} path={route.path} element={<PolicyPage policy={route.key} currentLang={currentLang} />} />)}
           <Route path="/account/bookings" element={<MyBookings key={user?.uid || 'guest'} user={user} lang={currentLang} onOpenAuth={() => setIsAuthOpen(true)} />} />
+          <Route path="/technician/signup" element={<TechnicianSignup key={user?.uid || 'guest'} user={user} lang={currentLang} onOpenAuth={() => setIsAuthOpen(true)} />} />
+          <Route path="/technician" element={<Navigate to="/technician/signup" replace />} />
           <Route path="/account" element={<AccountPage recharge={recharge} hasPastRecharges={hasPastRecharges} key={user?.uid || 'guest'} user={user} connections={connections} currentLang={currentLang} onOpenAuth={() => setIsAuthOpen(true)} onSignOut={handleSignOut} onUpdateProfile={handleUpdateProfile} />} />
           <Route path="/history" element={<CustomerHistoryPage user={user} currentLang={currentLang} onOpenAuth={() => setIsAuthOpen(true)} />} />
           <Route path="/help" element={<HelpPage key={`${user?.uid || 'guest'}-${location.key}`} user={user} currentLang={currentLang} onOpenAuth={() => setIsAuthOpen(true)} />} />
@@ -652,6 +656,7 @@ export function MainApp() {
             <nav aria-label={currentLang === 'ta' ? 'உதவி மற்றும் கணக்கு' : 'Help and account'}>
               <Link to="/help">{currentLang === 'ta' ? 'உதவி பெறுங்கள்' : 'Get help'}</Link>
               <Link to="/my-tickets">{currentLang === 'ta' ? 'எனது கோரிக்கைகள்' : 'My tickets'}</Link>
+              <Link to="/technician/signup">{currentLang === 'ta' ? 'தொழில்நுட்ப நிபுணராக இணையவும்' : 'Join as a technician'}</Link>
 {recharge && (              <Link to="/history">{currentLang === 'ta' ? 'ரீசார்ஜ் வரலாறு' : 'Recharge history'}</Link>)}
               <Link to="/account">{currentLang === 'ta' ? 'என் கணக்கு' : 'My account'}</Link>
             </nav>

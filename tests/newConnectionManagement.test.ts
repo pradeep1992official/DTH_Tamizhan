@@ -4,6 +4,7 @@ import { randomUUID, createHash } from 'node:crypto';
 import { beforeAll, afterAll, beforeEach, expect, it, vi } from 'vitest';
 import { seedCatalog } from './fixtures/newConnectionCatalog';
 import { newConnectionOrderSchema, withConnectionLedger, connectionTransitions, type NewConnectionOrder } from '../src/lib/newConnectionOrders';
+vi.mock('firebase-admin/auth', () => ({ getAuth: () => ({ getUser: async (uid: string) => ({ phoneNumber: uid === 'buyer' ? '+919000000002' : '+919000000001' }) }) }));
 
 const f = vi.hoisted(() => ({ records: new Map<string, any>(), tail: Promise.resolve(), send: vi.fn(), refund: vi.fn(), fetchRefund: vi.fn(), queryLimits: [] as number[], enabled: true }));
 const snapshot = (path: string) => ({ exists: f.records.has(path), data: () => structuredClone(f.records.get(path)) });
@@ -47,6 +48,25 @@ let server: Server, base: string;
 beforeAll(async () => { const app = express(); app.use(express.json()); app.use(newConnectionOrdersRouter); server = await new Promise<Server>(resolve => { const s = app.listen(0, '127.0.0.1', () => resolve(s)); }); const address = server.address(); if (!address || typeof address === 'string') throw new Error(); base = 'http://127.0.0.1:' + address.port; });
 afterAll(async () => { await new Promise<void>(resolve => server.close(() => resolve())); });
 beforeEach(() => { f.records.clear(); f.tail = Promise.resolve(); vi.clearAllMocks(); f.queryLimits.length = 0; f.enabled = true; f.send.mockResolvedValue('message1'); fixture(); });
+it('credits a successful referred installation once through the real completion workflow', async () => {
+  f.records.set('server_referrals/buyer', { uid: 'buyer', referrerUid: 'referrer', recharge: 'pending', connection: 'pending' });
+  fixture(id, { status: 'scheduled' });
+  const input = { status: 'installed', idempotencyKey: randomUUID() };
+  await changeConnectionStatus(id, 'approved-admin', input); await changeConnectionStatus(id, 'approved-admin', input);
+  expect(f.records.get('server_referrals/buyer').connection).toBe('credited');
+  expect(f.records.get('server_wallets/referrer').balancePaise).toBe(10000);
+  expect([...f.records.keys()].filter(path => path.startsWith('server_wallets/referrer/entries/'))).toHaveLength(1);
+});
+it('cancels a referred booking without a bonus or consuming eligibility for a later completed booking', async () => {
+  f.records.set('server_referrals/buyer', { uid: 'buyer', referrerUid: 'referrer', recharge: 'pending', connection: 'pending' });
+  await changeConnectionStatus(id, 'approved-admin', { status: 'cancelled', reason: 'Customer cancelled booking', idempotencyKey: randomUUID() });
+  expect(f.records.has('server_wallets/referrer')).toBe(false);
+  expect(f.records.get('server_referrals/buyer').connection).toBe('pending');
+  await expect(changeConnectionStatus(id, 'approved-admin', { status: 'installed', idempotencyKey: randomUUID() })).rejects.toMatchObject({ code: 'INVALID_TRANSITION' });
+  fixture(otherId, { status: 'scheduled' });
+  await changeConnectionStatus(otherId, 'approved-admin', { status: 'installed', idempotencyKey: randomUUID() });
+  expect(f.records.get('server_wallets/referrer').balancePaise).toBe(10000);
+});
 it('returns wallet-funded booking payments to their original expiry on cancellation exactly once', async () => {
   const at = new Date().toISOString(); const expiresAt = '2030-01-01T00:00:00.000Z';
   fixture(id, { walletApplied: 100, ledger: [{ id: `wallet_${id}`, type: 'payment', amount: 100, method: 'wallet', reference: id, recordedBy: 'buyer', recordedAt: at, note: '', paymentEntryId: '' }] });

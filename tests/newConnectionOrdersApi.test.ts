@@ -34,7 +34,7 @@ vi.mock('../server/newConnectionPaymentProviders', async original => {
   return { ...actual, providerEnabled: () => f.enabled, paymentProvider: (id: string) => id === 'none' ? new actual.NoPaymentProvider() : { createCheckout: f.create, getStatus: f.getStatus, verifyConfirmation: f.verify, handleWebhook: (raw: Buffer, headers: any) => new actual.YoupiProvider().handleWebhook(raw, headers) } };
 });
 import { newConnectionOrdersRouter } from '../server/routes/newConnectionOrders';
-import { bookingStatus, createBooking, handleNewConnectionRazorpayEvent, handleNewConnectionYoupiCallback, startBookingCheckout } from '../server/models/newConnectionOrders';
+import { bookingStatus, createBooking, handleNewConnectionRazorpayEvent, handleNewConnectionYoupiCallback, startBookingCheckout, verifyBooking } from '../server/models/newConnectionOrders';
 let server: Server; let base: string;
 const now = Date.parse('2026-11-16T10:00:00Z');
 beforeAll(async () => { const app = express(); app.use(express.json()); app.use(newConnectionOrdersRouter); server = await new Promise<Server>(resolve => { const s = app.listen(0, '127.0.0.1', () => resolve(s)); }); const address = server.address(); if (!address || typeof address === 'string') throw new Error(); base = `http://127.0.0.1:${address.port}`; });
@@ -51,6 +51,22 @@ function input(provider: 'none' | 'razorpay' | 'youpi' = 'none', packIndex = 0):
   return { brandId: item.brand.id, packId: item.pack.id, offerId: offer.id, selectedValidityDays: 30, connectionCount: 1, customer: { name: 'Sample Customer', phone: '9876543210', altPhone: '', email: '', address: '12 Sample Road, Chennai', landmark: '', pincode: '600001', district: 'Chennai', preferredDate: installationDateBounds().min, preferredSlot: 'Any', notes: '' }, provider, consent: { terms: true, contact: true }, displayedQuote: advanceQuote(calculateNewConnectionPrice(item.pack.pricingOptions[0].price, offer, 1, 10000), f.catalog.settings), idempotencyKey: randomUUID(), honeypot: '', formStartedAt: Date.now() - 10000 };
 }
 async function call(path: string, token?: string, body?: unknown) { return fetch(`${base}${path}`, { method: body === undefined ? 'GET' : 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) }); }
+it.each(['failed', 'captured'])('does not grant a referral bonus merely because payment is %s', async status => {
+  f.records.set('server_referrals/buyer', { uid: 'buyer', referrerUid: 'referrer', recharge: 'pending', connection: 'pending' });
+  const { order } = await createBooking('buyer', input('razorpay')); await startBookingCheckout('buyer', order.id);
+  f.verify.mockResolvedValue({ state: status === 'captured' ? 'paid' : 'pending', paymentId: 'pay_r1', raw: { status } });
+  const verified = await verifyBooking('buyer', order.id, {});
+  expect(verified.paymentStatus === 'paid').toBe(status === 'captured');
+  expect(f.records.get('server_referrals/buyer').connection).toBe('pending');
+  expect(f.records.has('server_wallets/referrer')).toBe(false);
+});
+it('rejects wallet coverage above the discounted order total even with enough credits', async () => {
+  const value = input(); const totalPaise = Math.round(value.displayedQuote.priceBreakdown.total * 100);
+  f.records.set('server_wallets/buyer', { balancePaise: totalPaise + 10000, lots: [{ id: 'reward', remainingPaise: totalPaise + 10000, expiresAt: '2030-01-01T00:00:00.000Z' }] });
+  await expect(createBooking('buyer', { ...value, walletPaise: totalPaise + 1 })).rejects.toThrow('INVALID_WALLET_AMOUNT');
+  expect(f.records.get('server_wallets/buyer').balancePaise).toBe(totalPaise + 10000);
+  expect([...f.records.keys()].some(path => path.startsWith('newConnectionOrders/'))).toBe(false);
+});
 it('atomically pays a booking with rewards and does not debit twice on retries', async () => {
   const value = input('razorpay'); const amountPaise = Math.round(value.displayedQuote.priceBreakdown.total * 100);
   f.records.set('server_wallets/buyer', { balancePaise: amountPaise, lots: [{ id: 'reward', remainingPaise: amountPaise, expiresAt: '2030-01-01T00:00:00.000Z' }] });

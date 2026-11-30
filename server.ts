@@ -32,6 +32,7 @@ import { ticketsRouter } from './server/routes/tickets';
 import { walletRouter } from './server/routes/wallet';
 import { accountSummaryRouter } from './server/routes/accountSummary';
 import { rewardsRouter } from './server/routes/rewards';
+import { techniciansRouter } from './server/routes/technicians';
 import { serviceBrandsRouter } from './server/routes/serviceBrands';
 import { servicePaymentsRouter, serviceWebhookRouter } from './server/routes/servicePayments';
 import { ticketScheduleRouter } from './server/routes/ticketSchedule';
@@ -100,6 +101,7 @@ async function startServer() {
   app.use(walletRouter);
   app.use(accountSummaryRouter);
   app.use(rewardsRouter);
+  app.use(techniciansRouter);
   app.use(serviceBrandsRouter);
   app.use(servicePaymentsRouter);
   app.use(ticketScheduleRouter);
@@ -119,7 +121,11 @@ async function startServer() {
   // 5. Vite middleware for development or Static Asset serving in Production
   if (process.env.NODE_ENV !== 'production') {
     vite = await createViteServer({
-      server: { middlewareMode: true, hmr: process.env.DISABLE_HMR === 'true' ? false : { server: httpServer } },
+      server: {
+        middlewareMode: true,
+        hmr: process.env.DISABLE_HMR !== 'true',
+        ws: process.env.DISABLE_HMR === 'true' ? false : { server: httpServer },
+      },
       appType: 'custom',
     });
     app.use(vite.middlewares);

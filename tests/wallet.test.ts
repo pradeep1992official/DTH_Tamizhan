@@ -44,6 +44,14 @@ describe('wallet ledger', () => {
     (await prepareWalletMovement(s.db, s.tx, 'customer', undefined, new Date('2027-04-02T00:00:00Z'))).commit();
     expect([...s.records.values()].filter(row => row.type === 'expiry')).toHaveLength(1);
   });
+  it('rejects spending a credit at the exact expiry boundary without creating a debit', async () => {
+    const s = store(); await s.move('reward', 'credit', 2000);
+    const expiry = creditExpiry(new Date('2026-01-01T00:00:00Z'));
+    await expect(s.move('expired-spend', 'debit', 1, expiry)).rejects.toThrow('INSUFFICIENT_WALLET_CREDITS');
+    expect([...s.records.values()].filter(row => row.type === 'debit')).toHaveLength(0);
+    const expired = await prepareWalletMovement(s.db, s.tx, 'customer', undefined, new Date(expiry)); expired.commit();
+    expect(expired.balancePaise).toBe(0);
+  });
   it('clamps expiry to the last day of the target month', () => {
     expect(creditExpiry(new Date('2026-01-31T12:00:00Z'))).toBe('2027-04-30T12:00:00.000Z');
   });

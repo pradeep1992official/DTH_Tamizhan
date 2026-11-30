@@ -73,6 +73,12 @@ it('rejects referral attribution for established accounts', async () => {
   fixture.users.get('customer').metadata.creationTime = '2020-01-01T00:00:00Z';
   await expect(applyReferral('customer', 'DT000000000000')).rejects.toThrow('creating an account');
 });
+it('rejects an invalid referral code without attributing or crediting the customer', async () => {
+  fixture.records.delete('server_referrals/customer');
+  await expect(applyReferral('customer', 'STAR9999')).rejects.toThrow('not found');
+  expect(fixture.records.has('server_referrals/customer')).toBe(false);
+  expect(fixture.records.has('server_wallets/referrer')).toBe(false);
+});
 it('keeps old shared referral codes working and resolves short-code collisions without reassigning an owner', async () => {
   fixture.records.delete('server_referrals/customer');
   const first = await ensureReferralCode('referrer');
