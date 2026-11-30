@@ -1,3 +1,4 @@
+import { preparePaidServiceDispatch } from './serviceDispatch';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 import { getAdminFirestore } from '../middleware/auth';
@@ -54,6 +55,9 @@ export async function confirmServicePayment(ticketId: string, paymentId: string,
     const lockRef = db.collection('server_ticket_locks').doc(documentKey(`${current.uid}:${current.brand}:${current.subscriberId}`));
     const held = await tx.get(lockRef);
     const now = new Date().toISOString();
+    const paidTicket = { ...current, status: 'paid' as const, payment: { ...current.payment, status: 'paid' as const, paymentId, paidAt: now }, updatedAt: now };
+    const saveDispatch = !current.cancelledAt && !(held.data()?.active && held.data()?.ticketId !== ticketId) ? await preparePaidServiceDispatch(tx, paidTicket, Date.parse(now)) : () => {};
+    saveDispatch();
     tx.update(ref, { status: 'paid', payment: { ...current.payment, status: 'paid', paymentId, paidAt: now }, updatedAt: now,
       statusHistory: [...current.statusHistory, { status: 'paid', timestamp: now, by: 'payment_verification' }] });
     tx.create(processedRef, { ticketId, paymentId, createdAt: now });

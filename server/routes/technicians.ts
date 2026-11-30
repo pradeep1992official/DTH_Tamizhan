@@ -10,7 +10,7 @@ import { technicianApplication, submitTechnicianApplication, reviewTechnicianApp
 import { technicianStatuses } from '../../src/lib/technicians';
 import { queryRecords } from '../queries';
 import { lookupTechnicianPin, PostalValidationError } from '../technicianPostal';
-import { technicianJobs, acceptTechnicianJob } from '../models/technicianJobs';
+import { technicianJobs, acceptTechnicianJob, updateTechnicianJob, technicianEligibility } from '../models/technicianJobs';
 import { parsePage } from '../models/paymentPages';
 import { readTechnicianAsset } from '../technicianAssetDownload';
 
@@ -36,9 +36,24 @@ techniciansRouter.use('/api/admin/technicians', adminLimiter, async (req, res, n
 });
 techniciansRouter.get('/api/technician/jobs', postalLookupLimiter, async (req, res) => {
   try {
-    const mode = z.enum(['open', 'mine']).parse(req.query.mode ?? 'open');
+    const mode = z.enum(['open', 'mine', 'history']).parse(req.query.mode ?? 'open');
     res.json({ success: true, ...await technicianJobs(res.locals.technicianUid, mode, parsePage(req.query as Record<string, unknown>)) });
   } catch (error) { failure(res, error); }
+});
+techniciansRouter.get('/api/technician/job-notifications', postalLookupLimiter, async (_req, res) => {
+  try {
+    const uid = res.locals.technicianUid; const { pins } = await technicianEligibility(uid);
+    const rows = await queryRecords<any>('server_technician_job_notifications', [{ field: 'technicianUid', op: 'eq', value: uid }], { limit: 20 });
+    const notifications = await Promise.all(rows.map(async row => {
+      const record = (await getAdminFirestore().collection('server_service_requests').doc(row.requestId).get()).data();
+      if (!record || record.status !== 'requested' || !record.dispatchReady || record.queueRound !== row.round || !pins.includes(record.pinCode) || record.excludedTechnicianUids?.includes(uid) || !record.acceptBy || Date.parse(record.acceptBy) <= Date.now()) return null;
+      return { id: row.id, requestId: row.requestId, ticketNo: row.ticketNo, pinCode: row.pinCode, issueType: row.issueType, createdAt: row.createdAt };
+    }));
+    res.json({ success: true, notifications: notifications.filter(row => row !== null) });
+  } catch (error) { failure(res, error); }
+});
+techniciansRouter.post('/api/technician/jobs/:id/status', orderCreateLimiter, async (req, res) => {
+  try { const id = z.string().regex(/^[\w-]{1,128}$/).parse(req.params.id); res.json({ success: true, job: await updateTechnicianJob(res.locals.technicianUid, id, req.body) }); } catch (error) { failure(res, error); }
 });
 techniciansRouter.post('/api/technician/jobs/:id/accept', orderCreateLimiter, async (req, res) => {
   try {

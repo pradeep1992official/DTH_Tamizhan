@@ -1,3 +1,4 @@
+import { processServiceDispatch } from '../models/serviceDispatch';
 import { Router } from 'express';
 import { timingSafeEqual } from 'node:crypto';
 import { expireUnpaidServiceRequests } from '../models/serviceSchedule';
@@ -15,7 +16,7 @@ ticketScheduleRouter.post('/api/internal/tickets/run', async (req, res) => {
     const waiting = await queryRecords<{ id: string }>('tickets', [{ field: 'payment.status', op: 'eq', value: 'paid' }, { field: 'receipt.generatedAt', op: 'eq', value: null }], { limit: 50 });
     let receipts = 0;
     for (const ticket of waiting) { try { await ensureServiceReceipt(ticket.id); receipts++; } catch { /* Retained for next scheduled retry. */ } }
-    res.json({ success: true, expired, receipts, refunds: await processOverdueServiceRefunds(), emails: await processTicketNotifications() });
+    res.json({ success: true, dispatch: await processServiceDispatch(), expired, receipts, refunds: await processOverdueServiceRefunds(), emails: await processTicketNotifications() });
   }
   catch { res.status(503).json({ success: false, error: 'Ticket maintenance failed. Retry the scheduled job.' }); }
 });

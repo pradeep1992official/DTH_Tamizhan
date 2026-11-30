@@ -3,46 +3,85 @@ import { queryRecords } from '../queries';
 import { TechnicianError } from './technicians';
 import type { ServiceRequestRecord } from '../../src/lib/serviceRequestRecords';
 import type { Transaction } from 'firebase-admin/firestore';
+import { z } from 'zod';
+import { paidDispatchTicket, queueFields, queueDispatchEvent } from './serviceDispatch';
+import { stripTicketHtml } from '../../src/lib/tickets';
 
-async function eligibility(uid: string, tx?: Transaction) {
+export async function technicianEligibility(uid: string, tx?: Transaction) {
   const db = getAdminFirestore(); const read = (path: string) => tx ? tx.get(db.doc(path)) : db.doc(path).get();
   const [registry, application] = await Promise.all([read(`server_technicians/${uid}`), read(`server_technician_applications/${uid}`)]);
   const active = registry.data(); const approved = application.data();
   if (active?.active !== true || approved?.status !== 'approved') throw new TechnicianError('Your technician profile must be approved and active to view jobs.', 403);
-  return (approved.pincodes as string[]).filter(pin => active.pincodes?.includes(pin));
+  return { pins: (approved.pincodes as string[]).filter(pin => active.pincodes?.includes(pin)), name: String(approved.name ?? ''), phone: String(approved.phone ?? '') };
 }
 function available(ticket: any) { return ticket && !ticket.cancelledAt && ['open', 'in_progress', 'paid', 'placed_with_company'].includes(ticket.status); }
 export function technicianJobView(record: ServiceRequestRecord, uid: string) {
   const own = record.status === 'accepted' && record.acceptedBy === uid;
-  return { id: record.id, ticketNo: record.ticketNo, pinCode: record.pinCode, issueType: record.issue.category, type: record.type, createdAt: record.createdAt, status: record.status,
+  return { id: record.id, ticketNo: record.ticketNo, pinCode: record.pinCode, issueType: record.issue.category, type: record.type, createdAt: record.createdAt, status: record.status, completedAt: record.completedAt, cancelledAt: record.cancelledAt,
     ...(own ? { acceptedAt: record.acceptedAt, customer: { name: record.customer.name, phone: record.customer.phone }, fullAddress: record.fullAddress, description: record.issue.description } : {}) };
 }
-export async function technicianJobs(uid: string, mode: 'open' | 'mine', page: { limit: number; cursor?: { time: string; id: string } }) {
-  const pins = await eligibility(uid);
-  if (!pins.length) return { jobs: [], nextCursor: null };
-  const filters = mode === 'mine' ? [{ field: 'status', op: 'eq' as const, value: 'accepted' }, { field: 'acceptedBy', op: 'eq' as const, value: uid }] : [{ field: 'status', op: 'eq' as const, value: 'requested' }, { field: 'pinCode', op: 'in' as const, value: pins }];
+export async function technicianJobs(uid: string, mode: 'open' | 'mine' | 'history', page: { limit: number; cursor?: { time: string; id: string } }) {
+  const { pins } = await technicianEligibility(uid);
+  if (!pins.length && mode === 'open') return { jobs: [], nextCursor: null };
+  if (mode === 'history') {
+    const events = await queryRecords<any>('server_service_request_events', [{ field: 'technicianUid', op: 'eq', value: uid }, { field: 'event', op: 'in', value: ['completed', 'cancelled'] }], { ...page, limit: page.limit + 1 });
+    const rows = events.slice(0, page.limit); const last = rows.at(-1);
+    return { jobs: rows.map(event => ({ id: event.requestId, ticketNo: event.ticketNo, pinCode: event.pinCode, issueType: event.issueType, type: 'service_request', createdAt: event.createdAt, status: event.event, completedAt: event.event === 'completed' ? event.createdAt : undefined, cancelledAt: event.event === 'cancelled' ? event.createdAt : undefined })), nextCursor: events.length > page.limit && last ? Buffer.from(JSON.stringify({ time: last.createdAt, id: last.id })).toString('base64url') : null };
+  }
+  const filters = mode === 'mine' ? [{ field: 'status', op: 'eq' as const, value: 'accepted' }, { field: 'acceptedBy', op: 'eq' as const, value: uid }] : [{ field: 'status', op: 'eq' as const, value: 'requested' }, { field: 'dispatchReady', op: 'eq' as const, value: true }, { field: 'pinCode', op: 'in' as const, value: pins }];
   const rows = await queryRecords<ServiceRequestRecord>('server_service_requests', filters, { ...page, limit: page.limit + 1 });
   const selected = rows.slice(0, page.limit);
   const jobs = await Promise.all(selected.map(async record => {
     const ticket = (await getAdminFirestore().doc(`tickets/${record.ticketId}`).get()).data();
-    if (!available(ticket) || (mode === 'open' && !pins.includes(record.pinCode)) || (mode === 'mine' && record.acceptedBy !== uid)) return null;
+    if ((mode === 'open' && (!paidDispatchTicket(ticket) || !record.acceptBy || Date.parse(record.acceptBy) <= Date.now() || record.excludedTechnicianUids?.includes(uid) || !pins.includes(record.pinCode))) || (mode !== 'open' && record.acceptedBy !== uid)) return null;
+    if (mode === 'mine' && !available(ticket)) return { ...technicianJobView(record, uid), customer: undefined, fullAddress: undefined, description: undefined };
     return technicianJobView(record, uid);
   }));
   const last = selected.at(-1);
   return { jobs: jobs.filter(job => job !== null), nextCursor: rows.length > page.limit && last ? Buffer.from(JSON.stringify({ time: last.createdAt, id: last.id })).toString('base64url') : null };
 }
+export const technicianJobOutcomeSchema = z.object({ status: z.enum(['completed', 'cancelled']), note: z.string().max(500).transform(stripTicketHtml).default('') }).strict().refine(value => value.status !== 'cancelled' || value.note.length >= 5, 'Give a cancellation reason of at least 5 characters.');
+export async function updateTechnicianJob(uid: string, id: string, input: unknown) {
+  const value = technicianJobOutcomeSchema.parse(input); const db = getAdminFirestore();
+  return db.runTransaction(async tx => {
+    await technicianEligibility(uid, tx);
+    const ref = db.doc(`server_service_requests/${id}`); const record = (await tx.get(ref)).data() as ServiceRequestRecord | undefined;
+    if (value.status === 'cancelled' && record?.status === 'requested' && !record.acceptedBy && record.lastCancellation?.technicianUid === uid) return technicianJobView(record, uid);
+    if (!record || record.acceptedBy !== uid) throw new TechnicianError('Only the assigned technician can update this job.', 403);
+    if (record.status === value.status) return technicianJobView(record, uid);
+    if (record.status !== 'accepted') throw new TechnicianError('This job has already been finalised. Refresh to see its status.');
+    const ticket = (await tx.get(db.doc(`tickets/${record.ticketId}`))).data();
+    if (value.status === 'completed' && !available(ticket)) throw new TechnicianError('The customer request is no longer open. Contact the admin or cancel the job.');
+    const at = new Date().toISOString();
+    const updated: ServiceRequestRecord = { ...record, status: value.status, outcomeNote: value.note, updatedBy: uid, updatedAt: at, ...(value.status === 'completed' ? { completedAt: at } : { cancelledAt: at }) };
+    if (value.status === 'cancelled' && paidDispatchTicket(ticket)) {
+      const excluded = [...new Set([...(record.excludedTechnicianUids ?? []), uid])];
+      updated.status = 'requested'; Object.assign(updated, queueFields(Date.parse(at), (record.queueRound ?? 1) + 1));
+      updated.lastCancellation = { technicianUid: uid, name: record.acceptedTechnician?.name || uid, reason: value.note, at };
+      updated.excludedTechnicianUids = excluded;
+      delete updated.acceptedBy; delete updated.acceptedAt; delete updated.acceptedTechnician; delete updated.cancelledAt;
+      delete updated.outcomeNote; delete updated.completedAt;
+      queueDispatchEvent(tx, updated, Date.parse(at));
+    }
+    tx.set(ref, updated);
+    const eventRef = db.collection('server_service_request_events').doc();
+    tx.create(eventRef, { id: eventRef.id, requestId: id, ticketNo: record.ticketNo, pinCode: record.pinCode, issueType: record.issue.category, event: value.status, technicianUid: uid, note: value.note, createdAt: at });
+    return technicianJobView(updated, uid);
+  });
+}
 export async function acceptTechnicianJob(uid: string, id: string) {
   const db = getAdminFirestore();
   return db.runTransaction(async tx => {
-    const pins = await eligibility(uid, tx);
+    const { pins, name, phone } = await technicianEligibility(uid, tx);
     const ref = db.doc(`server_service_requests/${id}`); const record = (await tx.get(ref)).data() as ServiceRequestRecord | undefined;
     if (!record) throw new TechnicianError('This request is no longer available.', 404);
+    if (record.status !== 'requested') throw new TechnicianError('Already taken. This request is no longer available.');
     const ticket = (await tx.get(db.doc(`tickets/${record.ticketId}`))).data();
-    if (!available(ticket)) throw new TechnicianError('This request is no longer open.');
-    if (record.status === 'accepted' && record.acceptedBy === uid) return technicianJobView(record, uid);
-    if (record.status !== 'requested') throw new TechnicianError('Another technician has already accepted this request.');
+    if (!paidDispatchTicket(ticket) || !record.dispatchReady) throw new TechnicianError('This request is not available for dispatch until the payment is verified.');
+    if (!record.acceptBy || Date.parse(record.acceptBy) <= Date.now()) throw new TechnicianError('The acceptance window has ended. This request needs admin review.');
+    if (record.excludedTechnicianUids?.includes(uid)) throw new TechnicianError('You cancelled this job. It is now available to other technicians.', 403);
     if (!pins.includes(record.pinCode)) throw new TechnicianError('This request is outside your approved service PIN codes.', 403);
-    const at = new Date().toISOString(); const updated = { ...record, status: 'accepted' as const, acceptedBy: uid, acceptedAt: at, updatedAt: at };
+    const at = new Date().toISOString(); const updated = { ...record, status: 'accepted' as const, acceptedBy: uid, acceptedTechnician: { uid, name, phone }, acceptedAt: at, updatedAt: at };
     tx.set(ref, updated);
     tx.create(db.collection('server_service_request_events').doc(), { requestId: id, event: 'accepted', technicianUid: uid, createdAt: at });
     return technicianJobView(updated, uid);

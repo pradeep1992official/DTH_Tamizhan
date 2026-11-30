@@ -18,6 +18,19 @@ beforeAll(async () => { const app = express(); app.use(express.json()); app.use(
 afterAll(async () => { await new Promise<void>(resolve => server.close(() => resolve())); });
 beforeEach(() => { vi.clearAllMocks(); f.query.mockResolvedValue([]); f.reclassify.mockResolvedValue({ id: 'one', helpRoute: 'dth_service' }); f.upgrade.mockResolvedValue({ id: 'one', status: 'pending_payment', payment: { paidAt: null } }); });
 const call = (path: string, token: string | undefined, body?: unknown) => fetch(url + path, { method: body === undefined ? 'GET' : 'POST', headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+it('refreshes saved job statuses for admins without exposing customer details or allowing updates', async () => {
+  const { getAdminFirestore } = await import('../server/middleware/auth');
+  const get = vi.fn().mockResolvedValue({ data: () => ({ status: 'accepted', acceptedBy: 'technician', acceptedAt: '2026-12-01T00:00:00.000Z', name: 'Technician One', phone: '9000000001', customer: { phone: 'PRIVATE' } }) });
+  vi.mocked(getAdminFirestore).mockReturnValue({ collection: () => ({ doc: () => ({ get }) }) } as any);
+  for (const token of [undefined, 'customer']) expect([401, 403]).toContain((await call('/service-records/statuses', token, { ids: ['job'] })).status);
+  expect(get).not.toHaveBeenCalled();
+  const response = await call('/service-records/statuses', 'admin', { ids: ['job'] });
+  expect(response.status).toBe(200);
+  const body = await response.json();
+  expect(body.records[0]).toMatchObject({ id: 'job', status: 'accepted', acceptedBy: 'technician', acceptedTechnician: { uid: 'technician', name: 'Technician One', phone: '9000000001' } });
+  expect(JSON.stringify(body)).not.toContain('PRIVATE');
+  expect((await call('/service-records/statuses', 'admin', { ids: ['job'], status: 'requested' })).status).toBe(400);
+});
 it('denies guests and customers before reclassification or upgrade', async () => {
   for (const token of [undefined, 'customer']) for (const path of ['/one/reclassify', '/one/upgrade']) expect([401, 403]).toContain((await call(path, token, {})).status);
   expect(f.reclassify).not.toHaveBeenCalled(); expect(f.upgrade).not.toHaveBeenCalled();

@@ -190,7 +190,7 @@ it('blocks distant service districts in direct submission and legacy approval', 
 
 function seedJobs() {
   for (const uid of ['applicant', 'other']) {
-    f.records.set(`server_technician_applications/${uid}`, { status: 'approved', pincodes: ['600001'] });
+    f.records.set(`server_technician_applications/${uid}`, { status: 'approved', name: uid, phone: '9000000001', pincodes: ['600001'] });
     f.records.set(`server_technicians/${uid}`, { active: true, pincodes: ['600001'] });
   }
   f.records.set('tickets/job', { status: 'open' });
@@ -209,11 +209,16 @@ it('allows exactly one technician to accept and unlocks details only for that te
   seedJobs();
   const results = await Promise.all(['applicant', 'other'].map(uid => call('/api/technician/jobs/job/accept', uid, {})));
   expect(results.map(result => result.status).sort()).toEqual([200, 409]);
+  const rejected = results.find(result => result.status === 409)!;
+  expect(rejected.data.error).toBe('Already taken. This request is no longer available.');
+  expect(JSON.stringify(rejected.data)).not.toMatch(/PRIVATE|9876543210/);
   const winner = f.records.get('server_service_requests/job').acceptedBy;
+  expect(f.records.get('server_service_requests/job').acceptedTechnician).toEqual({ uid: winner, name: winner, phone: '9000000001' });
   expect((await call('/api/technician/jobs?mode=mine', winner)).data.jobs[0]).toMatchObject({ customer: { phone: '9876543210' }, fullAddress: 'PRIVATE ADDRESS' });
   const loser = winner === 'applicant' ? 'other' : 'applicant';
   expect((await call('/api/technician/jobs?mode=mine', loser)).data.jobs).toEqual([]);
-  expect((await call('/api/technician/jobs/job/accept', winner, {})).status).toBe(200);
+  expect((await call('/api/technician/jobs/job/accept', winner, {})).status).toBe(409);
+  expect(f.records.get('server_service_requests/job').acceptedBy).toBe(winner);
   expect([...f.records.keys()].filter(path => path.startsWith('server_service_request_events/'))).toHaveLength(1);
 });
 it('blocks guests, pending or suspended technicians, uncovered PINs and cancelled requests', async () => {
@@ -232,4 +237,37 @@ it('blocks guests, pending or suspended technicians, uncovered PINs and cancelle
   f.records.get('tickets/job').cancelledAt = new Date().toISOString();
   expect((await call('/api/technician/jobs/job/accept', 'applicant', {})).status).toBe(409);
   expect((await call('/api/technician/jobs', 'applicant')).data.jobs).toEqual([]);
+});
+
+it('lets the assignee complete a job, records history and blocks other technicians or later cancellation', async () => {
+  seedJobs(); await call('/api/technician/jobs/job/accept', 'applicant', {});
+  expect((await call('/api/technician/jobs/job/status', 'other', { status: 'completed' })).status).toBe(403);
+  const done = await call('/api/technician/jobs/job/status', 'applicant', { status: 'completed', note: 'Dish aligned and tested.' });
+  expect(done.status).toBe(200); expect(done.data.job.status).toBe('completed');
+  expect(done.data.job.customer).toBeUndefined();
+  expect(f.records.get('server_service_requests/job')).toMatchObject({ status: 'completed', updatedBy: 'applicant', outcomeNote: 'Dish aligned and tested.', completedAt: expect.any(String) });
+  expect((await call('/api/technician/jobs?mode=history', 'applicant')).data.jobs[0].status).toBe('completed');
+  expect((await call('/api/technician/jobs?mode=mine', 'applicant')).data.jobs).toEqual([]);
+  expect((await call('/api/technician/jobs/job/status', 'applicant', { status: 'completed' })).status).toBe(200);
+  expect((await call('/api/technician/jobs/job/status', 'applicant', { status: 'cancelled', note: 'Changed my mind' })).status).toBe(409);
+  expect([...f.records.values()].filter(row => row.event === 'completed')).toHaveLength(1);
+  expect(f.records.get('tickets/job').status).toBe('open');
+});
+it('requires a cancellation reason and locks the final outcome against concurrent changes', async () => {
+  seedJobs();
+  expect((await call('/api/technician/jobs/job/status', 'applicant', { status: 'completed' })).status).toBe(403);
+  await call('/api/technician/jobs/job/accept', 'applicant', {});
+  expect((await call('/api/technician/jobs/job/status', 'applicant', { status: 'cancelled', note: '' })).status).toBe(400);
+  expect((await call('/api/technician/jobs/job/status', 'applicant', { status: 'requested' })).status).toBe(400);
+  expect((await call('/api/technician/jobs/job/status', 'applicant', { status: 'completed', uid: 'other' })).status).toBe(400);
+  const results = await Promise.all([
+    call('/api/technician/jobs/job/status', 'applicant', { status: 'cancelled', note: 'Customer cancelled the visit' }),
+    call('/api/technician/jobs/job/status', 'applicant', { status: 'completed', note: 'Work finished' }),
+  ]);
+  expect(results.map(result => result.status).sort()).toEqual([200, 409]);
+  const saved = f.records.get('server_service_requests/job');
+  expect(saved.status).toBe('cancelled'); expect(saved.cancelledAt).toBeTruthy();
+  expect(saved.outcomeNote).toBe('Customer cancelled the visit');
+  expect((await call('/api/technician/jobs?mode=history', 'applicant')).data.jobs[0].status).toBe('cancelled');
+  expect((await call('/api/technician/jobs', 'other')).data.jobs).toEqual([]);
 });

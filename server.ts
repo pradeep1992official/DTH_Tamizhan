@@ -1,3 +1,4 @@
+import { processServiceDispatch } from './server/models/serviceDispatch';
 import { discoveryRouter } from './server/routes/discovery';
 import { processConnectionNotifications } from './server/models/newConnectionNotifications';
 import { youpiWebhookRouter } from './server/youpi';
@@ -160,6 +161,8 @@ async function startServer() {
     void processConnectionNotifications().catch(() => console.warn('New connection notification worker unavailable')).finally(() => { connectionNotificationsRunning = false; });
   }, 30000);
   connectionNotificationsTimer.unref();
+  const dispatchTimer = setInterval(() => void processServiceDispatch().catch(() => console.warn('Service dispatch maintenance unavailable')), 15000);
+  dispatchTimer.unref();
   const stopRechargeWorker = startRechargeRecoveryWorker();
   const emailConfig = emailDeliveryConfig();
   console.log(`[email] Brevo ${emailConfig.enabled && emailConfig.configured ? 'enabled' : 'disabled or not configured'}.`);
@@ -170,6 +173,7 @@ async function startServer() {
     stopping = true;
     stopEmailWorker();
     clearInterval(connectionNotificationsTimer);
+    clearInterval(dispatchTimer);
     stopRechargeWorker();
     const timeout = setTimeout(() => process.exit(1), 5000);
     timeout.unref();

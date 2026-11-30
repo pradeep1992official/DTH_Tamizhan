@@ -36,7 +36,7 @@ export function TicketsPanel({ getAuthHeaders }: { getAuthHeaders: () => Promise
       'Payment ID': selected.payment.paymentId || '-',
     } : {}),
   }) : [];
-  if (recordsOpen) return <section className="admin-tab space-y-3"><button type="button" className="admin-quiet" onClick={() => setRecordsOpen(false)}>Back to help tickets</button><ServiceRequestRecordsPanel getAuthHeaders={getAuthHeaders} brands={brands} /></section>;
+  if (recordsOpen) return <section className="admin-tab space-y-3"><button type="button" className="admin-quiet" onClick={() => setRecordsOpen(false)}>Back to help tickets</button><ServiceRequestRecordsPanel getAuthHeaders={getAuthHeaders} brands={brands} onOpenTicket={id => { setRecordsOpen(false); void open(id); }} /></section>;
   return <section className="admin-tab space-y-3" aria-busy={busy}>
     <div className="flex flex-wrap gap-3"><button type="button" className="admin-quiet" onClick={() => setRecordsOpen(true)}>Technician jobs</button>{['support', 'service_request'].map(value => <button key={value} className={type === value ? 'admin-primary' : 'admin-quiet'} disabled={busy} onClick={() => setType(value)}>{value === 'support' ? 'Help tickets' : 'Paid DTH complaints'}</button>)}</div>
     {error && <p role="alert" className="text-error">{error}</p>}
