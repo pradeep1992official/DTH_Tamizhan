@@ -60,8 +60,8 @@ export function TechnicianJobs({ user, lang, onOpenAuth }: { user: UserProfile |
       {job.status === 'accepted' && <div className="technician-job-outcomes">{outcome?.id !== job.id ? <div className="technician-actions"><button type="button" className="technician-primary" disabled={!!accepting} onClick={() => { setOutcome({ id: job.id, status: 'completed' }); setOutcomeNote(''); setOutcomeError(''); }}>Mark completed</button><button type="button" disabled={!!accepting} onClick={() => { setOutcome({ id: job.id, status: 'cancelled' }); setOutcomeNote(''); setOutcomeError(''); }}>Cancel job</button></div> : <form onSubmit={async event => {
         event.preventDefault(); if (accepting) return; setAccepting(job.id); setOutcomeError('');
         try {
-          await technicianApi(`/api/technician/jobs/${encodeURIComponent(job.id)}/status`, { status: outcome.status, note: outcomeNote });
-          setNotice(outcome.status === 'completed' ? 'Job completed. The admin can now see your update.' : 'Job cancelled and returned to the open queue for other technicians. The admin can see your reason.');
+          const result = await technicianApi(`/api/technician/jobs/${encodeURIComponent(job.id)}/status`, { status: outcome.status, note: outcomeNote });
+          setNotice(result.job.status === 'operator_pending' ? 'Job cancelled. Two technicians have cancelled, so the admin has been alerted to register it with the operator.' : outcome.status === 'completed' ? 'Job completed. The admin can now see your update.' : 'Job cancelled and returned to the open queue for other technicians. The admin can see your reason.');
           setOutcome(null); setAccepted(null); setJobs(old => old.filter(row => row.id !== job.id));
           if (mode === 'history') await load(); else setMode('history');
         } catch (error) { setOutcomeError(error instanceof Error ? error.message : 'Update failed. Please retry.'); } finally { setAccepting(null); }

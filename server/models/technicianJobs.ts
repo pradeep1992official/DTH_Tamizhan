@@ -4,7 +4,7 @@ import { TechnicianError } from './technicians';
 import type { ServiceRequestRecord } from '../../src/lib/serviceRequestRecords';
 import type { Transaction } from 'firebase-admin/firestore';
 import { z } from 'zod';
-import { dispatchEligibleTicket, queueFields, queueDispatchEvent } from './serviceDispatch';
+import { dispatchEligibleTicket, queueFields, queueDispatchEvent, queueOperatorAlert } from './serviceDispatch';
 import { documentKey } from '../persistence';
 import { stripTicketHtml } from '../../src/lib/tickets';
 
@@ -47,7 +47,7 @@ export async function updateTechnicianJob(uid: string, id: string, input: unknow
   return db.runTransaction(async tx => {
     await technicianEligibility(uid, tx);
     const ref = db.doc(`server_service_requests/${id}`); const record = (await tx.get(ref)).data() as ServiceRequestRecord | undefined;
-    if (value.status === 'cancelled' && record?.status === 'requested' && !record.acceptedBy && record.lastCancellation?.technicianUid === uid) return technicianJobView(record, uid);
+    if (value.status === 'cancelled' && record && ['requested', 'operator_pending'].includes(record.status) && !record.acceptedBy && record.lastCancellation?.technicianUid === uid) return technicianJobView(record, uid);
     if (!record || record.acceptedBy !== uid) throw new TechnicianError('Only the assigned technician can update this job.', 403);
     if (record.status === value.status) return technicianJobView(record, uid);
     if (record.status !== 'accepted') throw new TechnicianError('This job has already been finalised. Refresh to see its status.');
@@ -62,9 +62,16 @@ export async function updateTechnicianJob(uid: string, id: string, input: unknow
       updated.status = 'requested'; Object.assign(updated, queueFields(Date.parse(at), (record.queueRound ?? 1) + 1));
       updated.lastCancellation = { technicianUid: uid, name: record.acceptedTechnician?.name || uid, reason: value.note, at };
       updated.excludedTechnicianUids = excluded;
+      updated.cancellationCount = excluded.length;
+      const history = record.cancellationHistory ?? (record.lastCancellation ? [record.lastCancellation] : []);
+      updated.cancellationHistory = [...history.filter(entry => entry.technicianUid !== uid), updated.lastCancellation];
       delete updated.acceptedBy; delete updated.acceptedAt; delete updated.acceptedTechnician; delete updated.cancelledAt;
       delete updated.outcomeNote; delete updated.completedAt;
-      queueDispatchEvent(tx, updated, Date.parse(at));
+      if (excluded.length >= 2) {
+        updated.status = 'operator_pending'; updated.dispatchReady = false; updated.operatorAlertAt = at;
+        updated.operatorAlertReason = 'Two technicians cancelled this request. Register the complaint with the DTH operator.';
+        queueOperatorAlert(tx, updated, Date.parse(at));
+      } else queueDispatchEvent(tx, updated, Date.parse(at));
     }
     tx.set(ref, updated);
     if (value.status === 'completed') {

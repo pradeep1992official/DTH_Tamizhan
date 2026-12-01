@@ -304,3 +304,26 @@ it('allows an audited admin fee-waived request to be accepted without a payment'
   expect((await call('/api/technician/jobs/job/accept', 'applicant', {})).status).toBe(200);
   expect(f.records.get('tickets/job').payment).toEqual({ required: false, amount: 0, status: 'not_required' });
 });
+
+it('alerts admin immediately after two distinct technicians cancel, without reopening the queue again', async () => {
+  seedJobs();
+  await call('/api/technician/jobs/job/accept', 'applicant', {});
+  const first = await call('/api/technician/jobs/job/status', 'applicant', { status: 'cancelled', note: 'Unable to repair this box' });
+  expect(first.status).toBe(200); expect(first.data.job.status).toBe('requested');
+  expect(f.records.get('server_service_requests/job').cancellationCount).toBe(1);
+  await call('/api/technician/jobs/job/status', 'applicant', { status: 'cancelled', note: 'Unable to repair this box' });
+  expect(f.records.get('server_service_requests/job').cancellationCount).toBe(1);
+  expect((await call('/api/technician/jobs/job/accept', 'other', {})).status).toBe(200);
+  const second = await call('/api/technician/jobs/job/status', 'other', { status: 'cancelled', note: 'Replacement part unavailable' });
+  expect(second.status).toBe(200); expect(second.data.job.status).toBe('operator_pending');
+  const saved = f.records.get('server_service_requests/job');
+  expect(saved).toMatchObject({ status: 'operator_pending', dispatchReady: false, cancellationCount: 2, operatorAlertAt: expect.any(String) });
+  expect(saved.cancellationHistory.map((entry: any) => entry.reason)).toEqual(['Unable to repair this box', 'Replacement part unavailable']);
+  expect((await call('/api/technician/jobs', 'applicant')).data.jobs).toEqual([]);
+  expect((await call('/api/technician/jobs', 'other')).data.jobs).toEqual([]);
+  expect((await call('/api/technician/jobs/job/accept', 'applicant', {})).status).toBe(409);
+  const alerts = () => [...f.records].filter(([path]) => path.startsWith('server_service_operator_alerts/'));
+  expect(alerts()).toHaveLength(1); expect(alerts()[0][1].reason).toMatch(/Two technicians cancelled/);
+  await call('/api/technician/jobs/job/status', 'other', { status: 'cancelled', note: 'Replacement part unavailable' });
+  expect(alerts()).toHaveLength(1); expect(f.records.get('server_service_requests/job').cancellationCount).toBe(2);
+});

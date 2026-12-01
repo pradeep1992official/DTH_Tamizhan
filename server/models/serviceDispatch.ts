@@ -50,7 +50,7 @@ export async function preparePaidServiceDispatch(tx: Transaction, ticket: Ticket
 }
 export function queueOperatorAlert(tx: Transaction, record: ServiceRequestRecord, now: number) {
   const id = documentKey(`${record.id}:operator:${record.queueRound ?? 1}`);
-  tx.set(getAdminFirestore().collection('server_service_operator_alerts').doc(id), { id, requestId: record.id, ticketNo: record.ticketNo, pinCode: record.pinCode, brand: record.brand, reason: 'No technician accepted within 20 minutes', status: 'pending', attempts: 0, leaseUntil: 0, createdAt: new Date(now).toISOString() });
+  tx.set(getAdminFirestore().collection('server_service_operator_alerts').doc(id), { id, requestId: record.id, ticketNo: record.ticketNo, pinCode: record.pinCode, brand: record.brand, reason: record.operatorAlertReason || 'No technician accepted within 20 minutes', status: 'pending', attempts: 0, leaseUntil: 0, createdAt: new Date(now).toISOString() });
 }
 export async function expireUnacceptedJobs(now = Date.now()) {
   const rows = await queryRecords<ServiceRequestRecord>('server_service_requests', [{ field: 'status', op: 'eq', value: 'requested' }, { field: 'dispatchReady', op: 'eq', value: true }, { field: 'acceptBy', op: 'lte', value: new Date(now).toISOString() }], { limit: 100 });

@@ -7,6 +7,8 @@ export const serviceRequestRecordSchema = z.object({
   feeWaiver: z.object({ by: z.string().min(1), reason: z.string().min(5).max(200), at: z.string().datetime() }).optional(),
   dispatchReady: z.boolean().optional(), queueRound: z.number().int().optional(), queuedAt: z.string().datetime().optional(), acceptBy: z.string().datetime().optional(),
   operatorAlertAt: z.string().datetime().optional(), excludedTechnicianUids: z.array(z.string()).optional(),
+  operatorAlertReason: z.string().max(300).optional(), cancellationCount: z.number().int().nonnegative().optional(),
+  cancellationHistory: z.array(z.object({ technicianUid: z.string(), name: z.string(), reason: z.string(), at: z.string().datetime() })).optional(),
   lastCancellation: z.object({ technicianUid: z.string(), name: z.string(), reason: z.string(), at: z.string().datetime() }).optional(),
   completedAt: z.string().datetime().optional(), cancelledAt: z.string().datetime().optional(), outcomeNote: z.string().max(500).optional(), updatedBy: z.string().optional(),
   acceptedBy: z.string().optional(), acceptedAt: z.string().datetime().optional(),
