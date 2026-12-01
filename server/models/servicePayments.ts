@@ -7,8 +7,7 @@ import { ticketSchema, type Ticket } from '../../src/lib/tickets';
 import { documentKey } from '../persistence';
 
 export function servicePaymentConfig() {
-  // Live service payments stay disabled until the merchant completes the test checklist.
-  if (!process.env.RAZORPAY_KEY_ID?.startsWith('rzp_test_') || !process.env.RAZORPAY_KEY_SECRET) throw new Error('Service checkout is available only with configured Razorpay test keys.');
+  if (!/^rzp_(test|live)_[A-Za-z0-9]+$/.test(process.env.RAZORPAY_KEY_ID || '') || !process.env.RAZORPAY_KEY_SECRET) throw new Error('Service checkout is not configured.');
   return razorpayClient();
 }
 export async function attachServiceCheckout(uid: string, ticket: Ticket) {

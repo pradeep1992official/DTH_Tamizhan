@@ -123,7 +123,7 @@ export function HelpPage({ user, currentLang, onOpenAuth }: { user: UserProfile 
               handler: (value: Record<string, string>) => void verify({ ...value, ticketId: ticket.id }), modal: { ondismiss: () => { locked.current = false; setBusy(false); setNotice(say('Checkout closed. Resume from My tickets.', 'கட்டணப் பக்கம் மூடப்பட்டது. எனது கோரிக்கைகளில் தொடரவும்.')); } } }); checkout.open();
           } catch (e) { setError(e instanceof Error ? e.message : 'Checkout unavailable.'); locked.current = false; setBusy(false); }
         }}>{say('Let us do it for ₹50', 'நாங்கள் பதிவு செய்ய ₹50')}</button>
-        <p className="text-xs text-muted">{say('Test checkout only for now.', 'இப்போது சோதனைக் கட்டணம் மட்டுமே.')}</p>
+        <p className="text-xs text-muted">{say('Secure payment via Razorpay.', 'Razorpay மூலம் பாதுகாப்பான கட்டணம்.')}</p>
       </> : <p>{say('Track updates in My tickets.', 'எனது கோரிக்கைகளில் நிலையைப் பார்க்கலாம்.')}</p>}
       {payment && <button className="admin-primary" disabled={busy} onClick={() => void verify(payment)}>{say('Retry verification', 'மீண்டும் சரிபார்க்கவும்')}</button>}
       {!paymentConfirmed && !payment && !ticket.payment.paidAt && ['open', 'in_progress', 'pending_payment', 'expired'].includes(ticket.status) && <button type="button" className="admin-quiet w-full min-h-11" disabled={busy} onClick={() => void cancel()}>{say('Cancel request', 'கோரிக்கையை ரத்து செய்')}</button>}

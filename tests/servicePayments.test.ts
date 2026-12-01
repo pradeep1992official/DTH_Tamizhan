@@ -47,9 +47,16 @@ it('rejects ownership, amount/currency, order and provider-note mismatches befor
   await expect(confirmServicePayment('ticket_1', 'pay_1', 'owner')).rejects.toThrow();
   expect(f.records.get('tickets/ticket_1').status).toBe('expired');
 });
-it('requires checkout signature and refuses live keys', async () => {
+it('requires a valid checkout signature in test and live modes', async () => {
   await expect(verifyServiceCheckout('owner', { ticketId: 'ticket_1', razorpay_order_id: 'order_1', razorpay_payment_id: 'pay_1', razorpay_signature: '0'.repeat(64) })).rejects.toThrow();
-  vi.stubEnv('RAZORPAY_KEY_ID', 'rzp_live_fake'); expect(servicePaymentConfig).toThrow();
+  vi.stubEnv('RAZORPAY_KEY_ID', 'rzp_live_fake'); expect(servicePaymentConfig).not.toThrow();
+  await expect(verifyServiceCheckout('owner', { ticketId: 'ticket_1', razorpay_order_id: 'order_1', razorpay_payment_id: 'pay_1', razorpay_signature: '0'.repeat(64) })).rejects.toThrow();
+  const signature = createHmac('sha256', 'testsecret').update('order_1|pay_1').digest('hex');
+  expect(await verifyServiceCheckout('owner', { ticketId: 'ticket_1', razorpay_order_id: 'order_1', razorpay_payment_id: 'pay_1', razorpay_signature: signature })).toMatchObject({ paid: true });
+});
+it('rejects missing or invalid payment credentials', () => {
+  for (const key of ['', 'invalid', 'rzp_live_']) { vi.stubEnv('RAZORPAY_KEY_ID', key); expect(servicePaymentConfig).toThrow(); }
+  vi.stubEnv('RAZORPAY_KEY_ID', 'rzp_live_fake'); vi.stubEnv('RAZORPAY_KEY_SECRET', ''); expect(servicePaymentConfig).toThrow();
 });
 it('verifies webhook signatures against exact bytes and rejects altered bodies', () => {
   vi.stubEnv('SERVICE_RAZORPAY_WEBHOOK_SECRET', 'webhooksecret'); const raw = Buffer.from('{"event":"payment.captured"}');
