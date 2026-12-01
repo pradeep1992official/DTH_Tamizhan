@@ -129,6 +129,7 @@ function AdminRouteWrapper({
 
 export function MainApp() {
   const [recharge, setRecharge] = useState(clientRechargeEnabled);
+  const [footerLinksOpen, setFooterLinksOpen] = useState(false);
   useEffect(() => {
     let active = true;
     fetch('/api/auth/config', { cache: 'no-store' }).then(async response => { if (!response.ok) return; const data = await response.json(); if (active) { setClientRechargeEnabled(data.rechargeEnabled === true); setRecharge(data.rechargeEnabled === true); } }).catch(() => { /* Bootstrap remains authoritative; missing configuration fails closed. */ });
@@ -645,6 +646,8 @@ export function MainApp() {
               <p>{businessDetails(currentLang).supportHours}</p>
             </div>
           </div>
+          <button type="button" className="footer-links-toggle" aria-expanded={footerLinksOpen} aria-controls="footer-links-panel" onClick={() => setFooterLinksOpen(open => !open)}>{currentLang === 'ta' ? '\u0b87\u0ba3\u0bc8\u0baa\u0bcd\u0baa\u0bc1\u0b95\u0bb3\u0bcd \u0bae\u0bb1\u0bcd\u0bb1\u0bc1\u0bae\u0bcd \u0b95\u0bca\u0bb3\u0bcd\u0b95\u0bc8\u0b95\u0bb3\u0bcd' : 'Links & policies'}<span aria-hidden="true" className="footer-links-chevron" /></button>
+          <div id="footer-links-panel" className={`footer-links-panel ${footerLinksOpen ? 'is-open' : ''}`}>
           <div className="footer-link-group">
             <h2>{currentLang === 'ta' ? 'விரைவு இணைப்புகள்' : 'Quick links'}</h2>
             <nav aria-label={currentLang === 'ta' ? 'விரைவு இணைப்புகள்' : 'Quick links'}>
@@ -666,6 +669,7 @@ export function MainApp() {
           <div className="footer-link-group">
             <h2>{currentLang === 'ta' ? 'கொள்கைகள்' : 'Policies'}</h2>
             <LegalFooterLinks currentLang={currentLang} />
+          </div>
           </div>
         </div>
         <div className="footer-bottom">

@@ -29,13 +29,15 @@ export interface DthLookupResponse {
   attempts?: { provider: DthLookupProvider; outcome: 'found' | 'pending' | 'failed'; charged: boolean | null }[];
 }
 
-export const customerLookupInput = dthLookupInput.pick({ operator: true, subscriberId: true }).extend({ consent: z.literal(true) }).strict();
+export const customerLookupInput = dthLookupInput.pick({ operator: true, subscriberId: true }).extend({ consent: z.literal(true), detectOperator: z.boolean().default(false) }).strict();
 export interface CustomerDthLookupResponse {
   success: boolean;
   details: Record<string, string> | null;
   error?: string;
   cached?: boolean;
   checkedAt?: string;
+  operatorMatches?: { operator: DthLookupInput['operator']; name: string }[];
+  operatorCheckComplete?: boolean;
 }
 export function lookupOperatorId(operator: string, _subscriberId: string): DthLookupInput['operator'] | null {
   const resolved = operator;

@@ -13,6 +13,7 @@ import { packPackageType, type CatalogData } from '../../lib/newConnectionCatalo
 import { validityLabel } from '../../lib/newConnectionDisplay';
 import { BUSINESS_DETAILS } from '../../lib/trustContent';
 
+import { HomeServiceCard } from './HomeServiceCard';
 import { HomeDetails, serviceAreaText } from './HomeDetails';
 
 const operators: { id: DthOperatorId; name: string; logo: string; match: string }[] = [
@@ -69,16 +70,19 @@ export function LaunchHomeContent({ currentLang: lang, catalog, user, isSignedIn
         <section className="home-today" aria-labelledby="home-today-title">
           <h2 id="home-today-title">{say('What would you like to do today?', 'இன்று உங்களுக்கு என்ன உதவி வேண்டும்?')}</h2>
           <div className="home-task-cards">
-            <article className="home-task-card"><CreditCard size={26} aria-hidden="true" /><h3>{say('Recharge', 'ரீசார்ஜ்')}</h3><p>{say('Keep your favourite shows coming.', 'உங்கள் விருப்பமான நிகழ்ச்சிகளைத் தொடர்ந்து பாருங்கள்.')}</p>
+            <HomeServiceCard id="home-recharge" title={say('Recharge', 'ரீசார்ஜ்')} description={say('Keep your favourite shows coming.', 'உங்கள் விருப்பமான நிகழ்ச்சிகளைத் தொடர்ந்து பாருங்கள்.')} icon={<CreditCard size={26} aria-hidden="true" />}>
+
               <div className="home-task-detail">{connection ? <p className="home-saved-connection">{say('Your', 'உங்கள்')}{operatorName && <> {operatorName}</>}{connection.smartCardNumber?.trim() && <> <span className="home-masked-id">•••• {connection.smartCardNumber.slice(-4)}</span></>}{lastRecharge && <> · {say('last recharged on', 'கடைசியாக ரீசார்ஜ் செய்த நாள்')} {lastRecharge}</>}</p> : <p>{say('Choose your operator and enter your customer ID to get started.', 'உங்கள் நிறுவனத்தைத் தேர்ந்தெடுத்து வாடிக்கையாளர் எண்ணை உள்ளிடவும்.')}</p>}
               {connection && recharge && daysLeft >= 0 && daysLeft <= 7 && <p className="home-expiry-notice">{say(Math.ceil(daysLeft) === 0 ? 'Your pack expires today.' : `Your pack expires in ${Math.ceil(daysLeft)} days.`, `உங்கள் பேக் ${Math.ceil(daysLeft)} நாட்களில் முடிவடைகிறது.`)}</p>}</div>
               <div className="home-task-bottom space-y-2">{rechargeAction}{recharge && <Link className="home-task-action" to="/plans">{say('Browse recharge packs', 'ரீசார்ஜ் பேக்குகளைப் பாருங்கள்')}<ArrowRight size={16} aria-hidden="true" /></Link>}</div>
-            </article>
-            <article className="home-task-card"><Tv size={26} aria-hidden="true" /><h3>{say('New connection', 'புதிய இணைப்பு')}</h3><p>{say('Bring great TV home.', 'சிறந்த TV அனுபவத்தை வீட்டிற்குக் கொண்டுவாருங்கள்.')}</p>
+            </HomeServiceCard>
+            <HomeServiceCard id="home-new-connection" title={say('New connection', 'புதிய இணைப்பு')} description={say('Bring great TV home.', 'சிறந்த TV அனுபவத்தை வீட்டிற்குக் கொண்டுவாருங்கள்.')} icon={<Tv size={26} aria-hidden="true" />}>
+
               <div className="home-new-connection-info">{cheapest ? <p className="home-pack-price">{say('Packs from', 'பேக்குகள்')} <strong>{new Intl.NumberFormat(ta ? 'ta-IN' : 'en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(cheapest.option.price)}</strong><span>{validityLabel(cheapest.option.validityDays, lang, cheapest.option.validityMonths)}{packPackageType(cheapest.item.pack) && <> · {say('Free installation', 'இலவச நிறுவல்')}</>}{online && <> · {say('Pay online', 'ஆன்லைனில் செலுத்தலாம்')}</>}</span></p> : <p>{say('View current packs and prices', 'பேக்குகள் மற்றும் விலைகளைப் பார்க்கவும்')}</p>}<p className="home-installation-area">{serviceAreaText(catalog, lang) || say('Installation across Tamil Nadu.', 'தமிழ்நாடு முழுவதும் நிறுவல் சேவை.')}</p></div>
               <div className="home-task-bottom"><Link className="home-task-action" to="/new-connection">{say('Explore connections', 'இணைப்புகளைப் பார்க்கவும்')}<ArrowRight size={16} aria-hidden="true" /></Link></div>
-            </article>
-            <article className="home-task-card"><Wrench size={26} aria-hidden="true" /><h3>{say('Need help', 'உதவி வேண்டுமா?')}</h3><p>{say('Let’s get it sorted together.', 'ஒன்றாகச் சரிசெய்வோம்.')}</p><div className="home-task-detail"><p>{say('Report a problem, move your connection or get help with a booking.', 'சிக்கல், இணைப்பு இடமாற்றம் அல்லது பதிவு தொடர்பான உதவி பெறவும்.')}</p></div><div className="home-task-bottom"><Link className="home-task-action" to="/service-request">{say('Get help', 'உதவி பெறவும்')}<ArrowRight size={16} aria-hidden="true" /></Link></div></article>
+            </HomeServiceCard>
+            <HomeServiceCard id="home-help" title={say('Need help', 'உதவி வேண்டுமா?')} description={say('Let’s get it sorted together.', 'ஒன்றாகச் சரிசெய்வோம்.')} icon={<Wrench size={26} aria-hidden="true" />}>
+<div className="home-task-detail"><p>{say('Report a problem, move your connection or get help with a booking.', 'சிக்கல், இணைப்பு இடமாற்றம் அல்லது பதிவு தொடர்பான உதவி பெறவும்.')}</p></div><div className="home-task-bottom"><Link className="home-task-action" to="/service-request">{say('Get help', 'உதவி பெறவும்')}<ArrowRight size={16} aria-hidden="true" /></Link></div></HomeServiceCard>
           </div>
         </section>
         {isSignedIn && user && (openBooking || openService) && <div className="home-friendly-updates" aria-label={say('Your updates', 'உங்கள் தகவல்கள்')}>

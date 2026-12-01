@@ -5,7 +5,7 @@ import { isCallerAdminAuthorized, verifyAuthToken } from '../middleware/auth';
 import { forwardAsyncErrors } from '../asyncRoutes';
 import { customerLookupInput, adminDthLookupInput } from '../../src/lib/dthLookup';
 import { dthLookupConfigured, dthLookupProviders, lookupDth } from '../models/dthLookup';
-import { customerDthLookup, LookupLimitError } from '../models/customerDthLookup';
+import { customerDthLookup, LookupLimitError, rememberVerifiedCustomerLookup } from '../models/customerDthLookup';
 import { ticketProtection } from '../middleware/ticketProtection';
 
 export const dthLookupRouter = Router();
@@ -13,8 +13,10 @@ dthLookupRouter.use(rechargeGuard);
 dthLookupRouter.use('/api/admin/dth-lookup', async (req, res, next) => {
   res.setHeader('Cache-Control', 'no-store');
   try {
-    if (!await verifyAuthToken(req)) { res.status(401).json({ success: false, error: 'Please sign in.' }); return; }
+    const account = await verifyAuthToken(req);
+    if (!account) { res.status(401).json({ success: false, error: 'Please sign in.' }); return; }
     if (!(await isCallerAdminAuthorized(req, new Set())).authorized) { res.status(403).json({ success: false, error: 'Administrator access required.' }); return; }
+    res.locals.lookupUid = account.uid;
     next();
   } catch { res.status(503).json({ success: false, error: 'Admin access could not be verified.' }); }
 });
@@ -25,7 +27,7 @@ dthLookupRouter.post('/api/admin/dth-lookup/test', limiter, async (req, res) => 
   if (!parsed.success) { res.status(400).json({ success: false, error: 'Choose an operator and enter a 9–13 digit subscriber ID.' }); return; }
   if (parsed.data.mode === 'live' && !parsed.data.consent) { res.status(400).json({ success: false, error: 'Confirm permission and lookup charges.' }); return; }
   if (parsed.data.mode === 'live' && !dthLookupProviders().some(provider => provider.ready && (parsed.data.provider === 'auto' || provider.id === parsed.data.provider))) { res.status(503).json({ success: false, error: 'Configure the selected lookup provider on the server and restart.' }); return; }
-  try { const { provider, ...input } = parsed.data; res.json(await lookupDth(input, provider)); }
+  try { const { provider, ...input } = parsed.data; const result = await lookupDth(input, provider); rememberVerifiedCustomerLookup(res.locals.lookupUid, input, result); res.json(result); }
   catch { res.status(502).json({ success: false, error: 'Lookup unavailable. Check provider request history before retrying.' }); }
 });
 const customerEnabled = () => dthLookupConfigured() && process.env.DTH_CUSTOMER_LOOKUP_ENABLED !== 'false';

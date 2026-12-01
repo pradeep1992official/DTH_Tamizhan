@@ -20,7 +20,7 @@ beforeEach(()=>{f.states=[];f.refs=[];f.effects=[];f.pending=[];f.snapshot=null;
  const values=new Map<string,string>();vi.stubGlobal('localStorage',{getItem:(k:string)=>values.get(k)||null,setItem:(k:string,v:string)=>values.set(k,v),removeItem:(k:string)=>values.delete(k)});
  vi.stubGlobal('fetch',vi.fn(async()=>({ok:true,json:async()=>({rechargeEnabled:true})})));
  localStorage.setItem('dth_tamizhan_connections:owner',JSON.stringify([box]));
- draw();f.states[2]={uid:'owner',displayName:'Customer'};f.states[7]='owner';f.states[8]=[box];f.pending=[];draw();for(const effect of f.pending.splice(0))effect();
+ draw();f.states[3]={uid:'owner',displayName:'Customer'};f.states[8]='owner';f.states[9]=[box];f.pending=[];draw();for(const effect of f.pending.splice(0))effect();
 });
 afterEach(()=>vi.unstubAllGlobals());
 it('replaces cached boxes with remote results including deletion of all boxes',()=>{emit([{...box,nickname:'Updated remotely'}]);expect(route('/connections').props.connections).toHaveLength(1);expect(route('/connections').props.connections[0].nickname).toBe('Updated remotely');emit([]);expect(route('/connections').props.connections).toEqual([])});
@@ -29,7 +29,7 @@ it('keeps the existing box and shows an error when a delete fails',async()=>{f.r
 it('keeps the old box after a failed edit and does not claim a new box was saved',async()=>{f.save.mockRejectedValue(new Error('Network'));const save=route('/connections').props.onAddConnection;expect(await save({...box,nickname:'Unsaved edit'})).toBe(false);expect(await save({...box,id:'new'})).toBe(false);expect(route('/connections').props.connections).toEqual([box]);expect(draw().find(n=>n.props.role==='alert').props.children).toContain('could not be saved')});
 it('passes the chosen plan ID and subscriber to Recharge',()=>{route('/plans').props.onApplyPlanToBox({id:'sd-one-month',operator:'tata_play'},box);const props=route('/recharge').props;expect(props.initialPlanId).toBe('sd-one-month');expect(props.prefillConnection.smartCardNumber).toBe(box.smartCardNumber);expect(f.navigate).toHaveBeenCalledWith('/recharge')});
 it('lets a guest choose a pack and carries it to Recharge without requiring a saved box', () => {
-  f.states[2] = null; f.auth.currentUser = null;
+  f.states[3] = null; f.auth.currentUser = null;
   const browse = route('/plans'); expect(browse.props.user).toBeNull();
   browse.props.onChoosePlan({ id: 'airtel-one-month', operator: 'airtel_dth' });
   expect(f.navigate).toHaveBeenCalledWith('/recharge?operator=airtel_dth&plan=airtel-one-month');
@@ -38,7 +38,7 @@ it('lets a guest choose a pack and carries it to Recharge without requiring a sa
   expect(f.save).not.toHaveBeenCalled();
 });
 it('restores a shared recharge plan URL without signing in or creating a connection', () => {
-  f.states[2] = null; f.auth.currentUser = null; f.pending = [];
+  f.states[3] = null; f.auth.currentUser = null; f.pending = [];
   f.location = { pathname: '/recharge', search: '?operator=airtel_dth&plan=shared-pack' };
   draw(); for (const effect of f.pending.splice(0)) effect();
   expect(route('/recharge').props.initialPlanId).toBe('shared-pack');
@@ -49,7 +49,7 @@ it('keeps a public pack choice through sign-in while clearing account-owned pref
   f.location = { pathname: '/recharge', search: '?operator=tata_play&plan=public-pack' };
   f.pending = []; draw(); for (const effect of f.pending.splice(0)) effect();
   route('/plans').props.onApplyPlanToBox({ id: 'public-pack', operator: 'tata_play' }, box);
-  f.states[2] = { uid: 'new-account', displayName: 'New customer' }; f.auth.currentUser = { uid: 'new-account' };
+  f.states[3] = { uid: 'new-account', displayName: 'New customer' }; f.auth.currentUser = { uid: 'new-account' };
   f.pending = []; draw(); for (const effect of f.pending.splice(0)) effect();
   expect(route('/recharge').props.initialPlanId).toBe('public-pack');
   expect(route('/recharge').props.prefillConnection).toBeNull();

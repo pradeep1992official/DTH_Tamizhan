@@ -31,7 +31,7 @@ async function request(path: string, body: unknown, authenticated = true) {
     return { status: res.status, body: await res.json() };
   } finally { server.closeAllConnections(); await new Promise<void>(resolve => server.close(() => resolve())); }
 }
-const recharge = { packId: 'custom', customAmount: 10, operator: 'airtel_dth', smartCardNumber: '3012345678' };
+const recharge = { packId: 'custom', customAmount: 50, operator: 'airtel_dth', smartCardNumber: '3012345678' };
 const notes = { dth_customer_uid: 'customer-1', dth_app: 'dth-tamizhan', dth_operator: 'airtel_dth', dth_subscriber: '3012345678', dth_plan: 'Top up', dth_pack_id: 'custom' };
 const signature = createHmac('sha256', 'test-secret').update('order_123|pay_123').digest('hex');
 const payment = { razorpay_order_id: 'order_123', razorpay_payment_id: 'pay_123', razorpay_signature: signature };
@@ -46,11 +46,11 @@ describe('Razorpay checkout', () => {
     expect(verifyPaymentSignature('order_other', 'pay_123', signature, 'test-secret')).toBe(false);
   });
   it('creates an INR order and never returns the secret', async () => {
-    provider.create.mockResolvedValue({ id: 'order_123', amount: 1000, currency: 'INR' });
+    provider.create.mockResolvedValue({ id: 'order_123', amount: 5000, currency: 'INR' });
     const result = await request('/api/create-order', recharge);
     expect(result.status).toBe(200); expect(result.body.order_id).toBe('order_123');
     expect(JSON.stringify(result.body)).not.toContain('test-secret');
-    expect(provider.create).toHaveBeenCalledWith(expect.objectContaining({ amount: 1000, currency: 'INR' }));
+    expect(provider.create).toHaveBeenCalledWith(expect.objectContaining({ amount: 5000, currency: 'INR' }));
     expect(provider.create).toHaveBeenCalledWith(expect.objectContaining({ notes: expect.objectContaining({ dth_customer_uid: 'customer-1' }) }));
     expect(provider.create).toHaveBeenCalledWith(expect.objectContaining({ notes: expect.objectContaining({ dth_customer_email: 'customer@example.com' }) }));
   });

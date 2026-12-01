@@ -1,9 +1,9 @@
 import type { Language } from '../types';
 import { customerMessages, formatMessage } from './customerMessages';
 
-// Preserve the existing input's INR 10–20,000 limits and server's paise precision.
+// INR 50 minimum with the server's paise precision.
 // This is the single configuration used by the form and payment API.
-export const TOP_UP_LIMITS = { min: 10, max: 20_000, decimalPlaces: 2 } as const;
+export const TOP_UP_LIMITS = { min: 50, max: 20_000, decimalPlaces: 2 } as const;
 
 export function validateTopUpAmount(value: unknown, lang: Language = 'en'): string | null {
   const raw = typeof value === 'number' || typeof value === 'string' ? String(value).trim() : '';

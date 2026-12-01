@@ -11,10 +11,49 @@ vi.mock('../server/middleware/auth', () => ({ verifyAuthToken: async () => f.aut
 vi.mock('../server/middleware/ticketProtection', () => ({ ticketProtection: (_req: unknown, res: any, next: () => void) => {
   f.protections++; res.status(403).json({ success: false, error: 'App verification required.' });
 } }));
-import { customerDthLookup } from '../server/models/customerDthLookup';
+import { customerDthLookup, rememberVerifiedCustomerLookup } from '../server/models/customerDthLookup';
 import { dthLookupRouter } from '../server/routes/dthLookup';
 import { customerLookupInput, lookupOperatorId } from '../src/lib/dthLookup';
 const input = { operator: 'airtel_dth' as const, subscriberId: '3012012012' };
+it('checks every other brand after failure and offers a verified operator without extra calls after switching', async () => {
+  f.provider.mockImplementation(async (request: any, _provider: any, budget: any) => {
+    await budget?.();
+    return request.operator === 'airtel_dth' ? { success: true, mode: 'live', outcome: 'found', charged: true, reference: 'PRIVATE', details: { customer_id: request.subscriberId, name: 'Verified customer', balance: '100', registered_mobile: 'PRIVATE' } } : { success: false, mode: 'live', outcome: 'failed', charged: true, errorCode: 'account_not_found', details: null };
+  });
+  const result = await customerDthLookup('detect-operator', { ...input, operator: 'sun_direct', detectOperator: true });
+  expect(result.success).toBe(false);
+  expect(result.operatorMatches).toEqual([{ operator: 'airtel_dth', name: 'Airtel DTH' }]);
+  expect(result.operatorCheckComplete).toBe(true);
+  expect(f.provider).toHaveBeenCalledTimes(5);
+  expect(new Set(f.provider.mock.calls.map(call => call[0].operator)).size).toBe(5);
+  expect(JSON.stringify(result)).not.toContain('PRIVATE');
+  const switched = await customerDthLookup('detect-operator', { ...input, detectOperator: true });
+  expect(switched).toMatchObject({ success: true, cached: true, details: { name: 'Verified customer' } });
+  expect(f.provider).toHaveBeenCalledTimes(5);
+});
+it('does not search other brands without explicit consent or while the initial check is pending', async () => {
+  f.provider.mockResolvedValue({ success: false, mode: 'live', outcome: 'pending', charged: true, details: null });
+  await customerDthLookup('no-search-pending', { ...input, detectOperator: true });
+  expect(f.provider).toHaveBeenCalledOnce();
+  f.provider.mockClear(); f.provider.mockResolvedValue({ success: false, mode: 'live', outcome: 'failed', errorCode: 'account_not_found', details: null });
+  await customerDthLookup('no-search-consent', input); expect(f.provider).toHaveBeenCalledOnce();
+});
+it('reports ambiguous matches and does not claim detection succeeded for a different returned ID', async () => {
+  f.provider.mockImplementation(async (request: any) => request.operator === 'sun_direct' ? { success: false, mode: 'live', outcome: 'failed', errorCode: 'account_not_found', details: null } : { success: true, mode: 'live', outcome: 'found', details: { customer_id: request.operator === 'dish_tv' ? '1111111111' : request.subscriberId, name: 'Customer' } });
+  const result = await customerDthLookup('ambiguous-detection', { ...input, operator: 'sun_direct', detectOperator: true });
+  expect(result.operatorMatches?.map(match => match.operator)).toEqual(['airtel_dth', 'tata_play', 'videocon_d2h']);
+  expect(result.operatorCheckComplete).toBe(false);
+});
+it('replaces a stale customer failure with a fresh admin result for the exact account and operator only', async () => {
+  f.provider.mockResolvedValue({ success: false, mode: 'live', outcome: 'failed', errorCode: 'provider_unavailable', details: null });
+  expect((await customerDthLookup('admin-sync', input)).success).toBe(false);
+  rememberVerifiedCustomerLookup('admin-sync', input, { success: true, mode: 'live', outcome: 'found', charged: true, reference: 'PRIVATE', details: { name: 'Verified customer', registered_mobile: 'PRIVATE', address: 'PRIVATE', balance: '100' } });
+  const fresh = await customerDthLookup('admin-sync', input);
+  expect(fresh).toMatchObject({ success: true, cached: true, details: { name: 'Verified customer', balance: '100' } });
+  expect(JSON.stringify(fresh)).not.toContain('PRIVATE');
+  expect((await customerDthLookup('another-admin-sync', input)).success).toBe(false);
+  expect((await customerDthLookup('admin-sync', { ...input, operator: 'tata_play' })).success).toBe(false);
+});
 beforeEach(() => {
   f.records.clear(); f.protections = 0; f.contacts = 0; f.auth = true; f.provider.mockReset();
   f.provider.mockImplementation(async (_input: unknown, _provider: unknown, beforeAttempt?: () => Promise<void>) => {

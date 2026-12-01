@@ -32,7 +32,7 @@ describe('copy and localization (QA-11 / QA-12)', () => {
     expect(translations.en.instantActivation).toBe('Track your recharge status after payment.');
     expect(translations.en.secureEncryption).toBe('Review your payment details before continuing.');
     expect(translations.en.customPack).toBe('Recharge with your own amount');
-    expect(translations.en.customDescription).toBe('Enter a recharge amount of Rs. 10 or more.');
+    expect(translations.en.customDescription).toBe('Enter a recharge amount of Rs. 50 or more.');
     expect(translations.en.noPlansMatch).toBe('No matching packs. Try another search or clear your filters.');
     expect(translations.en.loadingLiveCatalog).toBe('Loading available recharge packs…');
     expect(translations.en.receiptConfirmation).toBe('Mobile number for your recharge receipt');

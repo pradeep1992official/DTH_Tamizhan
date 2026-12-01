@@ -52,10 +52,10 @@ describe('error feedback (QA-18)', () => {
   });
 });
 describe('preceding custom-amount correction', () => {
-  it.each(['', 'abc', '1e3', '0x10', '0', '-1', '9.99', '10.001', '20000.01', '20001'])('rejects %s without producing a payable total', value => {
+  it.each(['', 'abc', '1e3', '0x10', '0', '-1', '10', '49.99', '50.001', '20000.01', '20001'])('rejects %s without producing a payable total', value => {
     expect(validateTopUpAmount(value)).not.toBeNull(); expect(parseTopUpAmount(value)).toBeNull();
   });
-  it.each(['10', '10.25', '20000'])('accepts supported amounts %s under the same server limits', value => {
+  it.each(['50', '50.25', '20000'])('accepts supported amounts %s under the same server limits', value => {
     expect(parseTopUpAmount(value)).toBe(Number(value));
     expect(calculatePayment({ packId: 'custom', operator: 'sun_direct', customAmount: Number(value) }, []).amountPaise).toBe(Math.round(Number(value) * 100));
   });

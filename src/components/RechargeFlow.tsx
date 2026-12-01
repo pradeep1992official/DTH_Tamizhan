@@ -543,7 +543,7 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
                 </div>
               )}
             </div>
-            <CustomerDthLookup operator={selectedOpId} subscriberId={smartCardNumber} user={user} currentLang={currentLang} onOpenAuth={onOpenAuth} />
+            <CustomerDthLookup operator={selectedOpId} subscriberId={smartCardNumber} user={user} currentLang={currentLang} onOpenAuth={onOpenAuth} onOperatorChange={operator => { onSelectOpId(operator); setValidationError(null); }} />
             <RechargeHelp currentLang={currentLang} fieldLabel={subscriberLabel(selectedOpId, false, currentLang)} />
           </div>
         )}
@@ -907,7 +907,7 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
                       {showAmountError && <p id="custom-amount-error" role="alert" className="text-error text-sm">{amountError}</p>}
                       {/* Quick select pills */}
                       <div className="grid grid-cols-5 gap-1.5" aria-label={translations[currentLang].uiQuickAmountChoices}>
-                        {[100, 200, 350, 500, 1000].map((quick) => (
+                        {[50, 100, 200, 350, 500, 1000].map((quick) => (
                           <button
                             key={quick}
                             type="button"

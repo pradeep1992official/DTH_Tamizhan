@@ -1,12 +1,24 @@
 import { documentKey, mutateRecord } from '../persistence';
 import { lookupDth } from './dthLookup';
-import type { DthLookupInput, CustomerDthLookupResponse } from '../../src/lib/dthLookup';
+import type { DthLookupInput, DthLookupResponse, CustomerDthLookupResponse } from '../../src/lib/dthLookup';
+import { lookupOperators } from '../../src/lib/dthLookup';
 
 // Short-lived, per-account memory cache. No customer lookup profiles are written to disk.
-const cache = new Map<string, { until: number; result: CustomerDthLookupResponse }>();
+const cache = new Map<string, { until: number; result: CustomerDthLookupResponse; response?: DthLookupResponse }>();
 const pending = new Map<string, Promise<CustomerDthLookupResponse>>();
 const allowedFields = ['name', 'balance', 'plan', 'monthly_amount', 'next_recharge_date', 'last_recharge_date', 'last_recharge_amount', 'switch_off_date', 'status'];
 export class LookupLimitError extends Error {}
+function publicDetails(response: DthLookupResponse) {
+  return response.success && response.details ? Object.fromEntries(allowedFields.filter(field => response.details![field] !== undefined).map(field => [field, response.details![field]])) : null;
+}
+// A fresh successful admin check supersedes a stale customer failure, only for
+// that authenticated account and the exact operator/subscriber combination.
+export function rememberVerifiedCustomerLookup(uid: string, input: Pick<DthLookupInput, 'operator' | 'subscriberId'>, response: DthLookupResponse) {
+  if (!uid || !response.success || response.mode !== 'live' || !response.details) return;
+  const key = documentKey(`${uid}:${input.operator}:${input.subscriberId}`);
+  if (cache.size >= 1000) cache.delete(cache.keys().next().value!);
+  cache.set(key, { until: Date.now() + 5 * 60_000, result: { success: true, details: publicDetails(response), cached: false, checkedAt: new Date().toISOString() } });
+}
 async function reserveBudget(uid: string) {
   const day = new Date().toISOString().slice(0, 10);
   const configured = Number(process.env.DTH_CUSTOMER_LOOKUP_DAILY_LIMIT || 100);
@@ -19,18 +31,21 @@ async function reserveBudget(uid: string) {
     });
   }
 }
-export async function customerDthLookup(uid: string, input: Pick<DthLookupInput, 'operator' | 'subscriberId'>): Promise<CustomerDthLookupResponse> {
-  const key = documentKey(`${uid}:${input.operator}:${input.subscriberId}`);
+export async function customerDthLookup(uid: string, input: Pick<DthLookupInput, 'operator' | 'subscriberId'> & { detectOperator?: boolean }): Promise<CustomerDthLookupResponse> {
+  const baseKey = documentKey(`${uid}:${input.operator}:${input.subscriberId}`);
+  const key = input.detectOperator ? documentKey(`${uid}:${input.operator}:${input.subscriberId}:detect`) : baseKey;
   const now = Date.now();
   for (const [id, entry] of cache) if (entry.until <= now) cache.delete(id);
-  const found = cache.get(key);
+  const verified = cache.get(baseKey);
+  const found = verified?.result.success ? verified : cache.get(key);
   if (found) return { ...found.result, cached: true };
   const running = pending.get(key);
   if (running) return running;
   const job = (async () => {
-    const response = await lookupDth({ ...input, mode: 'live', consent: true }, 'auto', () => reserveBudget(uid));
-    const details = response.success && response.details
-      ? Object.fromEntries(allowedFields.filter(field => response.details![field] !== undefined).map(field => [field, response.details![field]])) : null;
+    const providerInput = { operator: input.operator, subscriberId: input.subscriberId, mode: 'live' as const, consent: true };
+    const previous = cache.get(baseKey);
+    const response = previous && previous.until > Date.now() && previous.response ? previous.response : await lookupDth(providerInput, 'auto', () => reserveBudget(uid));
+    const details = publicDetails(response);
     const result: CustomerDthLookupResponse = {
       success: response.success, details, cached: false, checkedAt: new Date().toISOString(),
       ...(!response.success && { error: response.errorCode === 'account_not_found' ? 'No account was found. Check the selected operator and customer/subscriber ID, or continue manually.'
@@ -38,8 +53,28 @@ export async function customerDthLookup(uid: string, input: Pick<DthLookupInput,
         : response.errorCode === 'provider_unavailable' ? 'Account verification is unavailable from the lookup provider. This does not mean your customer ID is incorrect. You can continue manually.'
         : 'The details check is delayed. Please wait before trying again, or continue manually.' }),
     };
+    if (input.detectOperator && !response.success && response.outcome === 'failed') {
+      const operators = (Object.keys(lookupOperators) as DthLookupInput['operator'][]).filter(operator => operator !== input.operator);
+      const checks = await Promise.allSettled(operators.map(async operator => {
+        const existing = cache.get(documentKey(`${uid}:${operator}:${input.subscriberId}`));
+        if (existing?.result.success && existing.until > Date.now()) return { operator, found: true, complete: true };
+        const otherInput = { ...providerInput, operator };
+        const other = await lookupDth(otherInput, 'auto', () => reserveBudget(uid));
+        const returnedId = other.details?.customer_id?.replace(/[\s-]/g, '');
+        const found = other.success && !!other.details && (!returnedId || returnedId === input.subscriberId);
+        if (found) rememberVerifiedCustomerLookup(uid, otherInput, other);
+        return { operator, found, complete: found || (other.outcome === 'failed' && ['account_not_found', 'invalid_input'].includes(other.errorCode || '')) };
+      }));
+      result.operatorMatches = checks.flatMap(check => check.status === 'fulfilled' && check.value.found ? [{ operator: check.value.operator, name: lookupOperators[check.value.operator] }] : []);
+      result.operatorCheckComplete = checks.every(check => check.status === 'fulfilled' && check.value.complete);
+      if (result.operatorMatches.length) result.error = `The selected ${lookupOperators[input.operator]} account could not be verified. An account was found with ${result.operatorMatches.map(match => match.name).join(', ')}. Confirm the correct operator before continuing.`;
+    }
+    if (response.success) rememberVerifiedCustomerLookup(uid, providerInput, response);
     if (cache.size >= 1000) cache.delete(cache.keys().next().value!);
-    cache.set(key, { until: Date.now() + (result.success ? 5 * 60_000 : 60_000), result });
+    // A slower failing request must not replace a newer successful admin check.
+    const newer = cache.get(baseKey);
+    if (!result.success && newer?.result.success && newer.until > Date.now()) return { ...newer.result, cached: true };
+    cache.set(key, { until: Date.now() + (result.success ? 5 * 60_000 : 60_000), result, response });
     return result;
   })();
   pending.set(key, job);

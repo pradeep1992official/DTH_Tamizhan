@@ -15,7 +15,7 @@ it('keeps live pricing and installation details inside New connection', () => {
   catalog.settings.serviceableDistricts = ['Kallakurichi'];
   const html = renderToStaticMarkup(<MemoryRouter><LaunchHomeContent currentLang="en" recharge catalog={catalog} rechargeOperators={[{ id: 'airtel_dth', name: 'Airtel', isEnabled: true }, { id: 'tata_play', name: 'Tata Play', isEnabled: true }] as any} /></MemoryRouter>);
   expect(html).toContain('Packs from'); expect(html).toContain('12 months'); expect(html).toContain('Free installation');
-  const cards = [...html.matchAll(/<article class="home-task-card">([\s\S]*?)<\/article>/g)].map(match => match[1]);
+  const cards = [...html.matchAll(/<article class="home-task-card\b[^"]*"[^>]*>([\s\S]*?)<\/article>/g)].map(match => match[1]);
   expect(cards).toHaveLength(3); expect(cards[1]).toContain('3,100'); expect(cards[1]).toContain('Kallakurichi');
   expect(html).toContain('class="home-installation-area"'); expect(html).toContain('Kallakurichi');
   expect(cards[0]).not.toContain('Packs from'); expect(cards[2]).not.toContain('Free installation');
@@ -103,7 +103,7 @@ function nodes(tree: any): any[] { return Array.isArray(tree) ? tree.flatMap(nod
 it('reuses the saved-connection action in one tap and never prints the full subscriber ID', () => {
   const onRecharge = vi.fn();
   const tree = LaunchHomeContent({ currentLang: 'en', catalog: null, recharge: true, user: customer, connections: [connection], now, onRechargeConnection: onRecharge });
-  const strip = nodes(tree).find(node => node.props.className === 'home-task-card');
+  const strip = nodes(tree).find(node => node.props.id === 'home-recharge');
   nodes(strip).find(node => node.type === 'button').props.onClick();
   expect(onRecharge).toHaveBeenCalledWith(connection);
   const html = renderToStaticMarkup(<MemoryRouter>{tree}</MemoryRouter>);
@@ -122,7 +122,7 @@ it('shows friendly owner updates and suppresses the expiry banner outside the se
 });
 it('renders Tamil task cards and all three action destinations', () => {
   const html = renderToStaticMarkup(<MemoryRouter><LaunchHomeContent currentLang="ta" catalog={seedCatalog()} /></MemoryRouter>);
-  expect(html.match(/class="home-task-card"/g)).toHaveLength(3); expect(html).toMatch(/[\u0B80-\u0BFF]/); expect(html).toContain('href="/service-request"');
+  expect(html.match(/class="home-task-card\b[^"]*"/g)).toHaveLength(3); expect(html).toMatch(/[\u0B80-\u0BFF]/); expect(html).toContain('href="/service-request"');
 });
 it.each(['en', 'ta'] as const)('welcomes a customer by title-cased first name in %s', lang => {
   const html = renderToStaticMarkup(<MemoryRouter><LaunchHomeContent currentLang={lang} catalog={null} user={{ ...customer, displayName: '  pRADEEP Kumar ' }} /></MemoryRouter>);
