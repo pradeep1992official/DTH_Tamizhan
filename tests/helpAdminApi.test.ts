@@ -56,7 +56,7 @@ it('allows only admins to list or raise service records and binds the actor serv
   }
   f.customer.mockResolvedValue({ uid: 'customer-uid' }); f.create.mockResolvedValue({ id: 'one', ticketNo: 'SUP-0001' });
   expect((await call('/service-records', 'admin', body)).status).toBe(201);
-  expect(f.create).toHaveBeenCalledWith('customer-uid', expect.objectContaining({ pinCode: '600001' }), 'Customer', { uid: 'admin', role: 'admin' });
+  expect(f.create).toHaveBeenCalledWith('customer-uid', expect.objectContaining({ pinCode: '600001' }), 'Customer', { uid: 'admin', role: 'admin', waiveFee: true });
   expect((await call('/service-records', 'admin', { ...body, status: 'approved' })).status).toBe(400);
   expect((await call('/service-records', 'admin')).status).toBe(200);
   expect(f.query).toHaveBeenCalledWith('server_service_requests', [], { limit: 26 });

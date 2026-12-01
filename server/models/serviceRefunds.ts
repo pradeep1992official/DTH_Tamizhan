@@ -15,6 +15,7 @@ export async function applyServiceRefund(ticketId: string, refund: Refunds.Razor
     if (ticket.status === 'auto_refunded') return; // Monotonic: late pending/failed webhooks cannot undo a processed refund.
     if (ticket.status !== 'paid') throw new Error('Refund requires an unplaced paid request.');
     const lock = db.collection('server_ticket_locks').doc(documentKey(`${ticket.uid}:${ticket.brand}:${ticket.subscriberId}`)); const held = await tx.get(lock);
+    const jobRef = db.collection('server_service_requests').doc(ticketId); const job = (await tx.get(jobRef)).data();
     const processed = refund.status === 'processed'; const now = new Date().toISOString();
     tx.update(ref, { payment: { ...ticket.payment, refundId: refund.id, status: processed ? 'refunded' : 'refunding', refundedAt: processed ? now : null },
       status: processed ? 'auto_refunded' : 'paid', updatedAt: now,
@@ -23,6 +24,7 @@ export async function applyServiceRefund(ticketId: string, refund: Refunds.Razor
     });
     tx.set(privateRef, { refundLeaseUntil: 0, refundProviderStatus: refund.status, refundNeedsAttention: refund.status === 'failed' }, { merge: true });
     if (processed) {
+      if (job) tx.set(jobRef, { ...job, status: 'cancelled', dispatchReady: false, cancelledAt: now, outcomeNote: 'Service fee refunded', updatedAt: now, updatedBy: 'refund_verification' });
       if (held.data()?.ticketId === ticketId) tx.set(lock, { active: false, ticketId });
       tx.set(db.collection('server_ticket_events').doc(`${ticketId}_auto_refunded`), { ticketId, event: 'auto_refunded', createdAt: now, processed: false });
     }
@@ -35,6 +37,8 @@ export async function refundServiceRequest(ticketId: string, reason: string, by:
     if (ticket.status === 'auto_refunded') return null;
     if (ticket.type !== 'service_request' || ticket.status !== 'paid' || !ticket.payment.paidAt || !ticket.payment.paymentId || (automatic && Date.parse(ticket.payment.paidAt) > now - 24 * 3_600_000)) throw new Error('Only an unplaced paid request can be refunded.');
     if ((internal.refundLeaseUntil || 0) > now) return null;
+    const job = (await tx.get(db.collection('server_service_requests').doc(ticketId))).data();
+    if (automatic && job?.status === 'accepted' && !ticket.cancelledAt) return null;
     const stableReason = internal.refundReason || reason;
     tx.update(ref, { 'payment.status': 'refunding' });
     tx.set(privateRef, { refundLeaseUntil: now + 60_000, refundAttempts: (internal.refundAttempts || 0) + 1, refundReason: stableReason, refundBy: internal.refundBy || by }, { merge: true });

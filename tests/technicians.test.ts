@@ -5,9 +5,9 @@ import { technicianApplicationSchema, technicianReviewSchema } from '../src/lib/
 import { pageMetadata } from '../src/lib/pageMetadata';
 
 const f = vi.hoisted(() => ({ records: new Map<string, any>(), users: new Map<string, any>(), files: new Map<string, Buffer>(), tail: Promise.resolve(), sequence: 0, downloads: 0 }));
-const ref = (path: string): any => ({ path, get: async () => snapshot(path), set: async (data: any) => f.records.set(path, structuredClone(data)) });
+const ref = (path: string): any => ({ path, id: path.split('/').at(-1), get: async () => snapshot(path), set: async (data: any) => f.records.set(path, structuredClone(data)) });
 function snapshot(path: string) { return { exists: f.records.has(path), data: () => structuredClone(f.records.get(path)) }; }
-const db: any = { doc: ref, collection: (name: string) => ({ doc: () => ref(`${name}/${++f.sequence}`) }) };
+const db: any = { doc: ref, collection: (name: string) => ({ doc: (id?: string) => ref(`${name}/${id ?? ++f.sequence}`) }) };
 db.runTransaction = (action: any) => {
   const operation = f.tail.then(async () => {
     const writes: (() => void)[] = []; let writing = false;
@@ -193,9 +193,29 @@ function seedJobs() {
     f.records.set(`server_technician_applications/${uid}`, { status: 'approved', name: uid, phone: '9000000001', pincodes: ['600001'] });
     f.records.set(`server_technicians/${uid}`, { active: true, pincodes: ['600001'] });
   }
-  f.records.set('tickets/job', { status: 'open' });
-  f.records.set('server_service_requests/job', { id: 'job', ticketId: 'job', ticketNo: 'SUP-0001', pinCode: '600001', status: 'requested', type: 'dth_service', issue: { category: 'no_signal', description: 'PRIVATE description with phone 9876543210' }, customer: { uid: 'customer', name: 'Private Name', phone: '9876543210' }, fullAddress: 'PRIVATE ADDRESS', createdAt: '2026-11-30T12:00:00.000Z', updatedAt: '2026-11-30T12:00:00.000Z' });
+  f.records.set('tickets/job', { type: 'service_request', status: 'paid', payment: { amount: 50, status: 'paid', paidAt: new Date().toISOString() } });
+  f.records.set('server_service_requests/job', { id: 'job', ticketId: 'job', ticketNo: 'SUP-0001', pinCode: '600001', status: 'requested', dispatchReady: true, queueRound: 1, acceptBy: new Date(Date.now() + 1200000).toISOString(), type: 'dth_service', issue: { category: 'no_signal', description: 'PRIVATE description with phone 9876543210' }, customer: { uid: 'customer', name: 'Private Name', phone: '9876543210' }, fullAddress: 'PRIVATE ADDRESS', createdAt: '2026-11-30T12:00:00.000Z', updatedAt: '2026-11-30T12:00:00.000Z' });
 }
+it('does not offer unpaid requests or requests past the acceptance deadline', async () => {
+  seedJobs();
+  f.records.get('tickets/job').payment.status = 'pending';
+  expect((await call('/api/technician/jobs', 'applicant')).data.jobs).toEqual([]);
+  expect((await call('/api/technician/jobs/job/accept', 'applicant', {})).status).toBe(409);
+  f.records.get('tickets/job').payment.status = 'paid';
+  f.records.get('server_service_requests/job').acceptBy = new Date(Date.now() - 1).toISOString();
+  expect((await call('/api/technician/jobs', 'applicant')).data.jobs).toEqual([]);
+  expect((await call('/api/technician/jobs/job/accept', 'applicant', {})).status).toBe(409);
+});
+it('shows privacy-safe job notifications only to the intended approved technician while the job is open', async () => {
+  seedJobs();
+  f.records.set('server_technician_job_notifications/notice', { id: 'notice', technicianUid: 'applicant', requestId: 'job', ticketNo: 'SRQ-0001', pinCode: '600001', issueType: 'no_signal', round: 1, createdAt: new Date().toISOString() });
+  const result = await call('/api/technician/job-notifications', 'applicant');
+  expect(result.status).toBe(200); expect(result.data.notifications).toHaveLength(1);
+  expect(JSON.stringify(result.data)).not.toMatch(/PRIVATE|9876543210/);
+  expect((await call('/api/technician/job-notifications', 'other')).data.notifications).toEqual([]);
+  await call('/api/technician/jobs/job/accept', 'applicant', {});
+  expect((await call('/api/technician/job-notifications', 'applicant')).data.notifications).toEqual([]);
+});
 it('keeps customer contact, address and free text out of the open job API', async () => {
   seedJobs();
   const result = await call('/api/technician/jobs', 'applicant');
@@ -251,7 +271,7 @@ it('lets the assignee complete a job, records history and blocks other technicia
   expect((await call('/api/technician/jobs/job/status', 'applicant', { status: 'completed' })).status).toBe(200);
   expect((await call('/api/technician/jobs/job/status', 'applicant', { status: 'cancelled', note: 'Changed my mind' })).status).toBe(409);
   expect([...f.records.values()].filter(row => row.event === 'completed')).toHaveLength(1);
-  expect(f.records.get('tickets/job').status).toBe('open');
+  expect(f.records.get('tickets/job').status).toBe('resolved');
 });
 it('requires a cancellation reason and locks the final outcome against concurrent changes', async () => {
   seedJobs();
@@ -264,10 +284,23 @@ it('requires a cancellation reason and locks the final outcome against concurren
     call('/api/technician/jobs/job/status', 'applicant', { status: 'cancelled', note: 'Customer cancelled the visit' }),
     call('/api/technician/jobs/job/status', 'applicant', { status: 'completed', note: 'Work finished' }),
   ]);
-  expect(results.map(result => result.status).sort()).toEqual([200, 409]);
+  expect(results.map(result => result.status).sort()).toEqual([200, 403]);
   const saved = f.records.get('server_service_requests/job');
-  expect(saved.status).toBe('cancelled'); expect(saved.cancelledAt).toBeTruthy();
-  expect(saved.outcomeNote).toBe('Customer cancelled the visit');
+  expect(saved.status).toBe('requested'); expect(saved.lastCancellation.at).toBeTruthy();
+  expect(saved.lastCancellation.reason).toBe('Customer cancelled the visit');
+  expect(saved.excludedTechnicianUids).toContain('applicant');
+  expect(saved.acceptedBy).toBeUndefined();
   expect((await call('/api/technician/jobs?mode=history', 'applicant')).data.jobs[0].status).toBe('cancelled');
-  expect((await call('/api/technician/jobs', 'other')).data.jobs).toEqual([]);
+  expect((await call('/api/technician/jobs', 'other')).data.jobs).toHaveLength(1);
+  expect((await call('/api/technician/jobs', 'applicant')).data.jobs).toEqual([]);
+});
+
+it('allows an audited admin fee-waived request to be accepted without a payment', async () => {
+  seedJobs();
+  f.records.set('tickets/job', { type: 'dth_service', status: 'open', payment: { required: false, amount: 0, status: 'not_required' } });
+  const job = f.records.get('server_service_requests/job');
+  job.raisedBy = { uid: 'owner', role: 'admin' }; job.feeWaiver = { by: 'owner', reason: 'Complimentary request', at: new Date().toISOString() };
+  expect((await call('/api/technician/jobs', 'applicant')).data.jobs).toHaveLength(1);
+  expect((await call('/api/technician/jobs/job/accept', 'applicant', {})).status).toBe(200);
+  expect(f.records.get('tickets/job').payment).toEqual({ required: false, amount: 0, status: 'not_required' });
 });

@@ -1,4 +1,5 @@
 import { buildServiceRequestRecord, type RequestActor } from './serviceRequestRecords';
+import { queueFields, queueDispatchEvent } from './serviceDispatch';
 import { randomUUID } from 'node:crypto';
 import { getAdminFirestore } from '../middleware/auth';
 import { ticketInputSchema, ticketSchema, type Ticket } from '../../src/lib/tickets';
@@ -47,7 +48,10 @@ export async function createTicket(uid: string, input: unknown, now = new Date()
       receipt: { number: null, path: null, generatedAt: null }, createdAt: timestamp, updatedAt: timestamp,
     });
     const serviceRecord = buildServiceRequestRecord(ticket, actor);
+    if (serviceRecord?.feeWaiver) Object.assign(serviceRecord, queueFields(now.getTime()));
     if (serviceRecord) transaction.create(db.collection('server_service_requests').doc(ticket.id), serviceRecord);
+    if (serviceRecord?.feeWaiver) queueDispatchEvent(transaction, serviceRecord, now.getTime());
+    if (serviceRecord?.feeWaiver) transaction.create(db.collection('server_service_request_events').doc(`${ticket.id}_fee_waived`), { requestId: ticket.id, event: 'admin_fee_waived', by: serviceRecord.feeWaiver.by, reason: serviceRecord.feeWaiver.reason, createdAt: timestamp });
     transaction.set(counter, { value: sequence });
     transaction.set(capRef, { count: used + 1, expiresAt: new Date(now.getTime() + 3 * 86_400_000) });
     transaction.create(ref, ticket);

@@ -22,9 +22,13 @@ export async function updateAdminTicket(id: string, uid: string, input: unknown,
     if (companyRefNo !== ticket.companyRefNo && next !== 'placed_with_company') throw new Error('Save the company reference together with placement.');
     const lock = db.collection('server_ticket_locks').doc(documentKey(`${ticket.uid}:${ticket.brand}:${ticket.subscriberId}`));
     const held = ['resolved', 'closed'].includes(next) ? await tx.get(lock) : null;
+    const jobRef = db.collection('server_service_requests').doc(id);
+    const job = next !== ticket.status ? (await tx.get(jobRef)).data() : undefined;
     const timestamp = new Date(now).toISOString();
     const updated = { ...ticket, status: next, companyRefNo, updatedAt: timestamp, statusHistory: next === ticket.status ? ticket.statusHistory : [...ticket.statusHistory, { status: next, timestamp, by: uid }] };
     tx.set(ref, updated);
+    if (job && next === 'placed_with_company' && ['requested', 'operator_pending'].includes(job.status)) tx.set(jobRef, { ...job, status: 'operator_registered', dispatchReady: false, companyRefNo, operatorRegisteredAt: timestamp, updatedAt: timestamp });
+    if (job && ['resolved', 'closed'].includes(next) && job.status === 'operator_registered') tx.set(jobRef, { ...job, status: 'completed', completedAt: timestamp, updatedAt: timestamp, updatedBy: uid });
     if (value.adminNotes !== undefined) tx.set(privateRef, { adminNotes: value.adminNotes }, { merge: true });
     if (held?.data()?.ticketId === id) tx.set(lock, { active: false, ticketId: id });
     if (next !== ticket.status) tx.set(db.collection('server_ticket_events').doc(`${id}_${next}`), { ticketId: id, event: next, createdAt: timestamp, processed: false });

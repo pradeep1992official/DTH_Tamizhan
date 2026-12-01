@@ -18,6 +18,7 @@ import { adminLimiter } from '../middleware/rateLimiter';
 import { attachServiceCheckout } from '../models/servicePayments';
 import { matchingTechnicians } from '../models/technicianMatching';
 import { acceptedTechnicianDetails } from '../models/serviceRequestRecords';
+import { registerWaivedOperatorComplaint } from '../models/serviceDispatch';
 export const adminTicketsRouter = Router();
 adminTicketsRouter.use('/api/admin/tickets', async (req, res, next) => {
   res.setHeader('Cache-Control', 'no-store');
@@ -44,6 +45,13 @@ adminTicketsRouter.get('/api/admin/tickets/service-records', adminLimiter, async
     res.json({ success: true, records: enriched, nextCursor: records.length > page.limit && last ? Buffer.from(JSON.stringify({ time: last.createdAt, id: last.id })).toString('base64url') : null });
   } catch { res.status(503).json({ success: false, error: 'Service records could not be loaded. Please retry.' }); }
 });
+adminTicketsRouter.post('/api/admin/tickets/service-records/:id/operator', adminLimiter, async (req, res) => {
+  try {
+    const id = z.string().regex(/^[\w-]{1,128}$/).parse(req.params.id);
+    const { companyRefNo } = z.object({ companyRefNo: z.string().transform(stripTicketHtml).pipe(z.string().min(1).max(120)) }).strict().parse(req.body);
+    await registerWaivedOperatorComplaint(id, res.locals.uid, companyRefNo); res.json({ success: true });
+  } catch (error) { res.status(error instanceof z.ZodError ? 400 : 409).json({ success: false, error: error instanceof Error ? error.message : 'Operator registration could not be saved.' }); }
+});
 adminTicketsRouter.get('/api/admin/tickets/service-records/alerts', adminLimiter, async (_req, res) => {
   try {
     const rows = await queryRecords<ServiceRequestRecord>('server_service_requests', [{ field: 'status', op: 'eq', value: 'operator_pending' }], { limit: 25 });
@@ -55,20 +63,20 @@ adminTicketsRouter.post('/api/admin/tickets/service-records/statuses', adminLimi
     const { ids } = z.object({ ids: z.array(z.string().regex(/^[\w-]{1,128}$/)).min(1).max(100) }).strict().parse(req.body);
     const records = await Promise.all([...new Set(ids)].map(async id => {
       const record = (await getAdminFirestore().collection('server_service_requests').doc(id).get()).data();
-      return record ? { id, status: record.status, acceptedBy: record.acceptedBy ?? null, acceptedAt: record.acceptedAt ?? null, dispatchReady: record.dispatchReady ?? false, queuedAt: record.queuedAt ?? null, acceptBy: record.acceptBy ?? null, operatorAlertAt: record.operatorAlertAt ?? null, lastCancellation: record.lastCancellation ?? null, completedAt: record.completedAt ?? null, cancelledAt: record.cancelledAt ?? null, outcomeNote: record.outcomeNote ?? null, updatedBy: record.updatedBy ?? null, acceptedTechnician: await acceptedTechnicianDetails(record as ServiceRequestRecord) } : null;
+      return record ? { id, status: record.status, acceptedBy: record.acceptedBy ?? null, acceptedAt: record.acceptedAt ?? null, dispatchReady: record.dispatchReady ?? false, queuedAt: record.queuedAt ?? null, acceptBy: record.acceptBy ?? null, operatorAlertAt: record.operatorAlertAt ?? null, operatorRegisteredAt: record.operatorRegisteredAt ?? null, companyRefNo: record.companyRefNo ?? null, lastCancellation: record.lastCancellation ?? null, completedAt: record.completedAt ?? null, cancelledAt: record.cancelledAt ?? null, outcomeNote: record.outcomeNote ?? null, updatedBy: record.updatedBy ?? null, acceptedTechnician: await acceptedTechnicianDetails(record as ServiceRequestRecord) } : null;
     }));
     res.json({ success: true, records: records.filter(record => record !== null) });
   } catch (error) { res.status(error instanceof z.ZodError ? 400 : 503).json({ success: false, error: 'Job statuses could not be refreshed.' }); }
 });
 adminTicketsRouter.post('/api/admin/tickets/service-records', adminLimiter, async (req, res) => {
   try {
-    const value = z.object({ customer: z.string().trim().min(1).max(254), name: z.string().trim().min(1).max(100), request: helpInputSchema }).strict().parse(req.body);
+    const value = z.object({ customer: z.string().trim().min(1).max(254), name: z.string().trim().min(1).max(100), waiveFee: z.boolean().default(true), request: helpInputSchema }).strict().parse(req.body);
     const problem = helpProblems[value.request.problem as keyof typeof helpProblems];
     if (problem?.route !== 'dth_service') throw new TicketRequestError(400, 'Choose a DTH service issue.');
     fullAddressSchema.parse(value.request.fullAddress); pinCodeSchema.parse(value.request.pinCode);
     const customer = value.customer.includes('@') ? await getAuth().getUserByEmail(value.customer) : await getAuth().getUser(value.customer);
     if (customer.disabled) throw new TicketRequestError(400, 'This customer account is disabled.');
-    const ticket = await createHelpTicket(customer.uid, value.request, value.name, { uid: res.locals.uid, role: 'admin' });
+    const ticket = await createHelpTicket(customer.uid, value.request, value.name, { uid: res.locals.uid, role: 'admin', waiveFee: value.waiveFee });
     res.status(201).json({ success: true, ticket });
   } catch (error) {
     const missing = (error as { code?: string })?.code === 'auth/user-not-found';

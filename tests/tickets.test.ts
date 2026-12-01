@@ -12,6 +12,17 @@ vi.mock('../server/middleware/auth', () => ({ getAdminFirestore: () => ({
   },
 }) }));
 import { createTicket, customerTicket } from '../server/models/tickets';
+it('lets a trusted admin waive the fee and dispatches without faking a payment', async () => {
+  const value = { type: 'dth_service', name: 'Customer', phone: '9876543210', brand: 'tata_play', subscriberId: '1234567890', issueCategory: 'no_signal', description: 'No signal on the box', pinCode: '600001' };
+  const ticket = await createTicket('customer', value, new Date(), 'waived', { uid: 'owner', role: 'admin', waiveFee: true });
+  expect(ticket.payment).toMatchObject({ required: false, amount: 0, status: 'not_required', paidAt: null });
+  expect(f.counters.get(`server_service_requests/${ticket.id}`)).toMatchObject({ dispatchReady: true, feeWaiver: { by: 'owner' }, raisedBy: { uid: 'owner', role: 'admin' } });
+  expect(f.counters.get(`server_service_request_events/${ticket.id}_fee_waived`)).toMatchObject({ event: 'admin_fee_waived', by: 'owner' });
+  const customerTicket = await createTicket('other', value, new Date(), 'not-waived', { uid: 'other', role: 'customer', waiveFee: true });
+  expect(f.counters.get(`server_service_requests/${customerTicket.id}`).feeWaiver).toBeUndefined();
+  expect(f.counters.get(`server_service_requests/${customerTicket.id}`).dispatchReady).toBeUndefined();
+  await expect(createTicket('third', { ...value, waiveFee: true })).rejects.toThrow();
+});
 it('atomically creates one Requested service record with customer, issue, PIN and type', async () => {
   const value = { type: 'dth_service', name: 'Customer', phone: '9876543210', brand: 'tata_play', subscriberId: '1234567890', issueCategory: 'no_signal', description: 'No signal on the box', fullAddress: '12 East Street, Chennai', pinCode: '600001' };
   const first = await createTicket('customer', value, new Date(), 'record-key');

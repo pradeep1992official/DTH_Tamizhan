@@ -42,6 +42,8 @@ export async function upgradeHelpTicket(uid: string, id: string, input: unknown,
   return db.runTransaction(async tx => {
     const snapshot = await tx.get(ref); const ticket = ticketSchema.parse(snapshot.data());
     if (!admin && ticket.uid !== uid) throw new TicketRequestError(404, 'Ticket not found.');
+    const serviceJob = (await tx.get(db.collection('server_service_requests').doc(id))).data();
+    if (serviceJob?.feeWaiver) throw new TicketRequestError(409, 'The admin has waived this service fee. No payment is required for this request.');
     const fullAddress = fullAddressSchema.parse(value.fullAddress || ticket.fullAddress || '');
     const pinCode = pinCodeSchema.parse(value.pinCode ?? savedPinCode(ticket));
     if (ticket.type === 'service_request' && ticket.status === 'pending_payment') return ticket;

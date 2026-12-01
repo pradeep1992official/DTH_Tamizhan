@@ -34,7 +34,7 @@ it('keeps past recharges hidden from the account while preserving booking access
 });
 it('exposes Browse Packs beside Recharge for guests on desktop and mobile', () => {
   setClientRechargeEnabled(true);
-  const html = render(<Header currentLang="en" user={null} onLanguageChange={() => {}} onOpenAuth={() => {}} onUpdateProfile={async () => {}} onSignOut={() => {}} activeTab="recharge" onTabChange={() => {}} currentTheme={getOperatorTheme('sun_direct')} />); expect(html).not.toContain('id="nav-recharge-btn"'); expect(html).not.toContain('id="mobile-nav-plans-btn"'); expect(html).not.toContain('href="/account/bookings"'); expect(html).toContain('Service Request'); expect(html).toContain('Profile');
+  const html = render(<Header currentLang="en" user={null} onLanguageChange={() => {}} onOpenAuth={() => {}} onUpdateProfile={async () => {}} onSignOut={() => {}} activeTab="recharge" onTabChange={() => {}} currentTheme={getOperatorTheme('sun_direct')} />); expect(html).not.toContain('id="nav-recharge-btn"'); expect(html).not.toContain('id="mobile-nav-plans-btn"'); expect(html).not.toContain('href="/account/bookings"'); expect(html).toContain('Get Help'); expect(html).toContain('Profile');
   expect(html.match(/href="\/recharge"/g)).toHaveLength(2);
   expect(html.match(/href="\/plans"/g)).toHaveLength(2); expect(html).toContain('Browse Packs');
   for (const path of ['/connections', '/history']) expect(html).not.toContain('href="' + path + '"');

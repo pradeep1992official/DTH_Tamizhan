@@ -134,3 +134,9 @@ it('creates a Requested service record from the existing customer form and keeps
   expect(f.records.get(`server_service_requests/${ticket.id}`)).toEqual(record);
   expect([...f.records.keys()].filter(key => key.startsWith('server_service_requests/'))).toHaveLength(1);
 });
+
+it('does not let a fee-waived admin request be upgraded into a paid checkout', async () => {
+  const ticket = await createHelpTicket('owner', request, 'Customer', { uid: 'admin', role: 'admin', waiveFee: true });
+  expect(f.records.get(`server_service_requests/${ticket.id}`).dispatchReady).toBe(true);
+  await expect(upgradeHelpTicket('owner', ticket.id, { acceptedTerms: true, brand: request.brand, subscriberId: request.subscriberId })).rejects.toThrow('No payment is required');
+});

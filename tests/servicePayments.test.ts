@@ -26,6 +26,17 @@ it('accepts a verified late capture once and creates a durable payment event', a
   const updated = f.records.get('tickets/ticket_1'); expect(updated.status).toBe('paid'); expect(updated.statusHistory).toHaveLength(1);
   expect(f.records.get('server_ticket_events/ticket_1_paid')).toMatchObject({ event: 'paid', processed: false });
 });
+it('starts dispatch once at verified payment time with a 20-minute acceptance deadline', async () => {
+  const current = f.records.get('tickets/ticket_1'); current.pinCode = '600001'; current.fullAddress = '12 East Street, Chennai';
+  await confirmServicePayment('ticket_1', 'pay_1', 'owner');
+  const record = f.records.get('server_service_requests/ticket_1');
+  expect(record).toMatchObject({ status: 'requested', type: 'service_request', pinCode: '600001', dispatchReady: true, queueRound: 1 });
+  expect(Date.parse(record.acceptBy) - Date.parse(record.queuedAt)).toBe(20 * 60000);
+  expect(record.queuedAt).toBe(f.records.get('tickets/ticket_1').payment.paidAt);
+  await confirmServicePayment('ticket_1', 'pay_1', 'owner');
+  expect(f.records.get('server_service_requests/ticket_1').acceptBy).toBe(record.acceptBy);
+  expect([...f.records.keys()].filter(key => key.startsWith('server_service_dispatch_events/'))).toHaveLength(1);
+});
 it('rejects ownership, amount/currency, order and provider-note mismatches before confirming', async () => {
   await expect(confirmServicePayment('ticket_1', 'pay_1', 'other')).rejects.toThrow();
   for (const extra of [{ amount: 1 }, { currency: 'USD' }, { order_id: 'order_other' }]) {

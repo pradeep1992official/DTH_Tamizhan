@@ -4,7 +4,8 @@ import { TechnicianError } from './technicians';
 import type { ServiceRequestRecord } from '../../src/lib/serviceRequestRecords';
 import type { Transaction } from 'firebase-admin/firestore';
 import { z } from 'zod';
-import { paidDispatchTicket, queueFields, queueDispatchEvent } from './serviceDispatch';
+import { dispatchEligibleTicket, queueFields, queueDispatchEvent } from './serviceDispatch';
+import { documentKey } from '../persistence';
 import { stripTicketHtml } from '../../src/lib/tickets';
 
 export async function technicianEligibility(uid: string, tx?: Transaction) {
@@ -14,7 +15,7 @@ export async function technicianEligibility(uid: string, tx?: Transaction) {
   if (active?.active !== true || approved?.status !== 'approved') throw new TechnicianError('Your technician profile must be approved and active to view jobs.', 403);
   return { pins: (approved.pincodes as string[]).filter(pin => active.pincodes?.includes(pin)), name: String(approved.name ?? ''), phone: String(approved.phone ?? '') };
 }
-function available(ticket: any) { return ticket && !ticket.cancelledAt && ['open', 'in_progress', 'paid', 'placed_with_company'].includes(ticket.status); }
+function available(ticket: any) { return ticket && !ticket.cancelledAt && (ticket.type !== 'service_request' || ticket.payment?.status === 'paid') && ['open', 'in_progress', 'paid', 'placed_with_company'].includes(ticket.status); }
 export function technicianJobView(record: ServiceRequestRecord, uid: string) {
   const own = record.status === 'accepted' && record.acceptedBy === uid;
   return { id: record.id, ticketNo: record.ticketNo, pinCode: record.pinCode, issueType: record.issue.category, type: record.type, createdAt: record.createdAt, status: record.status, completedAt: record.completedAt, cancelledAt: record.cancelledAt,
@@ -33,7 +34,7 @@ export async function technicianJobs(uid: string, mode: 'open' | 'mine' | 'histo
   const selected = rows.slice(0, page.limit);
   const jobs = await Promise.all(selected.map(async record => {
     const ticket = (await getAdminFirestore().doc(`tickets/${record.ticketId}`).get()).data();
-    if ((mode === 'open' && (!paidDispatchTicket(ticket) || !record.acceptBy || Date.parse(record.acceptBy) <= Date.now() || record.excludedTechnicianUids?.includes(uid) || !pins.includes(record.pinCode))) || (mode !== 'open' && record.acceptedBy !== uid)) return null;
+    if ((mode === 'open' && (!dispatchEligibleTicket(ticket, record) || !record.acceptBy || Date.parse(record.acceptBy) <= Date.now() || record.excludedTechnicianUids?.includes(uid) || !pins.includes(record.pinCode))) || (mode !== 'open' && record.acceptedBy !== uid)) return null;
     if (mode === 'mine' && !available(ticket)) return { ...technicianJobView(record, uid), customer: undefined, fullAddress: undefined, description: undefined };
     return technicianJobView(record, uid);
   }));
@@ -52,9 +53,11 @@ export async function updateTechnicianJob(uid: string, id: string, input: unknow
     if (record.status !== 'accepted') throw new TechnicianError('This job has already been finalised. Refresh to see its status.');
     const ticket = (await tx.get(db.doc(`tickets/${record.ticketId}`))).data();
     if (value.status === 'completed' && !available(ticket)) throw new TechnicianError('The customer request is no longer open. Contact the admin or cancel the job.');
+    const lockRef = db.collection('server_ticket_locks').doc(documentKey(`${record.customer.uid}:${record.brand}:${record.subscriberId}`));
+    const held = value.status === 'completed' ? await tx.get(lockRef) : null;
     const at = new Date().toISOString();
     const updated: ServiceRequestRecord = { ...record, status: value.status, outcomeNote: value.note, updatedBy: uid, updatedAt: at, ...(value.status === 'completed' ? { completedAt: at } : { cancelledAt: at }) };
-    if (value.status === 'cancelled' && paidDispatchTicket(ticket)) {
+    if (value.status === 'cancelled' && dispatchEligibleTicket(ticket, record)) {
       const excluded = [...new Set([...(record.excludedTechnicianUids ?? []), uid])];
       updated.status = 'requested'; Object.assign(updated, queueFields(Date.parse(at), (record.queueRound ?? 1) + 1));
       updated.lastCancellation = { technicianUid: uid, name: record.acceptedTechnician?.name || uid, reason: value.note, at };
@@ -64,6 +67,10 @@ export async function updateTechnicianJob(uid: string, id: string, input: unknow
       queueDispatchEvent(tx, updated, Date.parse(at));
     }
     tx.set(ref, updated);
+    if (value.status === 'completed') {
+      tx.set(db.doc(`tickets/${record.ticketId}`), { ...ticket, status: 'resolved', updatedAt: at, statusHistory: [...(ticket?.statusHistory ?? []), { status: 'resolved', timestamp: at, by: uid, event: 'technician_completed' }] });
+      if (held?.data()?.ticketId === record.ticketId) tx.set(lockRef, { active: false, ticketId: record.ticketId });
+    }
     const eventRef = db.collection('server_service_request_events').doc();
     tx.create(eventRef, { id: eventRef.id, requestId: id, ticketNo: record.ticketNo, pinCode: record.pinCode, issueType: record.issue.category, event: value.status, technicianUid: uid, note: value.note, createdAt: at });
     return technicianJobView(updated, uid);
@@ -77,7 +84,7 @@ export async function acceptTechnicianJob(uid: string, id: string) {
     if (!record) throw new TechnicianError('This request is no longer available.', 404);
     if (record.status !== 'requested') throw new TechnicianError('Already taken. This request is no longer available.');
     const ticket = (await tx.get(db.doc(`tickets/${record.ticketId}`))).data();
-    if (!paidDispatchTicket(ticket) || !record.dispatchReady) throw new TechnicianError('This request is not available for dispatch until the payment is verified.');
+    if (!dispatchEligibleTicket(ticket, record) || !record.dispatchReady) throw new TechnicianError('This request is not available for dispatch until payment is verified or an admin waives the fee.');
     if (!record.acceptBy || Date.parse(record.acceptBy) <= Date.now()) throw new TechnicianError('The acceptance window has ended. This request needs admin review.');
     if (record.excludedTechnicianUids?.includes(uid)) throw new TechnicianError('You cancelled this job. It is now available to other technicians.', 403);
     if (!pins.includes(record.pinCode)) throw new TechnicianError('This request is outside your approved service PIN codes.', 403);

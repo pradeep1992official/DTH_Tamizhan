@@ -11,6 +11,7 @@ import { technicianStatuses } from '../../src/lib/technicians';
 import { queryRecords } from '../queries';
 import { lookupTechnicianPin, PostalValidationError } from '../technicianPostal';
 import { technicianJobs, acceptTechnicianJob, updateTechnicianJob, technicianEligibility } from '../models/technicianJobs';
+import { dispatchEligibleTicket } from '../models/serviceDispatch';
 import { parsePage } from '../models/paymentPages';
 import { readTechnicianAsset } from '../technicianAssetDownload';
 
@@ -47,6 +48,8 @@ techniciansRouter.get('/api/technician/job-notifications', postalLookupLimiter, 
     const notifications = await Promise.all(rows.map(async row => {
       const record = (await getAdminFirestore().collection('server_service_requests').doc(row.requestId).get()).data();
       if (!record || record.status !== 'requested' || !record.dispatchReady || record.queueRound !== row.round || !pins.includes(record.pinCode) || record.excludedTechnicianUids?.includes(uid) || !record.acceptBy || Date.parse(record.acceptBy) <= Date.now()) return null;
+      const ticket = (await getAdminFirestore().collection('tickets').doc(record.ticketId).get()).data();
+      if (!dispatchEligibleTicket(ticket, record as any)) return null;
       return { id: row.id, requestId: row.requestId, ticketNo: row.ticketNo, pinCode: row.pinCode, issueType: row.issueType, createdAt: row.createdAt };
     }));
     res.json({ success: true, notifications: notifications.filter(row => row !== null) });
