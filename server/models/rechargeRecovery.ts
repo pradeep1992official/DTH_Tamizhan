@@ -9,6 +9,7 @@ import { razorpayClient } from '../razorpay';
 import { PaymentError } from '../payments';
 import { subscriberError } from '../../src/lib/subscriberValidation';
 import { recordProviderPayment } from './paymentLedger';
+import { startBackgroundWorker } from '../backgroundWorker';
 
 const collection = 'server_recharge_payment_intents';
 export interface RechargePaymentIntent {
@@ -96,13 +97,5 @@ export async function reconcilePendingRecharges(now = Date.now(), limit = 50) {
 }
 export function startRechargeRecoveryWorker() {
   if (process.env.RECHARGE_RECONCILIATION_ENABLED === 'false' || !process.env.RAZORPAY_KEY_ID || !process.env.RAZORPAY_KEY_SECRET) return () => {};
-  let running = false;
-  const tick = async () => {
-    if (running) return; running = true;
-    try { await reconcilePendingRecharges(); }
-    catch { console.warn('[payments] Recovery is pending; the next scheduled run will retry.'); }
-    finally { running = false; }
-  };
-  const timer = setInterval(() => void tick(), 60_000); timer.unref();
-  return () => clearInterval(timer);
+  return startBackgroundWorker('recharge-recovery', reconcilePendingRecharges);
 }

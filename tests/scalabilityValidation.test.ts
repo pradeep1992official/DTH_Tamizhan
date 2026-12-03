@@ -14,19 +14,31 @@ vi.mock('../server/middleware/auth', () => ({ getSuperAdminEmail: () => 'admin@e
 import { planModel } from '../server/models/planModel';
 import { readNewConnectionCatalog } from '../server/models/newConnectionCatalog';
 import { readServiceBrands } from '../server/models/serviceBrands';
+import { readPublicServiceBrands } from '../server/models/serviceBrands';
+import { clearPublicConnectionSettings, readPublicConnectionSettings } from '../server/models/publicConnectionSettings';
 import { ReadCache } from '../server/utils/readCache';
 
-beforeEach(() => { vi.clearAllMocks(); planModel.clearCache(); });
+beforeEach(() => { vi.clearAllMocks(); planModel.clearCache(); clearPublicConnectionSettings(); });
 
 it('coalesces 1,000 simultaneous recharge catalog reads to two collection queries per process', async () => {
   await Promise.all(Array.from({ length: 1000 }, () => planModel.getAll()));
   expect(usage.collections).toHaveBeenCalledTimes(2);
 });
 
-it('exposes 5,000 database operations for 1,000 uncached new-connection config reads', async () => {
+it('keeps authoritative full catalog reads fresh', async () => {
   await Promise.all(Array.from({ length: 1000 }, () => readNewConnectionCatalog()));
   expect(usage.collections).toHaveBeenCalledTimes(4000);
   expect(usage.documents).toHaveBeenCalledTimes(1000);
+});
+
+it('serves 1,000 public config requests with one document read and no catalog scans', async () => {
+  await Promise.all(Array.from({ length: 1000 }, () => readPublicConnectionSettings()));
+  expect(usage.documents).toHaveBeenCalledTimes(1); expect(usage.collections).not.toHaveBeenCalled();
+});
+
+it('serves 1,000 public brand requests with one document read', async () => {
+  await Promise.all(Array.from({ length: 1000 }, () => readPublicServiceBrands()));
+  expect(usage.documents).toHaveBeenCalledTimes(1);
 });
 
 it('exposes one uncached database read per service brand request', async () => {

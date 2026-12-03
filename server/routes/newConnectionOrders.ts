@@ -7,7 +7,7 @@ import { verifyAuthToken, isCallerAdminAuthorized } from '../middleware/auth';
 import { orderCreateLimiter, newConnectionStatusLimiter, adminLimiter } from '../middleware/rateLimiter';
 import { bookingStatus, BookingError, confirmYoupiByAdmin, createBooking, paymentReviewQueue, startBookingCheckout, verifyBooking } from '../models/newConnectionOrders';
 import { providerEnabled } from '../newConnectionPaymentProviders';
-import { readNewConnectionCatalog } from '../models/newConnectionCatalog';
+import { readPublicConnectionSettings } from '../models/publicConnectionSettings';
 
 export const newConnectionOrdersRouter = Router();
 function failure(res: import('express').Response, error: unknown) {
@@ -15,7 +15,7 @@ function failure(res: import('express').Response, error: unknown) {
 }
 newConnectionOrdersRouter.get('/api/new-connection/config', newConnectionStatusLimiter, async (_req, res) => {
   res.setHeader('Cache-Control', 'no-store');
-  try { const data = await readNewConnectionCatalog(); res.json({ success: true, enabledProviders: data.settings.enabledProviders.filter(providerEnabled), testMode: process.env.RAZORPAY_KEY_ID?.startsWith('rzp_test_') === true, defaultProvider: data.settings.defaultProvider, advanceMode: data.settings.advanceMode, settings: data.settings }); } catch (e) { failure(res, e); }
+  try { const settings = await readPublicConnectionSettings(); res.json({ success: true, enabledProviders: settings.enabledProviders.filter(providerEnabled), testMode: process.env.RAZORPAY_KEY_ID?.startsWith('rzp_test_') === true, defaultProvider: settings.defaultProvider, advanceMode: settings.advanceMode, settings }); } catch (e) { failure(res, e); }
 });
 newConnectionOrdersRouter.use('/api/new-connection/orders', async (req, res, next) => {
   res.setHeader('Cache-Control', 'no-store');

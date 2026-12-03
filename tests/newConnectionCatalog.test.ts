@@ -15,8 +15,16 @@ const mockDb = vi.hoisted(() => ({
 vi.mock('../server/middleware/auth', () => ({ getAdminFirestore: () => mockDb }));
 vi.mock('../server/persistence', () => ({ readCollection: async (path: string) => [...store].filter(([key]) => key.startsWith(`${path}/`)).map(([key, value]) => ({ id: key.split('/')[1], ...value })) }));
 import { catalogIdentity, mutateCatalog, readNewConnectionCatalog, wipeSampleCatalog } from '../server/models/newConnectionCatalog';
+import { clearPublicConnectionSettings, readPublicConnectionSettings } from '../server/models/publicConnectionSettings';
 
-beforeEach(() => store.clear());
+beforeEach(() => { store.clear(); clearPublicConnectionSettings(); });
+
+it('invalidates public settings only after the settings mutation commits', async () => {
+  store.set('appSettings/newConnection', { terms: 'Before' });
+  expect((await readPublicConnectionSettings()).terms).toBe('Before');
+  await mutateCatalog('settings', { terms: 'After' });
+  expect((await readPublicConnectionSettings()).terms).toBe('After');
+});
 const channel = (name: string, isHD = false, isPay = false) => channelSchema.parse({ name, language: 'Tamil', genre: 'News', isHD, isPay });
 async function setup() {
   const brand = (await mutateCatalog('brands', { name: 'Brand', slug: 'brand' })).item;

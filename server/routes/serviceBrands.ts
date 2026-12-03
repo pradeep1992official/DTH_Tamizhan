@@ -1,11 +1,11 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { verifyAuthToken, isCallerAdminAuthorized } from '../middleware/auth';
-import { readServiceBrands, saveServiceBrands } from '../models/serviceBrands';
+import { readPublicServiceBrands, saveServiceBrands } from '../models/serviceBrands';
 export const serviceBrandsRouter = Router();
 serviceBrandsRouter.get('/api/service-brands', async (_req, res) => {
   res.setHeader('Cache-Control', 'no-store');
-  try { res.json({ success: true, brands: await readServiceBrands() }); }
+  try { res.json({ success: true, brands: await readPublicServiceBrands() }); }
   catch { res.status(503).json({ success: false, error: 'Brand settings could not be loaded. Please retry.' }); }
 });
 serviceBrandsRouter.post('/api/admin/service-brands', async (req, res) => {

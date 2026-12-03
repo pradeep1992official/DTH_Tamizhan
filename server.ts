@@ -6,7 +6,8 @@ import { newConnectionOrdersRouter } from './server/routes/newConnectionOrders';
 import { productionCsp, cspReport } from './server/securityHeaders';
 import { rechargeWebhookRouter, rechargeScheduleRouter } from './server/routes/rechargeRecovery';
 import { startRechargeRecoveryWorker } from './server/models/rechargeRecovery';
-import { checkPersistence, usesFirestore } from './server/persistence';
+import { usesFirestore } from './server/persistence';
+import { checkStartupPersistence } from './server/startupPersistence';
 import { brokenLinksRouter } from './server/routes/brokenLinks';
 import { dthLookupRouter } from './server/routes/dthLookup';
 import { pageHandler, globalErrorHandler } from './server/pages';
@@ -61,7 +62,7 @@ if (!usesFirestore()) initStoreFromDisk();
 const PORT = Number(process.env.PORT) || 3000;
 
 async function startServer() {
-  await checkPersistence();
+  await checkStartupPersistence();
   console.log(`[storage] ${usesFirestore() ? 'Firestore shared persistence' : 'Local development files'}`);
   const app = express();
   const httpServer = createServer(app);

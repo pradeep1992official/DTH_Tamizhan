@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { Timestamp } from 'firebase-admin/firestore';
 import { getAdminFirestore } from '../middleware/auth';
 import { readCollection } from '../persistence';
+import { clearPublicConnectionSettings } from './publicConnectionSettings';
 import { catalogCollections, catalogKinds, catalogSchemas, catalogSlug, monthlyPrice, packCounts, settingsSchema, type CatalogData, type CatalogKind, type Channel } from '../../src/lib/newConnectionCatalog';
 
 const lockPath = 'server_runtime/newConnectionCatalog';
@@ -31,7 +32,7 @@ function sameIdentity(kind: CatalogKind, a: any, b: any) {
 // transaction's document read supplies the conflict check; no standard queries.
 export async function mutateCatalog(kind: CatalogKind | 'settings', input: unknown, options: { id?: string; action?: 'save' | 'delete' | 'verify'; sample?: boolean; upsert?: boolean } = {}) {
   const db = getAdminFirestore();
-  return db.runTransaction(async tx => {
+  const result = await db.runTransaction(async tx => {
     let currentOptions = { ...options };
     const fence = db.doc(lockPath); await tx.get(fence);
     const data = await readNewConnectionCatalog();
@@ -85,6 +86,8 @@ export async function mutateCatalog(kind: CatalogKind | 'settings', input: unkno
     tx.set(fence, { updatedAt: now });
     return { item: value ? wire({ ...value, id: currentOptions.id }) : null, softDeleted };
   });
+  if (kind === 'settings') clearPublicConnectionSettings();
+  return result;
 }
 function restoreDates(value: any) {
   for (const key of ['updatedAt', 'priceLastVerifiedAt']) if (typeof value[key] === 'string') value[key] = Timestamp.fromDate(new Date(value[key]));

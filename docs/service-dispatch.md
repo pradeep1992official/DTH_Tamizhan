@@ -38,3 +38,5 @@ Local maintenance timers default off. Set `BACKGROUND_MAINTENANCE_ENABLED=true` 
 Manual-review notification events retain their status and skip ticket/Auth lookups. Deferred events skip those lookups until their next attempt. Provider failures retry after five minutes with the existing idempotency key; disabled service test emails are reconsidered after 24 hours, and daily email quota deferrals resume at the next UTC day.
 
 Deploy the maintenance indexes in firestore.indexes.json alongside the backend and wait for them to finish building. Verify scan consumption with Query Explain after the daily quota resets. Indexes and slower polling reduce future reads; they do not restore an already exhausted quota.
+
+At startup, Firestore quota exhaustion (gRPC code 8) logs a dependency-outage warning and allows the HTTP server to start. Database-backed routes still fail through their existing error handlers; this does not restore data access. Other storage errors, including credentials and permission failures, still abort startup. The health endpoint is HTTP liveness, not proof of database availability.
