@@ -36,3 +36,22 @@ it('does not accept or cache an unavailable postal lookup', async () => {
   await expect(lookupTechnicianPin('600098')).rejects.toMatchObject({ status: 503 });
   await expect(lookupTechnicianPin('600098')).rejects.toMatchObject({ status: 503 }); expect(fetcher).toHaveBeenCalledTimes(2);
 });
+
+it('shares concurrent PIN misses and isolates returned service areas', async () => {
+  const fetcher = vi.fn().mockResolvedValue(new Response(JSON.stringify([{ Status: 'Success', PostOffice: [{ District: 'Chennai', State: 'Tamil Nadu', Name: 'Office' }] }])));
+  vi.stubGlobal('fetch', fetcher);
+  const areas = await Promise.all(Array.from({ length: 100 }, () => lookupTechnicianPin('600097')));
+  expect(fetcher).toHaveBeenCalledOnce();
+  areas[0].postOffices.push('Changed');
+  expect(areas[1].postOffices).toEqual(['Office']);
+  expect((await lookupTechnicianPin('600097')).postOffices).toEqual(['Office']);
+});
+
+it('releases the pending PIN on failure so a later lookup can retry', async () => {
+  const fetcher = vi.fn().mockRejectedValue(new Error('Timeout'));
+  vi.stubGlobal('fetch', fetcher);
+  const results = await Promise.allSettled([lookupTechnicianPin('600096'), lookupTechnicianPin('600096')]);
+  expect(results.every(result => result.status === 'rejected')).toBe(true); expect(fetcher).toHaveBeenCalledOnce();
+  await expect(lookupTechnicianPin('600096')).rejects.toMatchObject({ status: 503 });
+  expect(fetcher).toHaveBeenCalledTimes(2);
+});

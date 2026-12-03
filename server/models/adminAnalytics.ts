@@ -6,6 +6,11 @@ import { collections, usesFirestore } from '../persistence';
 import { ordersForPayments } from './paymentPages';
 import { readPaymentLedger, type PaymentLedgerEntry } from './paymentLedger';
 import { openSupportTickets } from './adminAiData';
+import { ReadCache } from '../utils/readCache';
+interface AnalyticsSnapshot { payments: Map<string, PaymentLedgerEntry>; orders: RechargeOrder[]; asOf: string }
+// Report data only. Existing admin/tool authorization still runs per request.
+const snapshots = new ReadCache<AnalyticsSnapshot>(30_000, 4, 5000);
+export function clearAnalyticsSnapshots() { snapshots.clear(); }
 export function indiaToday(now = Date.now()) {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
 }
@@ -18,6 +23,10 @@ export function analyticsBounds(input: AnalyticsRange, now = Date.now()) {
 }
 async function source(range: AnalyticsRange, now: number) {
   const bounds = analyticsBounds(range, now);
+  const key = JSON.stringify([usesFirestore() ? 'firestore' : 'file', bounds.after, bounds.through]);
+  return snapshots.get(key, () => loadSource(bounds, now));
+}
+async function loadSource(bounds: ReturnType<typeof analyticsBounds>, now: number): Promise<AnalyticsSnapshot> {
   const payments = new Map<string, PaymentLedgerEntry>(); const orders = new Map<string, RechargeOrder>();
   let cursor: { time: string; id: string } | undefined;
   const local = usesFirestore() ? null : (await readPaymentLedger()).filter(row => row.createdAt <= bounds.through && (!bounds.after || row.createdAt > bounds.after))
@@ -32,7 +41,7 @@ async function source(range: AnalyticsRange, now: number) {
       const key = `${order.testMode === true}:${order.orderId}`;
       if (!orders.has(key)) orders.set(key, order);
     }
-    if (records.length <= 200) return { payments, orders: [...orders.values()] };
+    if (records.length <= 200) return { payments, orders: [...orders.values()], asOf: new Date(now).toISOString() };
     const last = visible.at(-1)!;
     cursor = { time: last.createdAt, id: last.id };
   }
@@ -59,11 +68,14 @@ const money = (amount: number) => new Intl.NumberFormat('en-IN', { style: 'curre
 export async function executeAnalyticsRead(tool: AdminDataTool, args: Record<string, unknown>, now = Date.now()): Promise<Record<string, unknown>> {
   if (tool === 'get_pending_refunds') {
     const tickets = await openSupportTickets('refund', 50);
-    return { returned: tickets.length, limited: tickets.length === 50, refunds: tickets.map(ticket => ({ ticketId: ticket.id, createdAt: ticket.createdAt, category: ticket.category, orderId: ticket.orderId || null })),
+    return { asOf: new Date(now).toISOString(), returned: tickets.length, limited: tickets.length === 50, refunds: tickets.map(ticket => ({ ticketId: ticket.id, createdAt: ticket.createdAt, category: ticket.category, orderId: ticket.orderId || null })),
       note: 'Open imported refund tickets only; returned is not a full-backlog count when limited.' };
   }
   const range: AnalyticsRange = tool === 'get_top_plans' ? { from: null, to: indiaToday(now) } : { from: args.from as string | null, to: args.to as string };
   const data = await source(range, now);
+  return { asOf: data.asOf, ...analyticsResult(tool, args, range, data) };
+}
+function analyticsResult(tool: AdminDataTool, args: Record<string, unknown>, range: AnalyticsRange, data: AnalyticsSnapshot): Record<string, unknown> {
   if (tool === 'get_total_orders') {
     const selected = data.orders.filter(order => args.status === 'all' || (args.status === 'processing' ? order.rechargeStatus === 'processing' : status(order) === args.status));
     return { totalOrders: selected.length, liveOrders: selected.filter(order => !order.testMode).length, testOrders: selected.filter(order => order.testMode).length, status: args.status };

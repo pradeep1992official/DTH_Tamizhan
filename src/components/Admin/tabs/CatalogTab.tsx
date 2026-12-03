@@ -1,4 +1,5 @@
 import { validityLabel } from '../../../lib/newConnectionDisplay';
+import { notifyCatalogChanged } from '../../../lib/catalogRefresh';
 import React, { useEffect, useMemo, useState } from 'react';
 import { catalogSchemas, catalogSlug, packBoxType, packPackageType, packageTypeLabel, settingsSchema, pricesStale, csvEncode, type CatalogData, type CatalogKind } from '../../../lib/newConnectionCatalog';
 import './catalog.css';
@@ -38,7 +39,9 @@ export function CatalogTab({ getAuthHeaders }: { getAuthHeaders: () => Promise<R
   const [report, setReport] = useState<{ row: number; name: string; error: string }[]>([]);
   async function api(path = '', payload?: unknown) {
     const response = await fetch(`/api/admin/catalog${path}`, { method: payload ? 'POST' : 'GET', headers: { ...await getAuthHeaders(), 'Content-Type': 'application/json' }, ...(payload ? { body: JSON.stringify(payload) } : {}) });
-    const result = await response.json(); if (!response.ok || !result.success) throw new Error(result.error || 'Catalog request failed'); return result;
+    const result = await response.json(); if (!response.ok || !result.success) throw new Error(result.error || 'Catalog request failed');
+    if (payload) notifyCatalogChanged('new_connection_catalog_updated');
+    return result;
   }
   async function refresh() { setData((await api()).catalog); }
   async function run(fn: () => Promise<void>) { setBusy(true); setError(''); setNotice(''); try { await fn(); } catch (e) { setError(e instanceof Error ? e.message : 'Operation failed'); } finally { setBusy(false); } }

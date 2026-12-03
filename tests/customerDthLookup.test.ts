@@ -15,6 +15,21 @@ import { customerDthLookup, rememberVerifiedCustomerLookup } from '../server/mod
 import { dthLookupRouter } from '../server/routes/dthLookup';
 import { customerLookupInput, lookupOperatorId } from '../src/lib/dthLookup';
 const input = { operator: 'airtel_dth' as const, subscriberId: '3012012012' };
+
+it('shares paid provider calls across normal and operator-detection modes', async () => {
+  f.provider.mockImplementation(async (_request: any, _provider: any, budget: any) => {
+    await budget();
+    return { success: false, mode: 'live', outcome: 'failed', charged: true, errorCode: 'account_not_found', details: null };
+  });
+  const [normal, detection] = await Promise.all([
+    customerDthLookup('shared-mode-user', input),
+    customerDthLookup('shared-mode-user', { ...input, detectOperator: true }),
+  ]);
+  expect(f.provider).toHaveBeenCalledTimes(5);
+  expect(f.provider.mock.calls.filter(call => call[0].operator === input.operator)).toHaveLength(1);
+  expect(normal).not.toHaveProperty('operatorMatches');
+  expect(detection.operatorMatches).toEqual([]); expect(detection.operatorCheckComplete).toBe(true);
+});
 it('checks every other brand after failure and offers a verified operator without extra calls after switching', async () => {
   f.provider.mockImplementation(async (request: any, _provider: any, budget: any) => {
     await budget?.();

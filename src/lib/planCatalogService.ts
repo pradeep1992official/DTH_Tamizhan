@@ -1,4 +1,5 @@
 import { clientRechargeEnabled } from './rechargeFeature';
+import { notifyCatalogChanged, subscribeCatalogRefresh } from './catalogRefresh';
 import { normalizeCatalogRecord, assertValidCatalogPack } from './catalog';
 import { PlanCatalogItem, PlanAuditLog, DthOperatorId, BrowsePlan, isSameDthOperatorGroup } from '../types';
 import { db, auth, isFirebaseConfigured, sanitizePayload } from './firebase';
@@ -989,16 +990,10 @@ function isSamePlanFamily(left: PlanCatalogItem, right: PlanCatalogItem): boolea
 
 export class PlanCatalogService {
   /**
-   * Realtime Live Subscription to Firestore (Single Source of Truth)
-   * Automatically synchronizes across all tabs and UI components via onSnapshot.
+   * Revalidate on focus, bounded intervals and same-browser catalog changes.
    */
   static subscribeToPlans(callback: (plans: PlanCatalogItem[]) => void, onError?: (err: Error) => void): Unsubscribe {
-    let active = true;
-    const refresh = () => { void this.getAllPlans().then(items => { if (active) callback(items); })
-      .catch(error => { if (active) onError?.(error instanceof Error ? error : new Error(String(error))); }); };
-    refresh();
-    if (typeof window !== 'undefined') window.addEventListener('plan_catalog_updated', refresh);
-    return () => { active = false; if (typeof window !== 'undefined') window.removeEventListener('plan_catalog_updated', refresh); };
+    return subscribeCatalogRefresh('plan_catalog_updated', () => this.getAllPlans(), callback, onError);
   }
 
   static getOfflineSeedCatalog(): PlanCatalogItem[] {
@@ -1134,7 +1129,7 @@ export class PlanCatalogService {
     });
 
     if (typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('plan_catalog_updated'));
+      notifyCatalogChanged('plan_catalog_updated');
     }
 
     return finalPlan;
@@ -1161,7 +1156,7 @@ export class PlanCatalogService {
         localStorage.setItem(LOCAL_STORAGE_AUDIT_KEY, JSON.stringify([result.audit, ...logs.filter(log => log.id !== result.audit.id)]));
       }
     } catch { /* Local display cache is optional; the server remains authoritative. */ }
-    if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('plan_catalog_updated'));
+    notifyCatalogChanged('plan_catalog_updated');
     return true;
   }
 

@@ -4,6 +4,11 @@ import type { Transaction } from 'firebase-admin/firestore';
 import { getAdminFirestore } from '../middleware/auth';
 import { rewardsSettingsSchema, referralMonth, referralCodePattern } from '../../src/lib/rewards';
 import { prepareWalletMovement } from './wallet';
+import { ReadCache } from '../utils/readCache';
+
+const displaySettings = new ReadCache<Awaited<ReturnType<typeof readRewardsSettings>>>(30_000, 1, 5000);
+export function clearPublicRewardsSettings() { displaySettings.clear(); }
+export function readPublicRewardsSettings() { return displaySettings.get('settings', readRewardsSettings); }
 
 export const rewardHash = (s: string) => createHash('sha256').update(s).digest('hex');
 export async function readRewardsSettings() {

@@ -6,6 +6,28 @@ import { lookupOperators } from '../../src/lib/dthLookup';
 // Short-lived, per-account memory cache. No customer lookup profiles are written to disk.
 const cache = new Map<string, { until: number; result: CustomerDthLookupResponse; response?: DthLookupResponse }>();
 const pending = new Map<string, Promise<CustomerDthLookupResponse>>();
+const providerPending = new Map<string, Promise<DthLookupResponse>>();
+const providerResponses = new Map<string, { until: number; response: DthLookupResponse }>();
+async function sharedProviderLookup(uid: string, input: DthLookupInput): Promise<DthLookupResponse> {
+  const key = documentKey(`${uid}:${input.operator}:${input.subscriberId}`);
+  const previous = cache.get(key);
+  if (previous && previous.until > Date.now() && previous.response) return previous.response;
+  for (const [id, entry] of providerResponses) if (entry.until <= Date.now()) providerResponses.delete(id);
+  const recent = providerResponses.get(key);
+  if (recent) return recent.response;
+  let request = providerPending.get(key);
+  if (!request) {
+    request = Promise.resolve().then(() => lookupDth(input, 'auto', () => reserveBudget(uid)));
+    providerPending.set(key, request);
+  }
+  try {
+    const response = await request;
+    if (providerResponses.size >= 1000) providerResponses.delete(providerResponses.keys().next().value!);
+    providerResponses.set(key, { until: Date.now() + (response.success ? 5 * 60_000 : 60_000), response });
+    return response;
+  }
+  finally { if (providerPending.get(key) === request) providerPending.delete(key); }
+}
 const allowedFields = ['name', 'balance', 'plan', 'monthly_amount', 'next_recharge_date', 'last_recharge_date', 'last_recharge_amount', 'switch_off_date', 'status'];
 export class LookupLimitError extends Error {}
 function publicDetails(response: DthLookupResponse) {
@@ -43,8 +65,7 @@ export async function customerDthLookup(uid: string, input: Pick<DthLookupInput,
   if (running) return running;
   const job = (async () => {
     const providerInput = { operator: input.operator, subscriberId: input.subscriberId, mode: 'live' as const, consent: true };
-    const previous = cache.get(baseKey);
-    const response = previous && previous.until > Date.now() && previous.response ? previous.response : await lookupDth(providerInput, 'auto', () => reserveBudget(uid));
+    const response = await sharedProviderLookup(uid, providerInput);
     const details = publicDetails(response);
     const result: CustomerDthLookupResponse = {
       success: response.success, details, cached: false, checkedAt: new Date().toISOString(),
@@ -59,7 +80,7 @@ export async function customerDthLookup(uid: string, input: Pick<DthLookupInput,
         const existing = cache.get(documentKey(`${uid}:${operator}:${input.subscriberId}`));
         if (existing?.result.success && existing.until > Date.now()) return { operator, found: true, complete: true };
         const otherInput = { ...providerInput, operator };
-        const other = await lookupDth(otherInput, 'auto', () => reserveBudget(uid));
+        const other = await sharedProviderLookup(uid, otherInput);
         const returnedId = other.details?.customer_id?.replace(/[\s-]/g, '');
         const found = other.success && !!other.details && (!returnedId || returnedId === input.subscriberId);
         if (found) rememberVerifiedCustomerLookup(uid, otherInput, other);

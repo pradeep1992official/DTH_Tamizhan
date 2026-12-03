@@ -3,7 +3,7 @@ import { forwardAsyncErrors } from '../asyncRoutes';
 import { z } from 'zod';
 import { getAdminFirestore, isCallerAdminAuthorized, verifyAuthToken } from '../middleware/auth';
 import { orderCreateLimiter, adminLimiter } from '../middleware/rateLimiter';
-import { applyReferral, ensureReferralCode, readRewardsSettings, prepareReferralReward } from '../models/rewards';
+import { applyReferral, ensureReferralCode, readRewardsSettings, readPublicRewardsSettings, clearPublicRewardsSettings, prepareReferralReward } from '../models/rewards';
 import { rewardsSettingsSchema } from '../../src/lib/rewards';
 import { queryRecords } from '../queries';
 import { collections, paymentKey } from '../persistence';
@@ -13,7 +13,7 @@ import { getWallet, prepareWalletMovement } from '../models/wallet';
 export const rewardsRouter = Router();
 rewardsRouter.get('/api/rewards/settings', async (_req, res) => {
   res.setHeader('Cache-Control', 'no-store');
-  try { res.json({ success: true, settings: await readRewardsSettings() }); } catch { res.status(503).json({ success: false, error: 'Rewards are temporarily unavailable.' }); }
+  try { res.json({ success: true, settings: await readPublicRewardsSettings() }); } catch { res.status(503).json({ success: false, error: 'Rewards are temporarily unavailable.' }); }
 });
 rewardsRouter.use('/api/referrals', orderCreateLimiter, async (req, res, next) => {
   res.setHeader('Cache-Control', 'no-store'); const caller = await verifyAuthToken(req);
@@ -56,6 +56,7 @@ rewardsRouter.post('/api/admin/rewards/settings', async (req, res) => {
       const at = new Date().toISOString(); tx.set(ref, { settings, updatedAt: at, by: res.locals.rewardActor });
       tx.create(db.collection('server_rewards_audit').doc(), { previous: previous.data()?.settings ?? null, settings, by: res.locals.rewardActor, at });
     });
+    clearPublicRewardsSettings();
     res.json({ success: true, settings });
   } catch { res.status(400).json({ success: false, error: 'Check the reward amounts and retry.' }); }
 });

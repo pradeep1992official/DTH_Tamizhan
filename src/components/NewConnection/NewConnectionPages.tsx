@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { subscribeCatalogRefresh } from '../../lib/catalogRefresh';
 import { Link, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { packBoxType, packPackageType } from '../../lib/newConnectionCatalog';
 import { packDisplayName, packageCardLabel, validityLabel } from '../../lib/newConnectionDisplay';
@@ -58,7 +59,11 @@ export function PackChannels({ items, lang }: { items: VisiblePack[]; lang: Lang
 export function NewConnectionPages({ currentLang: lang, user = null, onOpenAuth = () => {} }: { currentLang: Language; user?: UserProfile | null; onOpenAuth?: () => void }) {
   const t = translations[lang]; const location = useLocation(); const [data, setData] = useState<CatalogData | null>(null); const [error, setError] = useState(false); const [attempt, setAttempt] = useState(0);
   const [selected, setSelected] = useState<PackSelection[]>(() => parseCompare(location.search)); const [limit, setLimit] = useState(false);
-  useEffect(() => { let cancelled = false; setError(false); loadPublicCatalog().then(catalog => { if (!cancelled) setData(catalog); }).catch(() => { if (!cancelled) setError(true); }); return () => { cancelled = true; }; }, [attempt, location.pathname]);
+  useEffect(() => {
+    setError(false);
+    return subscribeCatalogRefresh('new_connection_catalog_updated', force => loadPublicCatalog(force),
+      catalog => { setData(catalog); setError(false); }, () => setError(true));
+  }, [attempt, location.pathname]);
   const items = useMemo(() => data ? visibleCatalog(data) : [], [data]);
   const toggle = (item: VisiblePack, validity: number) => {
     if (selected.some(s => s.id === item.pack.id)) { setSelected(s => s.filter(v => v.id !== item.pack.id)); setLimit(false); }

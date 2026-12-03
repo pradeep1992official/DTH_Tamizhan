@@ -38,3 +38,16 @@ it('rejects malformed session data and unsuccessful server responses', async () 
   await expect(loadPublicCatalog()).rejects.toThrow('Catalog is unavailable');
   expect((await loadPublicCatalog()).brands).toEqual([]); expect(f.fetch).toHaveBeenCalledTimes(2);
 });
+
+it('does not let a slow old request overwrite a forced refresh in memory or storage', async () => {
+  let finish!: (value: unknown) => void;
+  f.fetch.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  const { loadPublicCatalog } = await import('../src/lib/newConnectionPublicCatalog');
+  const old = loadPublicCatalog();
+  f.fetch.mockResolvedValueOnce({ ok: true, json: async () => ({ success: true, catalog: { ...empty(), settings: { terms: 'New' } } }) });
+  expect((await loadPublicCatalog(true)).settings.terms).toBe('New');
+  finish({ ok: true, json: async () => ({ success: true, catalog: { ...empty(), settings: { terms: 'Old' } } }) });
+  await old;
+  expect((await loadPublicCatalog()).settings.terms).toBe('New');
+  expect(f.setItem).toHaveBeenCalledOnce();
+});
