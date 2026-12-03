@@ -163,7 +163,19 @@ export async function prepareAssistantRecharge(req: Request, res: Response): Pro
       boxName ? boxes.filter(box => normalized(box.nickname) === normalized(boxName)) : boxes.length === 1 ? boxes : [];
     const choices = (list: DthConnection[]) => list.map(box => ({ id: box.id, nickname: box.nickname, operatorName: box.operatorName, lastFour: box.smartCardNumber.slice(-4) }));
     if (matches.length !== 1) { res.json({ success: true, source, state: 'choose_box', boxes: choices(matches.length ? matches : boxes), intent }); return; }
-    const box = matches[0];
+    let box = matches[0];
+    // Cached lists are for conversation/selection only. Before recommending a
+    // payment, re-read the selected saved document and verify current ownership.
+    if ((amount !== undefined || intent.months && intent.quality) && boxes.some(saved => saved.id === box.id)) {
+      stage = 'selected_box';
+      const snapshot = await getAdminFirestore().collection('dth_connections').doc(box.id).get();
+      const current = snapshot.exists ? snapshot.data() : undefined;
+      if (!current || current.user_id !== account.uid || subscriberId && current.smartCardNumber !== subscriberId) {
+        boxCache.clear();
+        res.json({ success: true, source, state: 'choose_box', boxes: [], intent }); return;
+      }
+      box = { ...current, id: box.id } as DthConnection;
+    }
     if (intent.company && intent.company !== box.operator) { res.json({ success: true, source, state: 'operator_mismatch', intent, box: choices([box])[0] }); return; }
     if (subscriberError(box.operator, box.smartCardNumber)) { res.json({ success: true, state: 'invalid_box' }); return; }
     const operator = operators.find(op => op.id === box.operator);

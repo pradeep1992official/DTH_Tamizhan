@@ -299,7 +299,11 @@ export function MainApp() {
   // Persist Connections
   useEffect(() => {
     if (!user?.uid || connectionOwner !== user.uid) return;
-    localStorage.setItem(connectionCacheKey(user.uid), JSON.stringify(ownedConnections(storedConnections, user.uid)));
+    try {
+      localStorage.setItem(connectionCacheKey(user.uid), JSON.stringify(ownedConnections(storedConnections, user.uid)));
+    } catch {
+      // Browser persistence is optional; the current React state stays usable.
+    }
   }, [storedConnections, connectionOwner, user?.uid]);
 
   const handleAuthSuccess = () => {

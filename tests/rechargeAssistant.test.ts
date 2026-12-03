@@ -7,7 +7,11 @@ const f = vi.hoisted(() => ({ account: { uid: 'owner' } as any, extract: vi.fn()
 vi.mock('../server/utils/assistantUnderstanding', () => ({ understandAssistantRequest: f.understand }));
 vi.mock('../server/models/assistantHistory', () => ({ assistantHistory: f.history }));
 vi.mock('../server/middleware/auth', () => ({ verifyAuthToken: async () => f.account,
-  getAdminFirestore: () => ({ collection: () => ({ where: (_field: string, _op: string, uid: string) => {
+  getAdminFirestore: () => ({ collection: () => ({ doc: (id: string) => ({ get: async () => {
+    if (f.storageError) throw f.storageError;
+    const box = f.boxes.find(box => box.id === id);
+    return { exists: !!box, data: () => box ? structuredClone(box) : undefined };
+  } }), where: (_field: string, _op: string, uid: string) => {
     expect(uid).toBe('owner'); return { get: async () => { f.boxReads++; if (f.storageError) throw f.storageError; return { docs: f.boxes.map(box => ({ id: box.id, data: () => box })) }; } };
   } }) }) }));
 vi.mock('../server/models/planModel', () => ({ planModel: { getAll: async () => f.plans, getForOperator: async (operator: string) => f.plans.filter(plan => plan.operator === operator) } }));
@@ -69,6 +73,38 @@ it('prepares only real matching catalog packs and waits for payment', async () =
   f.plans.push({ ...f.plans[0], id: 'sd', pack_type: 'SD' }, { ...f.plans[0], id: 'bad', amount: -1 });
   const res = await request(); expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ state: 'awaiting_payment',
     box: expect.objectContaining({ id: 'hall' }), plans: [expect.objectContaining({ id: 'hd6', amount: 1396 })] }));
+});
+
+it('uses updated subscriber details even when the saved-box list is cached', async () => {
+  await request();
+  f.boxes[0].smartCardNumber = '3098765432';
+  const res = await request();
+  expect(f.boxReads).toBe(1);
+  expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ state: 'awaiting_payment',
+    box: expect.objectContaining({ smartCardNumber: '3098765432' }) }));
+});
+
+it.each(['Recharge 6 month HD for hall box', 'Recharge Hall box for 279 rupees'])('does not recommend payment for a deleted cached box: %s', async message => {
+  await request();
+  f.boxes = [];
+  const res = await request({ messages: [message], connectionId: 'hall' });
+  expect(f.boxReads).toBe(1);
+  expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ state: 'choose_box', boxes: [] }));
+});
+
+it('rechecks ownership before using a cached selection for payment', async () => {
+  await request();
+  f.boxes[0].user_id = 'someone-else';
+  const res = await request();
+  expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ state: 'choose_box', boxes: [] }));
+});
+
+it('does not fall back to cached box details when the fresh read fails', async () => {
+  await request();
+  f.storageError = new Error('Fresh read unavailable');
+  const res = await request();
+  expect(res.status).toHaveBeenCalledWith(503);
+  expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: false, code: 'assistant_unavailable' }));
 });
 it('never resolves another customer’s box even with an explicit ID', async () => {
   f.boxes.push({ ...f.boxes[0], id: 'other', user_id: 'other' });
