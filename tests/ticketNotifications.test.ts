@@ -2,7 +2,7 @@ import { beforeEach, afterEach, expect, it, vi } from 'vitest';
 
 const f = vi.hoisted(() => ({
   events: new Map<string, any>(), records: new Map<string, any>(), queries: 0,
-  user: vi.fn(), send: vi.fn(),
+  user: vi.fn(), send: vi.fn(), ticketReads: 0,
 }));
 vi.mock('firebase-admin/auth', () => ({ getAuth: () => ({ getUser: f.user }) }));
 vi.mock('firebase-admin/firestore', () => ({ FieldPath: { documentId: () => '__name__' } }));
@@ -12,7 +12,7 @@ vi.mock('../server/persistence', () => ({ documentKey: (key: string) => key }));
 vi.mock('../server/middleware/auth', () => {
   const ref = (collection: string, id: string) => ({
     id, collection,
-    get: async () => ({ data: () => collection === 'server_ticket_events' ? f.events.get(id) : f.records.get(`${collection}/${id}`) }),
+    get: async () => { if (collection === 'tickets') f.ticketReads++; return { data: () => collection === 'server_ticket_events' ? f.events.get(id) : f.records.get(`${collection}/${id}`) }; },
     update: async (value: any) => Object.assign(f.events.get(id), value),
   });
   const snapshot = (id: string, value: any) => ({ id, ref: ref('server_ticket_events', id), data: () => ({ ...value }) });
@@ -52,7 +52,7 @@ import { processTicketNotifications } from '../server/models/ticketNotifications
 import { ticketSchema } from '../src/lib/tickets';
 
 beforeEach(() => {
-  vi.clearAllMocks(); f.events.clear(); f.records.clear(); f.queries = 0;
+  vi.clearAllMocks(); f.events.clear(); f.records.clear(); f.queries = 0; f.ticketReads = 0;
   f.user.mockImplementation(async (uid: string) => uid === 'deliverable'
     ? { email: 'customer@example.com', emailVerified: true }
     : uid === 'unverified' ? { email: 'unverified@example.com', emailVerified: false } : { emailVerified: false });
@@ -107,4 +107,11 @@ it('retains the review eligibility check for a verified recipient', async () => 
   expect(await processTicketNotifications()).toBe(0);
   expect(f.events.get('review')).toMatchObject({ processed: false, status: 'review' });
   expect(f.send).not.toHaveBeenCalled();
+  expect(f.ticketReads).toBe(0);
+});
+
+it('does not reload tickets or Auth for events waiting for a retry', async () => {
+  add('deferred', 'deliverable', new Date().toISOString(), { nextAttemptAt: Date.now() + 60_000 });
+  await processTicketNotifications();
+  expect(f.ticketReads).toBe(0); expect(f.user).not.toHaveBeenCalled(); expect(f.send).not.toHaveBeenCalled();
 });

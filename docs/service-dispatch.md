@@ -13,7 +13,7 @@
 
 ## Deployment prerequisites
 
-`server.ts` runs dispatch maintenance every 15 seconds while the process is alive. The authenticated existing endpoint `POST /api/internal/tickets/run` also runs it. **Schedule that endpoint once per minute in Cloud Scheduler for reliable operation when Cloud Run is scaled to zero or no browser is open.** The alert therefore runs around 20 minutes, plus scheduler/worker latency.
+The authenticated endpoint `POST /api/internal/tickets/run` owns unified dispatch and notification maintenance. **Schedule that endpoint once per minute in Cloud Scheduler for reliable operation when Cloud Run is scaled to zero or no browser is open.** When `TICKET_SCHEDULER_SECRET` is configured, production server timers default off. Without a scheduler secret, long-running production servers use an in-process fallback. The alert therefore runs around 20 minutes, plus scheduler/worker latency.
 
 Use a strong `TICKET_SCHEDULER_SECRET` as the endpoint's Bearer token. Never put it in client code or a checked-in scheduler configuration. Configure the scheduler request after deploying this backend, using the existing secret through your deployment secret handling. Do not rely on a browser tab or an in-process timer alone in production.
 
@@ -28,3 +28,13 @@ New server-only collections: `server_service_dispatch_events`, `server_technicia
 In **Technician jobs → Raise request**, choose **New / walk-in customer** for someone who has not signed up. Name, mobile number, PIN, address, brand, subscriber ID and issue are required; email and a Firebase Auth account are not required. These requests use the admin fee waiver and enter the existing dispatch, acceptance, cancellation, push and timeout flow.
 
 Walk-in records use a private, server-generated request owner ID, stable across retries of the same admin request. No Firebase Auth account is created, and a later signup is not automatically linked using an unverified phone number. The ticket and service record explicitly mark the customer as walk-in. Track the request in admin; customer email notifications are skipped. Use **Existing account** to link a registered email or UID, including when payment is required.
+
+## Read quota protection
+
+Unified maintenance checks dispatch and new-connection notifications once per minute. Unpaid expiry, missing receipts, automatic refunds and ticket emails are recovered every five minutes; recovery can therefore add up to five minutes of latency. Payment confirmation and manual actions keep their existing behavior. A shared renewable storage lease prevents concurrent maintenance across server instances, and a durable checkpoint suppresses duplicate successful calls within 55 seconds. Failed stages do not advance the recovery checkpoint.
+
+Local maintenance timers default off. Set `BACKGROUND_MAINTENANCE_ENABLED=true` to opt in, preferably against a separate test database, or for a long-running fallback server. With a scheduler secret configured, verify that the scheduler is enabled; setting a secret alone does not schedule work. The fallback backs off quota errors from 15 minutes to one hour. Separate receipt-email and recharge-payment recovery workers retain their existing schedules. Scheduler retries still incur lease/checkpoint reads, but do not repeat queue work within the successful-run window.
+
+Manual-review notification events retain their status and skip ticket/Auth lookups. Deferred events skip those lookups until their next attempt. Provider failures retry after five minutes with the existing idempotency key; disabled service test emails are reconsidered after 24 hours, and daily email quota deferrals resume at the next UTC day.
+
+Deploy the maintenance indexes in firestore.indexes.json alongside the backend and wait for them to finish building. Verify scan consumption with Query Explain after the daily quota resets. Indexes and slower polling reduce future reads; they do not restore an already exhausted quota.
