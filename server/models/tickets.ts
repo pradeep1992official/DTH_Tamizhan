@@ -41,6 +41,7 @@ export async function createTicket(uid: string, input: unknown, now = new Date()
     const paid = value.type === 'service_request';
     const status = paid ? 'pending_payment' : 'open';
     const ticket = ticketSchema.parse({ ...value, id: ref.id, uid,
+      ...(actor?.role === 'admin' && actor.customerType === 'walk_in' ? { customerType: 'walk_in' } : {}),
       ticketNo: `${paid ? 'SRQ' : 'SUP'}-${String(sequence).padStart(4, '0')}`,
       status, statusHistory: [{ status, timestamp, by: uid }], companyRefNo: '', adminNotes: '',
       payment: { required: paid, amount: paid ? 50 : 0, status: paid ? 'pending' : 'not_required',

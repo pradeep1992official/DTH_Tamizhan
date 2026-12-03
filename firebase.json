@@ -1,4 +1,5 @@
 {
+  "functions": [{ "source": "functions", "codebase": "technician-push", "ignore": ["node_modules", ".git", "*.log"] }],
   "hosting": {
     "public": "dist",
     "ignore": [
@@ -9,6 +10,7 @@
       "**/*.cjs",
       "**/*.map"
     ],
+    "headers": [{ "source": "/sw.js", "headers": [{ "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }, { "key": "Service-Worker-Allowed", "value": "/" }] }],
     "rewrites": [
       {
         "source": "/api/**",

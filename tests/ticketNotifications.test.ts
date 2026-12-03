@@ -73,6 +73,13 @@ function add(id: string, uid: string, createdAt: string, extra = {}) {
   }));
 }
 
+it('skips walk-in customer emails without looking for a nonexistent Auth account', async () => {
+  add('walk-in', 'walkin_private', new Date().toISOString());
+  f.records.get('tickets/walk-in').customerType = 'walk_in';
+  await processTicketNotifications();
+  expect(f.events.get('walk-in')).toMatchObject({ processed: true, skipped: 'walk_in_no_account' });
+  expect(f.user).not.toHaveBeenCalled(); expect(f.send).not.toHaveBeenCalled();
+});
 it('drains more than 25 undeliverable events and sends an older deliverable event', async () => {
   for (let i = 0; i < 30; i++) add(`new-${i}`, i % 2 ? 'unverified' : 'missing', '2026-11-25T10:00:00Z');
   add('older', 'deliverable', '2026-11-24T10:00:00Z');

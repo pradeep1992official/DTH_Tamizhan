@@ -14,7 +14,7 @@ export const serviceRequestRecordSchema = z.object({
   acceptedBy: z.string().optional(), acceptedAt: z.string().datetime().optional(),
   acceptedTechnician: z.object({ uid: z.string(), name: z.string(), phone: z.string() }).optional(),
   pinCode: pinCodeSchema, issue: z.object({ category: z.string(), description: z.string() }),
-  customer: z.object({ uid: z.string().min(1), name: z.string(), phone: phoneSchema }),
+  customer: z.object({ uid: z.string().min(1), name: z.string(), phone: phoneSchema, type: z.literal('walk_in').optional() }),
   type: z.enum(['dth_service', 'service_request']), brand: z.string(), subscriberId: z.string(), fullAddress: z.string(),
   raisedBy: z.object({ uid: z.string().min(1), role: z.enum(['customer', 'admin']) }),
   createdAt: z.string().datetime(), updatedAt: z.string().datetime(),

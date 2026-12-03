@@ -38,7 +38,9 @@ describe('page-specific metadata and icons (QA-19 / QA-20)', () => {
     for (const path of ['favicon.ico', 'favicon.png', 'apple-touch-icon.png', 'site.webmanifest']) { expect(html).toContain('/' + path); expect(fs.existsSync('public/' + path)).toBe(true); }
     const ico = fs.readFileSync('public/favicon.ico'); expect(ico.readUInt16LE(2)).toBe(1); expect(ico.readUInt16LE(4)).toBe(3);
     const manifest = JSON.parse(fs.readFileSync('public/site.webmanifest', 'utf8'));
-    expect(manifest.start_url).toBe('/recharge');
+    expect(manifest.start_url).toBe('/technician/jobs');
+    expect(manifest.id).toBe('/');
+    expect(manifest.display).toBe('standalone');
     for (const icon of manifest.icons) {
       const png = fs.readFileSync('public' + icon.src);
       expect(`${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`).toBe(icon.sizes);

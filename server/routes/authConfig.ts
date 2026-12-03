@@ -2,6 +2,11 @@ import { rechargeEnabled } from '../rechargeFeature';
 import { Router } from 'express';
 import firebaseConfig from '../../firebase-applet-config.json';
 export const authConfigRouter = Router();
+authConfigRouter.get('/api/push/config', (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const key = process.env.FIREBASE_MESSAGING_VAPID_KEY || '';
+  res.json({ vapidKey: /^[A-Za-z0-9_-]{80,100}$/.test(key) ? key : null });
+});
 authConfigRouter.get('/api/auth/config', (_req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   res.json({ rechargeEnabled: rechargeEnabled(), phoneEnabled: process.env.FIREBASE_PHONE_AUTH_ENABLED === 'true' });

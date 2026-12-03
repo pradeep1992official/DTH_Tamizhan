@@ -27,6 +27,7 @@ export type TicketInput = z.input<typeof ticketInputSchema>;
 export const ticketSchema = z.object({
   id: z.string(), ticketNo: z.string().regex(/^(SUP|SRQ)-\d{4,}$/), type: z.enum(['support', 'dth_service', 'service_request']), helpRoute: z.enum(['free', 'dth_service']).optional(),
   uid: z.string().min(1), name: z.string(), phone: phoneSchema, state: z.string(), brand: z.string(), subscriberId: z.string(),
+  customerType: z.literal('walk_in').optional(),
   fullAddress: z.string().max(500).optional(),
   pinCode: z.string().max(6).optional(),
   issueCategory: z.string(), description: z.string().max(1000), orderId: z.string().optional(),

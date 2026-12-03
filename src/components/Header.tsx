@@ -1,3 +1,4 @@
+import { InstallApp } from './InstallApp';
 import { clientRechargeEnabled } from '../lib/rechargeFeature';
 import { Link } from 'react-router-dom';
 import { WhatsappLogo, House, Lightning, SquaresFour, Television, Lifebuoy, Translate } from '@phosphor-icons/react';
@@ -176,6 +177,7 @@ export const Header: React.FC<HeaderProps> = ({
             <span aria-hidden="true">|</span>
             <button type="button" lang="en" aria-pressed={currentLang === 'en'} onClick={() => onLanguageChange('en')}>EN</button>
           </div>
+          <InstallApp lang={currentLang} />
           <div className="relative">
             <button
               id="profile-dropdown-trigger-btn"

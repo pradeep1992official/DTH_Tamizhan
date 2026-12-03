@@ -3,7 +3,7 @@ import { getAdminFirestore } from '../middleware/auth';
 import { pinCodeSchema, savedPinCode, type Ticket } from '../../src/lib/tickets';
 import { serviceRequestRecordSchema } from '../../src/lib/serviceRequestRecords';
 
-export type RequestActor = { uid: string; role: 'customer' | 'admin'; waiveFee?: boolean };
+export type RequestActor = { uid: string; role: 'customer' | 'admin'; waiveFee?: boolean; customerType?: 'walk_in' };
 // Admin-only projection, including a lookup for jobs accepted before snapshots existed.
 export async function acceptedTechnicianDetails(record: { status: string; acceptedBy?: string; acceptedTechnician?: { uid: string; name: string; phone: string } }) {
   if (record.status === 'requested' || !record.acceptedBy) return undefined;
@@ -17,7 +17,7 @@ export function buildServiceRequestRecord(ticket: Ticket, actor: RequestActor = 
   if (ticket.type === 'support' || !pinCodeSchema.safeParse(pinCode).success) return null;
   return serviceRequestRecordSchema.parse({ id: ticket.id, ticketId: ticket.id, ticketNo: ticket.ticketNo, status: 'requested', pinCode,
     issue: { category: ticket.issueCategory, description: ticket.description },
-    customer: { uid: ticket.uid, name: ticket.name, phone: ticket.phone }, type: ticket.type,
+    customer: { uid: ticket.uid, name: ticket.name, phone: ticket.phone, ...(ticket.customerType === 'walk_in' ? { type: 'walk_in' } : {}) }, type: ticket.type,
     brand: ticket.brand, subscriberId: ticket.subscriberId, fullAddress: ticket.fullAddress ?? '', raisedBy: { uid: actor.uid, role: actor.role },
     ...(actor.role === 'admin' && actor.waiveFee ? { feeWaiver: { by: actor.uid, reason: 'Admin-raised complimentary service request', at: ticket.createdAt } } : {}),
     createdAt: ticket.createdAt, updatedAt: ticket.updatedAt });

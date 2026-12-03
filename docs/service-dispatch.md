@@ -19,6 +19,12 @@ Use a strong `TICKET_SCHEDULER_SECRET` as the endpoint's Bearer token. Never put
 
 Brevo must be enabled with its verified sender, key and daily allowance. Email work uses leases, a stable provider idempotency key, and a bounded retry window. Ambiguous old attempts become `review`; the persistent admin operator queue remains the source of truth. Notifications may be delayed by provider failures or quota limits.
 
-The pre-existing service checkout remains Razorpay **test-key-only**. This change does not enable live service payments, change the refund amount, deploy the backend, create a scheduler, or send test messages from automated tests. A live service-payment rollout is a separate release step.
+Service checkout supports configured Razorpay test or live keys; production live ₹50 payments were enabled separately. The maintenance scheduler and FCM job-push function are deployed. Automated tests use mocks and do not charge customers or send production job alerts.
 
 New server-only collections: `server_service_dispatch_events`, `server_technician_job_notifications`, `server_service_operator_alerts`; existing default-deny Firestore rules keep them inaccessible to direct client SDK calls. All access uses authenticated backend routes.
+
+## Admin walk-in requests
+
+In **Technician jobs → Raise request**, choose **New / walk-in customer** for someone who has not signed up. Name, mobile number, PIN, address, brand, subscriber ID and issue are required; email and a Firebase Auth account are not required. These requests use the admin fee waiver and enter the existing dispatch, acceptance, cancellation, push and timeout flow.
+
+Walk-in records use a private, server-generated request owner ID, stable across retries of the same admin request. No Firebase Auth account is created, and a later signup is not automatically linked using an unverified phone number. The ticket and service record explicitly mark the customer as walk-in. Track the request in admin; customer email notifications are skipped. Use **Existing account** to link a registered email or UID, including when payment is required.

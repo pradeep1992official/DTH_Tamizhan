@@ -14,6 +14,7 @@ import { technicianJobs, acceptTechnicianJob, updateTechnicianJob, technicianEli
 import { dispatchEligibleTicket } from '../models/serviceDispatch';
 import { parsePage } from '../models/paymentPages';
 import { readTechnicianAsset } from '../technicianAssetDownload';
+import { saveTechnicianPush } from '../models/technicianPush';
 
 export const techniciansRouter = Router();
 const postalLookupLimiter = rateLimit({ windowMs: 60000, limit: 120, standardHeaders: true, legacyHeaders: false, message: { success: false, error: 'Too many postal lookups. Please wait a minute and retry.' } });
@@ -57,6 +58,12 @@ techniciansRouter.get('/api/technician/job-notifications', postalLookupLimiter, 
 });
 techniciansRouter.post('/api/technician/jobs/:id/status', orderCreateLimiter, async (req, res) => {
   try { const id = z.string().regex(/^[\w-]{1,128}$/).parse(req.params.id); res.json({ success: true, job: await updateTechnicianJob(res.locals.technicianUid, id, req.body) }); } catch (error) { failure(res, error); }
+});
+techniciansRouter.post('/api/technician/push', orderCreateLimiter, async (req, res) => {
+  try { await saveTechnicianPush(res.locals.technicianUid, req.body); res.json({ success: true }); } catch (error) { failure(res, error); }
+});
+techniciansRouter.delete('/api/technician/push', orderCreateLimiter, async (req, res) => {
+  try { await saveTechnicianPush(res.locals.technicianUid, req.body, true); res.json({ success: true }); } catch (error) { failure(res, error); }
 });
 techniciansRouter.post('/api/technician/jobs/:id/accept', orderCreateLimiter, async (req, res) => {
   try {

@@ -60,7 +60,7 @@ it('redirects disabled routes/deep links and sends existing-payment returns to o
 it('discovery and the manifest advertise only enabled offerings', async () => {
   expect(sitemapPaths(false)).not.toContain('/recharge'); const sitemap = await (await fetch(base + '/sitemap.xml')).text(); expect(sitemap).toContain('/new-connection'); expect(sitemap).not.toMatch(/\/recharge|\/plans|\/connections/);
   const robots = await (await fetch(base + '/robots.txt')).text(); expect(robots).toContain('Disallow: /recharge'); expect(robots).toContain('/sitemap.xml');
-  expect((await (await fetch(base + '/site.webmanifest')).json()).start_url).toBe('/new-connection'); vi.stubEnv('RECHARGE_ENABLED', 'true'); expect(sitemapPaths(true)).toContain('/recharge'); expect((await (await fetch(base + '/site.webmanifest')).json()).start_url).toBe('/recharge');
+  expect((await (await fetch(base + '/site.webmanifest')).json()).start_url).toBe('/new-connection'); vi.stubEnv('RECHARGE_ENABLED', 'true'); expect(sitemapPaths(true)).toContain('/recharge'); expect((await (await fetch(base + '/site.webmanifest')).json()).start_url).toBe('/technician/jobs');
 });
 it('keeps signed Razorpay and YouPI new-connection dispatch active, while rejecting forged signatures', async () => {
   const razorpay = JSON.stringify({ event: 'payment.captured', payload: { order: { entity: { id: 'order_nc', notes: { purpose: 'new_connection' } } } } });

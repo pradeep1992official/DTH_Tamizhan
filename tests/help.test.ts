@@ -140,3 +140,11 @@ it('does not let a fee-waived admin request be upgraded into a paid checkout', a
   expect(f.records.get(`server_service_requests/${ticket.id}`).dispatchReady).toBe(true);
   await expect(upgradeHelpTicket('owner', ticket.id, { acceptedTerms: true, brand: request.brand, subscriberId: request.subscriberId })).rejects.toThrow('No payment is required');
 });
+it('stores walk-in ownership and dispatches through the normal waived job queue once', async () => {
+  const actor = { uid: 'admin', role: 'admin' as const, waiveFee: true, customerType: 'walk_in' as const };
+  const first = await createHelpTicket('walkin_private', request, 'New Customer', actor);
+  const repeated = await createHelpTicket('walkin_private', request, 'New Customer', actor);
+  expect(first.customerType).toBe('walk_in'); expect(repeated.id).toBe(first.id);
+  expect(f.records.get(`server_service_requests/${first.id}`)).toMatchObject({ dispatchReady: true, customer: { type: 'walk_in', name: 'New Customer', phone: request.phone }, feeWaiver: { by: 'admin' } });
+  expect([...f.records.keys()].filter(key => key.startsWith('server_service_requests/'))).toHaveLength(1);
+});

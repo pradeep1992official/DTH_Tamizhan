@@ -5,6 +5,7 @@ import type { UserProfile, Language } from '../types';
 import { technicianApi } from '../lib/technicianApi';
 import { helpProblems } from '../lib/help';
 import './technician.css';
+import { TechnicianPush } from './TechnicianPush';
 
 type Job = { id: string; ticketNo: string; pinCode: string; issueType: string; createdAt: string; status: string; completedAt?: string; cancelledAt?: string; customer?: { name: string; phone: string }; fullAddress?: string; description?: string };
 export function TechnicianJobs({ user, lang, onOpenAuth }: { user: UserProfile | null; lang: Language; onOpenAuth: () => void }) {
@@ -37,8 +38,8 @@ export function TechnicianJobs({ user, lang, onOpenAuth }: { user: UserProfile |
       } catch { /* The main job list reports access and refresh failures. */ } finally { running = false; }
     }
     void refresh(); const timer = setInterval(() => void refresh(), 15000);
-    const focus = () => void refresh(); window.addEventListener('focus', focus);
-    return () => { controller.abort(); clearInterval(timer); window.removeEventListener('focus', focus); };
+    const focus = () => void refresh(); window.addEventListener('focus', focus); window.addEventListener('dth-job-push', focus);
+    return () => { controller.abort(); clearInterval(timer); window.removeEventListener('focus', focus); window.removeEventListener('dth-job-push', focus); };
   }, [user?.uid]);
   const card = (job: Job) => {
     const statusLabel = job.status === 'completed' ? say('Completed', 'Completed') : job.status === 'cancelled' ? say('Cancelled', 'Cancelled') : job.status === 'accepted' ? say('Accepted', 'Accepted') : say('Open request', 'Open request');
@@ -74,6 +75,7 @@ export function TechnicianJobs({ user, lang, onOpenAuth }: { user: UserProfile |
       {!!notifications.length && <div className="technician-postal-warning" role="status"><strong>{notifications.length} new request(s) in your service areas</strong><button type="button" className="technician-text-button" onClick={() => { notifications.forEach(row => seenNotifications.current.add(row.id)); setNotifications([]); if (mode === 'open') void load(); else setMode('open'); }}>View requests</button></div>}
       {notice && <p className="technician-notice" role="status">{notice}<button type="button" onClick={() => setNotice('')}>Dismiss</button></p>}
       {error && <p className="technician-postal-warning" role="alert">{error}</p>}
+      {!error && <TechnicianPush uid={user.uid} lang={lang} />}
       {accepted && <section aria-label="Accepted request"><p className="technician-notice" role="status">{say('Request accepted. Customer details are now available.', 'கோரிக்கை ஏற்கப்பட்டது. வாடிக்கையாளர் விவரங்கள் கிடைக்கின்றன.')}</p>{card(accepted)}</section>}
       {busy && <p role="status">{say('Loading jobs…', 'பணிகள் ஏற்றப்படுகின்றன…')}</p>}
       {!busy && !error && !jobs.length && <div className="technician-card technician-welcome"><MapPin size={28} aria-hidden="true" /><p>{mode === 'open' ? say('No open requests in your service areas right now.', 'தற்போது உங்கள் பகுதியில் புதிய கோரிக்கைகள் இல்லை.') : say('You have no accepted jobs yet.', 'நீங்கள் இன்னும் பணிகளை ஏற்கவில்லை.')}</p></div>}

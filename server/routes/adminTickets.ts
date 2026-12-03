@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { verifyAuthToken, isCallerAdminAuthorized, getAdminFirestore } from '../middleware/auth';
 import { queryRecords, type Filter } from '../queries';
@@ -70,17 +71,27 @@ adminTicketsRouter.post('/api/admin/tickets/service-records/statuses', adminLimi
 });
 adminTicketsRouter.post('/api/admin/tickets/service-records', adminLimiter, async (req, res) => {
   try {
-    const value = z.object({ customer: z.string().trim().min(1).max(254), name: z.string().trim().min(1).max(100), waiveFee: z.boolean().default(true), request: helpInputSchema }).strict().parse(req.body);
+    const value = z.object({ customerType: z.enum(['registered', 'walk_in']).default('registered'), customer: z.string().trim().max(254).default(''), name: z.string().trim().min(1).max(100), waiveFee: z.boolean().default(true), request: helpInputSchema }).strict().parse(req.body);
     const problem = helpProblems[value.request.problem as keyof typeof helpProblems];
     if (problem?.route !== 'dth_service') throw new TicketRequestError(400, 'Choose a DTH service issue.');
     fullAddressSchema.parse(value.request.fullAddress); pinCodeSchema.parse(value.request.pinCode);
-    const customer = value.customer.includes('@') ? await getAuth().getUserByEmail(value.customer) : await getAuth().getUser(value.customer);
-    if (customer.disabled) throw new TicketRequestError(400, 'This customer account is disabled.');
-    const ticket = await createHelpTicket(customer.uid, value.request, value.name, { uid: res.locals.uid, role: 'admin', waiveFee: value.waiveFee });
+    let customerUid: string;
+    if (value.customerType === 'walk_in') {
+      if (!value.waiveFee) throw new TicketRequestError(400, 'Walk-in requests require the admin fee waiver. Link a registered account to collect payment.');
+      if (value.customer) throw new TicketRequestError(400, 'Choose Existing account to link a registered customer.');
+      // A private request owner, not an Auth account. Stable across retries, never linked by an unverified phone.
+      customerUid = `walkin_${createHash('sha256').update(`${res.locals.uid}:${value.request.requestKey}`).digest('hex')}`;
+    } else {
+      if (!value.customer) throw new TicketRequestError(400, 'Enter the registered customer email or UID, or choose New / walk-in customer.');
+      const customer = value.customer.includes('@') ? await getAuth().getUserByEmail(value.customer) : await getAuth().getUser(value.customer);
+      if (customer.disabled) throw new TicketRequestError(400, 'This customer account is disabled.');
+      customerUid = customer.uid;
+    }
+    const ticket = await createHelpTicket(customerUid, value.request, value.name, { uid: res.locals.uid, role: 'admin', waiveFee: value.waiveFee, ...(value.customerType === 'walk_in' ? { customerType: 'walk_in' as const } : {}) });
     res.status(201).json({ success: true, ticket });
   } catch (error) {
     const missing = (error as { code?: string })?.code === 'auth/user-not-found';
-    res.status(missing ? 404 : error instanceof TicketRequestError ? error.status : error instanceof z.ZodError ? 400 : 503).json({ success: false, error: missing ? 'Customer account not found. Use their registered email or UID.' : error instanceof TicketRequestError ? error.message : error instanceof z.ZodError ? error.issues[0].message : 'Request could not be saved. Please retry.' });
+    res.status(missing ? 404 : error instanceof TicketRequestError ? error.status : error instanceof z.ZodError ? 400 : 503).json({ success: false, error: missing ? 'Account not found. Choose New / walk-in customer to raise a request without signup.' : error instanceof TicketRequestError ? error.message : error instanceof z.ZodError ? error.issues[0].message : 'Request could not be saved. Please retry.' });
   }
 });
 adminTicketsRouter.post('/api/admin/tickets/:id/reclassify', async (req, res) => {
