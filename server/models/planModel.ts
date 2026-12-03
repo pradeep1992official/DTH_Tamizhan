@@ -11,7 +11,7 @@ import { collections, readCollection, usesFirestore, cleanData } from '../persis
 import { getAdminFirestore } from '../middleware/auth';
 import { ReadCache } from '../utils/readCache';
 import { queryRecords } from '../queries';
-const cache = new ReadCache<PlanCatalogItem[]>(60_000);
+const cache = new ReadCache<PlanCatalogItem[]>(60_000, 200, 5000);
 
 function loadPlans(): { plans: PlanCatalogItem[]; deletedIds: string[]; auditLogs: PlanAuditLog[] } {
   try {

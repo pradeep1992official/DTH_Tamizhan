@@ -4,17 +4,23 @@ vi.mock('../server/middleware/auth', () => ({ getAdminFirestore: () => f.db }));
 vi.mock('@google-cloud/firestore/pipelines', () => ({ field: (name: string) => ({
   equalAny: (value: unknown) => ({ name, op: 'in', value }), equal: (value: unknown) => ({ name, op: 'eq', value }), greaterThan: (value: unknown) => ({ name, op: 'gt', value }),
   lessThanOrEqual: (value: unknown) => ({ name, op: 'lte', value }), ascending: () => ({ name, direction: 'asc' }), descending: () => ({ name, direction: 'desc' }),
+  isType: (value: unknown) => ({ name, op: 'type', value }),
+  ifAbsent: () => ({ equal: () => ({ as: (alias: string) => ({ name, alias }) }) }),
+  multiply: () => ({ add: () => ({ floor: () => ({ as: (alias: string) => ({ name, alias }) }) }) }),
+  sum: () => ({ as: (alias: string) => ({ name, alias }) }),
 }), and: vi.fn(), or: vi.fn() }));
 vi.mock('../server/persistence', async importOriginal => ({ ...await importOriginal<typeof import('../server/persistence')>(), usesFirestore: () => f.firestore }));
 vi.mock('../server/models/paidRechargeOrders', () => ({ getRechargeOrders: f.allOrders }));
 vi.mock('../server/models/paymentPages', () => ({ ordersForPayments: f.orders }));
 vi.mock('../server/models/paymentLedger', () => ({ readPaymentLedger: f.ledger }));
 import { openSupportTickets, queryAdminRecharges, overallPendingRecharges, adminRechargeTotals, adminRevenueTotals, supportTicket } from '../server/models/adminAiData';
+import { clearReportReads } from '../server/models/reportReads';
 beforeEach(() => {
+  clearReportReads();
   f.rows = []; f.firestore = true; f.ledger.mockReset(); f.orders.mockReset();
   f.orders.mockImplementation(async payments => payments.map((row: Record<string, unknown>) => ({ ...row, paymentStatus: row.status, rechargeStatus: row.rechargeStatus || 'pending' })));
   const pipeline: any = {};
-  for (const name of ['collection', 'where', 'sort', 'limit']) pipeline[name] = vi.fn(() => pipeline);
+  for (const name of ['collection', 'where', 'sort', 'limit', 'addFields', 'aggregate']) pipeline[name] = vi.fn(() => pipeline);
   pipeline.execute = vi.fn(async () => ({ results: f.rows.map(row => ({ id: row.id, data: () => { const { id, ...data } = row; return data; } })) }));
   f.pipeline = pipeline; f.document = vi.fn(async () => ({ exists: false }));
   f.db = { pipeline: () => pipeline, collection: vi.fn(() => ({ doc: vi.fn(() => ({ get: f.document })) })) };
@@ -93,9 +99,18 @@ it('counts all statuses separately from test orders instead of reporting pending
 });
 
 it('sums captured INR payments in paise, excludes failures/refunds, and keeps test money separate', async () => {
+  f.firestore = false;
   const paid = { status: 'paid', providerStatus: 'captured', currency: 'INR', createdAt: '2026-11-13T00:00:00Z', amount: 1396, testMode: false };
   f.ledger.mockResolvedValue([paid, { ...paid, amount: 0.1 }, { ...paid, amount: 0.2 }, { ...paid, testMode: true, amount: 1546 },
     { ...paid, status: 'refunded' }, { ...paid, providerStatus: 'refunded' }, { ...paid, status: 'failed' }, { ...paid, providerStatus: 'authorized' },
     { ...paid, currency: 'USD' }, { ...paid, createdAt: '2026-11-15T00:00:00Z' }]);
   expect(await adminRevenueTotals('2026-11-14T18:29:59.999Z')).toEqual({ live: 1396.3, test: 1546, currency: 'INR' });
+});
+
+it('returns database-side revenue aggregates without downloading the payment ledger', async () => {
+  f.rows = [{ id: 'live', isTest: false, paise: 139630 }, { id: 'test', isTest: true, paise: 154600 }];
+  expect(await adminRevenueTotals('through')).toEqual({ live: 1396.3, test: 1546, currency: 'INR' });
+  expect(f.ledger).not.toHaveBeenCalled(); expect(f.pipeline.aggregate).toHaveBeenCalledOnce();
+  expect(f.pipeline.where).toHaveBeenCalledWith({ name: 'amount', op: 'type', value: 'number' });
+  expect(f.pipeline.where).toHaveBeenCalledWith({ name: 'createdAt', op: 'lte', value: 'through' });
 });

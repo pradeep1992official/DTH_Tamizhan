@@ -1,5 +1,6 @@
 import { planModel } from '../models/planModel';
 import { rechargeReport } from '../../src/lib/rechargeReport';
+import { readReportOrders } from '../models/reportReads';
 import { readLookupCustomers, saveLookupCustomer, deleteLookupCustomer, readOperators, saveOperator, readAdminRequests, saveAdminRequest } from '../models/sharedStore';
 import { usesFirestore } from '../persistence';
 import { parsePage, paymentPage } from '../models/paymentPages';
@@ -175,7 +176,7 @@ export const adminController = {
     const auth = await isCallerAdminAuthorized(req, APPROVED_ADMIN_EMAILS);
     if (!auth.authorized) return forbidden(res);
     try {
-    const orders = await getRechargeOrders();
+    const orders = await readReportOrders();
     res.json({ success: true, summary: rechargeReport(orders),
       orders: orders.filter(order => !order.testMode).slice(0, 50) });
     } catch { res.status(503).json({ success: false, error: 'Unable to load reports from recorded payments.' }); }

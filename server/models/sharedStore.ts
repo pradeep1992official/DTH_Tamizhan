@@ -5,7 +5,7 @@ import { getAdminFirestore } from '../middleware/auth';
 import { MEMORY_CUSTOMERS, MEMORY_ADMIN_REQUESTS, OPERATORS, DATA_DIR, saveCustomersToDisk, saveOperatorSettingsToDisk, type AdminRequestRecord } from './store';
 import type { CustomerRecord, DthOperator } from '../../src/types';
 import { ReadCache } from '../utils/readCache';
-const operatorCache = new ReadCache<DthOperator[]>(30_000);
+const operatorCache = new ReadCache<DthOperator[]>(30_000, 1, 5000);
 
 export async function readLookupCustomers(): Promise<CustomerRecord[]> {
   return usesFirestore() ? readCollection(collections.customers) : [...MEMORY_CUSTOMERS];

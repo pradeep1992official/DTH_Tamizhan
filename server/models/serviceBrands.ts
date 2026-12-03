@@ -1,7 +1,7 @@
 import { getAdminFirestore } from '../middleware/auth';
 import { defaultServiceBrands, serviceBrandsSchema } from '../../src/lib/serviceBrands';
 import { ReadCache } from '../utils/readCache';
-const displayCache = new ReadCache<Awaited<ReturnType<typeof readServiceBrands>>>(30_000);
+const displayCache = new ReadCache<Awaited<ReturnType<typeof readServiceBrands>>>(30_000, 1, 5000);
 // Public display only; validation continues to use the fresh reader below.
 export function readPublicServiceBrands() { return displayCache.get('brands', readServiceBrands); }
 export async function readServiceBrands() {

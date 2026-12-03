@@ -3,6 +3,7 @@ import { Timestamp } from 'firebase-admin/firestore';
 import { getAdminFirestore } from '../middleware/auth';
 import { readCollection } from '../persistence';
 import { clearPublicConnectionSettings } from './publicConnectionSettings';
+import { clearPublicConnectionCatalog } from './publicConnectionCatalog';
 import { catalogCollections, catalogKinds, catalogSchemas, catalogSlug, monthlyPrice, packCounts, settingsSchema, type CatalogData, type CatalogKind, type Channel } from '../../src/lib/newConnectionCatalog';
 
 const lockPath = 'server_runtime/newConnectionCatalog';
@@ -87,6 +88,7 @@ export async function mutateCatalog(kind: CatalogKind | 'settings', input: unkno
     return { item: value ? wire({ ...value, id: currentOptions.id }) : null, softDeleted };
   });
   if (kind === 'settings') clearPublicConnectionSettings();
+  clearPublicConnectionCatalog();
   return result;
 }
 function restoreDates(value: any) {
@@ -96,7 +98,7 @@ function restoreDates(value: any) {
 
 export async function wipeSampleCatalog() {
   const db = getAdminFirestore();
-  return db.runTransaction(async tx => {
+  const result = await db.runTransaction(async tx => {
     const fence = db.doc(lockPath); await tx.get(fence);
     const data = await readNewConnectionCatalog();
     const sample = (kind: CatalogKind) => (data[kind] as any[]).filter(r => r.sampleData === true);
@@ -107,4 +109,6 @@ export async function wipeSampleCatalog() {
     for (const kind of catalogKinds) for (const row of sample(kind)) tx.delete(db.collection(catalogCollections[kind]).doc(row.id));
     tx.set(fence, { updatedAt: Timestamp.now() }); return count;
   });
+  clearPublicConnectionCatalog();
+  return result;
 }

@@ -1,5 +1,6 @@
 {
   "indexes": [
+    { "collectionGroup": "server_payments", "queryScope": "COLLECTION", "density": "DENSE", "fields": [{ "fieldPath": "status", "order": "ASCENDING" }, { "fieldPath": "providerStatus", "order": "ASCENDING" }, { "fieldPath": "currency", "order": "ASCENDING" }, { "fieldPath": "createdAt", "order": "ASCENDING" }] },
     { "collectionGroup": "tickets", "queryScope": "COLLECTION", "density": "DENSE", "fields": [{ "fieldPath": "type", "order": "ASCENDING" }, { "fieldPath": "status", "order": "ASCENDING" }, { "fieldPath": "createdAt", "order": "DESCENDING" }, { "fieldPath": "id", "order": "DESCENDING" }] },
     { "collectionGroup": "tickets", "queryScope": "COLLECTION", "density": "DENSE", "fields": [{ "fieldPath": "payment.status", "order": "ASCENDING" }, { "fieldPath": "receipt.generatedAt", "order": "ASCENDING" }, { "fieldPath": "createdAt", "order": "DESCENDING" }, { "fieldPath": "id", "order": "DESCENDING" }] },
     { "collectionGroup": "tickets", "queryScope": "COLLECTION", "density": "DENSE", "fields": [{ "fieldPath": "type", "order": "ASCENDING" }, { "fieldPath": "status", "order": "ASCENDING" }, { "fieldPath": "payment.paidAt", "order": "ASCENDING" }, { "fieldPath": "createdAt", "order": "DESCENDING" }, { "fieldPath": "id", "order": "DESCENDING" }] },

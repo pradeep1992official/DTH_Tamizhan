@@ -2,7 +2,7 @@ import { getAdminFirestore } from '../middleware/auth';
 import { settingsSchema, type NewConnectionSettings } from '../../src/lib/newConnectionCatalog';
 import { ReadCache } from '../utils/readCache';
 
-const cache = new ReadCache<NewConnectionSettings>(30_000);
+const cache = new ReadCache<NewConnectionSettings>(30_000, 1, 5000);
 export function clearPublicConnectionSettings() { cache.clear(); }
 // Display/config bootstrap only. Checkout and catalog mutations use fresh reads.
 export function readPublicConnectionSettings() {

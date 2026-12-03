@@ -17,6 +17,8 @@ export const channelSchema = z.object({ ...common, language: text.default(''), g
 // a stable option key for existing booking/compare URLs, not a calendar duration.
 export const packSchema = z.object({ ...common, brandId: id, boxType: z.enum(['HD', 'Android']).optional(), packageType: z.enum(['full_set', 'only_box']).optional(), type: z.enum(['SD', 'HD', '4K', 'Regional', 'Add-on']), language: text.default(''), region: text.default(''), pricingOptions: z.array(z.object({ validityDays: z.number().int().min(1).max(3650), validityMonths: z.number().int().min(1).max(120).optional(), price: money })).min(1).max(30).refine(a => new Set(a.map(p => p.validityDays)).size === a.length, 'Validity days must be unique'), channelIds: z.array(id).max(2000).transform(a => [...new Set(a)]), highlights: z.array(name).max(30).default([]) });
 export const equipmentSchema = z.object({ ...common, brandId: id, boxType: z.enum(['SD', 'HD', '4K']), hardwarePrice: money, installationCharge: money, includedFirstPackId: z.union([id, z.literal('')]).default(''), warrantyNote: text.default('') });
+const publicCount = z.number().int().nonnegative();
+export const publicPackSchema = packSchema.extend({ monthlyPrice: z.number().finite().nonnegative(), channelCount: publicCount, payChannelCount: publicCount, freeChannelCount: publicCount, hdChannelCount: publicCount, updatedAt: z.string(), priceLastVerifiedAt: z.string().nullable() });
 export const settingsSchema = z.preprocess(value => {
   if (value && typeof value === 'object' && !Array.isArray(value) && !('enabledProviders' in value)) {
     const input = value as Record<string, unknown>;

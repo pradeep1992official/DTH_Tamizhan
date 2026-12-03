@@ -8,8 +8,14 @@ import { orderCreateLimiter, newConnectionStatusLimiter, adminLimiter } from '..
 import { bookingStatus, BookingError, confirmYoupiByAdmin, createBooking, paymentReviewQueue, startBookingCheckout, verifyBooking } from '../models/newConnectionOrders';
 import { providerEnabled } from '../newConnectionPaymentProviders';
 import { readPublicConnectionSettings } from '../models/publicConnectionSettings';
+import { readPublicConnectionCatalog } from '../models/publicConnectionCatalog';
 
 export const newConnectionOrdersRouter = Router();
+newConnectionOrdersRouter.get('/api/new-connection/catalog', async (_req, res) => {
+  res.setHeader('Cache-Control', 'public, max-age=30');
+  try { res.json({ success: true, catalog: await readPublicConnectionCatalog() }); }
+  catch { res.setHeader('Cache-Control', 'no-store'); res.status(503).json({ success: false, error: 'Catalog is temporarily unavailable.' }); }
+});
 function failure(res: import('express').Response, error: unknown) {
   res.status(error instanceof BookingError ? error.status : error instanceof z.ZodError ? 400 : 503).json({ success: false, code: error instanceof BookingError ? error.code : error instanceof z.ZodError ? 'INVALID_DETAILS' : 'VERIFICATION_PENDING', ...(error instanceof BookingError && error.details ? { quote: error.details } : {}) });
 }

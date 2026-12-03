@@ -18,10 +18,15 @@ it('expires public settings after 30 seconds and isolates callers from cached da
 });
 
 it('does not cache failed or invalid configuration reads', async () => {
+  vi.useFakeTimers();
   f.get.mockRejectedValueOnce(new Error('Quota exhausted'));
   await expect(readPublicConnectionSettings()).rejects.toThrow('Quota exhausted');
+  await expect(readPublicConnectionSettings()).rejects.toThrow('Quota exhausted');
+  expect(f.get).toHaveBeenCalledOnce();
+  vi.advanceTimersByTime(5001);
   f.get.mockResolvedValueOnce({ data: () => ({ advanceMode: 'partial', partialAmount: 0 }) });
   await expect(readPublicConnectionSettings()).rejects.toThrow();
+  vi.advanceTimersByTime(5001);
   f.get.mockResolvedValueOnce({ data: () => ({ terms: 'Restored' }) });
   expect((await readPublicConnectionSettings()).terms).toBe('Restored');
   expect(f.get).toHaveBeenCalledTimes(3);
