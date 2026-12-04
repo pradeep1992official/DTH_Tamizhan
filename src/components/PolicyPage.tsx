@@ -1,3 +1,4 @@
+import { PolicyServiceGuide } from './PolicyServiceGuide';
 import { clientRechargeEnabled } from '../lib/rechargeFeature';
 import { launchPolicies } from '../lib/rechargeLaunchCopy';
 import React from 'react';
@@ -24,6 +25,7 @@ export function PolicyPage({ policy, currentLang }: { policy: PolicyKey; current
       <h2 className="text-lg font-semibold">{section.heading}</h2>
       {section.paragraphs.map(paragraph => <p key={paragraph} className="text-sm leading-relaxed text-justify [overflow-wrap:anywhere]">{paragraph}</p>)}
     </section>)}</div>
+    <PolicyServiceGuide policy={policy} lang={currentLang} recharge={recharge} />
     <PolicyLinks currentLang={currentLang} />
   </article>;
 }

@@ -72,7 +72,7 @@ export function pageHandler(readTemplate: (req: Request) => string | Promise<str
         const locationPage = isLocationPath(meta.path);
         const servicePage = meta.path === '/service-request';
         const lang = locationPage || servicePage ? 'en' : requestLanguage(req);
-        const body = renderToStaticMarkup(servicePage ? createElement(ServiceRequestPage) : locationPage ? createElement(LocationPage, { location: findServiceLocation(meta.path) }) : createElement(FaqPage, { path: meta.path, currentLang: lang }));
+        const body = renderToStaticMarkup(servicePage ? createElement(ServiceRequestPage) : locationPage ? createElement(LocationPage, { location: findServiceLocation(meta.path), recharge: rechargeEnabled() }) : createElement(FaqPage, { path: meta.path, currentLang: lang }));
         const stylesheet = locationPage || servicePage ? '<link rel="stylesheet" href="/assets/faq.css" />' : '';
         const html = injectPageMetadata('<!doctype html><html><head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />' + stylesheet + '</head><body>' + body + '</body></html>', meta.path, lang, originForRequest(req));
         res.setHeader('Cache-Control', 'private, max-age=300');

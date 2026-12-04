@@ -5,10 +5,10 @@ import type { PublishedServiceArea } from '../lib/searchLandingContent';
 import { serviceLocations, locationPath } from '../lib/locationContent';
 import { BUSINESS_DETAILS } from '../lib/trustContent';
 
-export function ServiceAreaPage({ areas, area }: { areas: PublishedServiceArea[]; area?: PublishedServiceArea }) {
+export function ServiceAreaPage({ areas, area, recharge = false }: { recharge?: boolean; areas: PublishedServiceArea[]; area?: PublishedServiceArea }) {
   const cities = area ? serviceLocations.filter(city => city.district === area.name) : [];
   const enquiry = `Hello, please confirm DTH installation at my address${area ? ` in ${area.name} district` : ''}. My pincode is: `;
-  return <PublicInformationLayout title={area ? `DTH installation in ${area.name} district` : 'Published DTH installation service areas'} intro={area ? `${area.name} is listed in the current district service-area settings. Share your full address and pincode so our team can confirm installation at your location.` : 'These districts come from the current installation service-area settings. Exact address coverage and visit availability still require confirmation.'}>
+  return <PublicInformationLayout recharge={recharge} title={area ? `DTH installation in ${area.name} district` : 'Published DTH installation service areas'} intro={area ? `${area.name} is listed in the current district service-area settings. Share your full address and pincode so our team can confirm installation at your location.` : 'These districts come from the current installation service-area settings. Exact address coverage and visit availability still require confirmation.'}>
     {area ? <>
       <section><h2>Confirm your installation address</h2><p>Provide the full address, six-digit pincode, landmark and a reachable mobile number. A district listing does not guarantee that every building is serviceable.</p><p><a href={`https://wa.me/${BUSINESS_DETAILS.phone.replace(/\D/g, '')}?text=${encodeURIComponent(enquiry)}`}>Ask about installation in {area.name}</a></p></section>
       <section><h2>Choose your pack and equipment</h2><p><a href="/packs">Compare published connection packs</a> by operator, price, validity, channels and equipment. Ask whether existing equipment is compatible before choosing a box-only offer.</p><p><a href="/new-connection">Review available new connections</a> and check the payment summary before booking.</p></section>

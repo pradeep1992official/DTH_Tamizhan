@@ -67,14 +67,14 @@ describe('trust and legal routes (QA-07)', () => {
       {POLICY_ROUTES.map(item => <Route key={item.key} path={item.path} element={<PolicyPage policy={item.key} currentLang="en" />} />)}
     </Routes></MemoryRouter>);
     expect(html).toContain(`<h1 class="text-2xl font-bold">${route.en.replace(/&/g, '&amp;')}</h1>`);
-    expect(html).toContain('24 November 2026');
+    expect(html).toContain('4 December 2026');
     expect(html).not.toContain('Draft');
     expect(html).not.toContain('[FILL IN]');
     expect(policyPageTitle(route.key, 'en')).toBe(pageMetadata(route.path, 'en').title);
     expect(policyPageTitle(route.key, 'ta')).toBe(pageMetadata(route.path, 'ta').title);
   });
   it('publishes confirmed business details and an effective date', () => {
-    expect(BUSINESS_DETAILS.policyDate).toBe('24 November 2026');
+    expect(BUSINESS_DETAILS.policyDate).toBe('4 December 2026');
     expect(BUSINESS_DETAILS.installation).toContain('24\u201348 hours');
     expect(POLICY_CONTENT.terms.flatMap(section => section.paragraphs).join(' ')).toContain('The set-top box is provided on a rental basis');
     expect(BUSINESS_DETAILS.processors).toContain('Firebase Hosting');

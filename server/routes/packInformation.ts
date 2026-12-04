@@ -1,3 +1,4 @@
+import { rechargeEnabled } from '../rechargeFeature';
 import { Router } from 'express';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -27,7 +28,7 @@ packInformationRouter.get(['/packs', '/packs/*'], async (req, res, next) => {
     if (pathname !== '/packs' && !item) { next(); return; }
     const meta = packInformationMetadata(item);
     const origin = originForRequest(req);
-    const body = renderToStaticMarkup(createElement(PackInformationPage, { items, data, item }));
+    const body = renderToStaticMarkup(createElement(PackInformationPage, { items, data, item, recharge: rechargeEnabled() }));
     const template = '<!doctype html><html><head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><link rel="stylesheet" href="/assets/faq.css" /></head><body>' + body + '</body></html>';
     const html = injectPageMetadata(template, meta.path, 'en', origin, meta, packInformationSchema(items, origin, item));
     res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');

@@ -1,3 +1,4 @@
+import { ServiceJourneyLinks } from './ServiceJourneyLinks';
 import { LegalFooterLinks } from './LegalFooterLinks';
 import React from 'react';
 import { BUSINESS_DETAILS } from '../lib/trustContent';
@@ -5,7 +6,7 @@ import { locationPath, serviceLocations, type ServiceLocation } from '../lib/loc
 import { ShortFaq } from './ShortFaq';
 import { locationPageFaqs } from '../lib/pageFaqs';
 
-export function LocationPage({ location }: { location?: ServiceLocation }) {
+export function LocationPage({ location, recharge = false }: { location?: ServiceLocation; recharge?: boolean }) {
   const phone = BUSINESS_DETAILS.phone.replace(/\D/g, '');
   const enquiry = location ? `Hello, I need a DTH connection in ${location.name}, ${location.district} district. My installation pincode is: ` : 'Hello, please help me confirm DTH installation coverage for my address. My city and pincode are: ';
   return <div className="faq-shell">
@@ -34,6 +35,7 @@ export function LocationPage({ location }: { location?: ServiceLocation }) {
             {location.slug === 'thirukoilur' ? <p>Our documented business address is {BUSINESS_DETAILS.address}. Contact us before making a visit.</p> : <p>Support is coordinated by {BUSINESS_DETAILS.legalName}, trading as DTH Tamizhan, from {BUSINESS_DETAILS.address}. This page does not list a separate {location.name} branch.</p>}
           </section>
         </> : <ul className="faq-index">{serviceLocations.map(city => <li key={city.slug}><a href={locationPath(city)}>{city.name}</a><p>{city.district} district — address coverage, pack selection and installation enquiries.</p></li>)}</ul>}
+        <ServiceJourneyLinks recharge={recharge} />
         <ShortFaq entries={locationPageFaqs(location)} />
       </article>
     </main>

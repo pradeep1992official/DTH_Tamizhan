@@ -8,7 +8,7 @@ const money = (price: number) => new Intl.NumberFormat('en-IN', { style: 'curren
 const checkout = (pack: RechargePackInformation, id: string) => '/recharge?' + new URLSearchParams({ operator: pack.operator.id, plan: id });
 
 export function RechargePackInformationPage({ packs, pack, recharge }: { packs: RechargePackInformation[]; pack?: RechargePackInformation; recharge: boolean }) {
-  return <PublicInformationLayout title={pack ? `${pack.operator.name} ${pack.name} recharge pack` : 'DTH recharge pack information'} intro="Review published recharge prices, subscription durations and channel information before selecting a plan. These tariffs are separate from new-connection package prices.">
+  return <PublicInformationLayout recharge={recharge} title={pack ? `${pack.operator.name} ${pack.name} recharge pack` : 'DTH recharge pack information'} intro="Review published recharge prices, subscription durations and channel information before selecting a plan. These tariffs are separate from new-connection package prices.">
     {!recharge ? <p>Online recharge is currently unavailable. <a href="/contact">Contact our team</a> for help or <a href="/packs">compare new-connection packs</a>.</p> : pack ? <>
       <section><h2>Prices and available durations</h2><p>Operator: {pack.operator.name}. Pack type: {pack.type}. Confirm the selected subscriber account and channel requirements before paying.</p>
         {pack.options.map(option => <div key={option.id}><h3>{option.months}-month recharge: {money(option.price)}</h3><p>{option.channels === undefined ? 'Channel totals have not been published for this option.' : `${option.channels} listed channels${option.hdChannels === undefined ? '' : `, including ${option.hdChannels} HD`}.`}</p>
@@ -31,7 +31,7 @@ export function RechargeOfferPage({ months, packs, settings, recharge }: { month
   const eligible = packs.flatMap(pack => pack.options.filter(option => option.months === months).map(option => ({ pack, option })));
   const configured = settings ? months === 6 ? settings.rechargeSixMonthPaise : settings.rechargeTwelveMonthPaise : 0;
   const active = recharge && settings?.enabled === true && configured > 0 && eligible.length > 0;
-  return <PublicInformationLayout title={`${months}-month DTH recharge plans and offers`} intro={`Compare published ${months}-month recharge options, check current discount availability and review the amount payable before recharging.`}>
+  return <PublicInformationLayout recharge={recharge} title={`${months}-month DTH recharge plans and offers`} intro={`Compare published ${months}-month recharge options, check current discount availability and review the amount payable before recharging.`}>
     <section><h2>Current offer availability</h2>
       {!recharge ? <p>Online recharge is currently unavailable on DTH Tamizhan. No recharge discount can be claimed here at present.</p> : active ? <p>Get up to <strong>{money(configured / 100)} off</strong> an eligible {months}-month recharge. The discount cannot exceed the original plan price.</p> : <p>No active {months}-month recharge discount is currently available to select. Check the published plans below or contact the team for help.</p>}
       <p>The offer applies to eligible recharge plans with the stated duration, rather than custom top-ups or new-connection equipment packages. Offer settings can change; the final payment review shows the applicable discount.</p>

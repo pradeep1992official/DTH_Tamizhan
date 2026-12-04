@@ -29,7 +29,7 @@ searchLandingRouter.get(['/areas', '/areas/:slug', '/operators', '/operators/:sl
     const pack = packs.find(item => item.path === path);
     if (path.startsWith('/recharge-packs/') && !pack) { next(); return; }
     const meta = area ? serviceAreaMetadata(area) : pack ? rechargePackMetadata(pack) : searchLandingMetadata(path, recharge);
-    const content = areaRoute ? createElement(ServiceAreaPage, { areas, area }) : path.startsWith('/operators') ? createElement(OperatorInformationPage, { operator, recharge, rechargePacks: packs, items: catalog ? publishedPackInformation(catalog) : [] }) : months ? createElement(RechargeOfferPage, { months, recharge, packs, settings: recharge ? await readPublicRewardsSettings() : null }) : createElement(RechargePackInformationPage, { packs, pack, recharge });
+    const content = areaRoute ? createElement(ServiceAreaPage, { areas, area, recharge }) : path.startsWith('/operators') ? createElement(OperatorInformationPage, { operator, recharge, rechargePacks: packs, items: catalog ? publishedPackInformation(catalog) : [] }) : months ? createElement(RechargeOfferPage, { months, recharge, packs, settings: recharge ? await readPublicRewardsSettings() : null }) : createElement(RechargePackInformationPage, { packs, pack, recharge });
     const body = renderToStaticMarkup(content);
     const template = '<!doctype html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/assets/faq.css"></head><body>' + body + '</body></html>';
     const html = injectPageMetadata(template, meta.path, 'en', originForRequest(req), meta);
