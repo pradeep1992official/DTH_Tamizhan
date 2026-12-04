@@ -8,6 +8,7 @@ import { auth } from '../../lib/firebase';
 import { paymentAuthHeaders } from '../../lib/paymentAuth';
 import { ticketApi } from '../../lib/ticketApi';
 import { loadPublicCatalog } from '../../lib/newConnectionPublicCatalog';
+import { subscribeCatalogRefresh } from '../../lib/catalogRefresh';
 import { visibleCatalog } from '../../lib/newConnectionBrowse';
 import { packPackageType, type CatalogData } from '../../lib/newConnectionCatalog';
 import { validityLabel } from '../../lib/newConnectionDisplay';
@@ -104,9 +105,8 @@ export function LaunchHomeContent({ currentLang: lang, catalog, user, isSignedIn
 export function LaunchHome({ currentLang, user, isSignedIn = !!user, recharge = clientRechargeEnabled(), connections, onOpenAuth, onRechargeConnection }: HomeProps) {
   const [catalog, setCatalog] = useState<CatalogData | null>(null);
   const [updates, setUpdates] = useState<{ uid: string; booking?: HomeStatus; service?: HomeStatus } | null>(null);
-  useEffect(() => { let active = true; loadPublicCatalog().then(data => { if (active) setCatalog(data); }).catch(() => {});
-    return () => { active = false; };
-  }, [recharge]);
+  useEffect(() => subscribeCatalogRefresh('new_connection_catalog_updated',
+    force => loadPublicCatalog(force), setCatalog), [recharge]);
   useEffect(() => {
     let active = true; setUpdates(null);
     if (user) void (async () => {

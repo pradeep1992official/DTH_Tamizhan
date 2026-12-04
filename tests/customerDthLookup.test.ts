@@ -16,6 +16,30 @@ import { dthLookupRouter } from '../server/routes/dthLookup';
 import { customerLookupInput, lookupOperatorId } from '../src/lib/dthLookup';
 const input = { operator: 'airtel_dth' as const, subscriberId: '3012012012' };
 
+it.each([true, false])('keeps a newer admin verification when an older customer response finishes (success=%s)', async success => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date('2026-12-04T00:00:00Z'));
+  let finish!: (value: any) => void;
+  f.provider.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  const uid = `verification-race-${success}`;
+  const running = customerDthLookup(uid, input);
+  await Promise.resolve();
+  expect(f.provider).toHaveBeenCalledOnce();
+  rememberVerifiedCustomerLookup(uid, input, { success: true, mode: 'live', outcome: 'found', charged: true,
+    reference: 'new-verification', details: { name: 'New verification', balance: '200' } });
+  vi.advanceTimersByTime(1000);
+  finish({ success, mode: 'live', outcome: success ? 'found' : 'failed', charged: true,
+    details: success ? { name: 'Obsolete result', balance: '10' } : null, errorCode: success ? undefined : 'account_not_found' });
+  expect(await running).toMatchObject({ success: true, details: { name: 'New verification', balance: '200' } });
+  expect(await customerDthLookup(uid, { ...input, detectOperator: true })).toMatchObject({ details: { name: 'New verification' } });
+  expect(f.provider).toHaveBeenCalledOnce();
+  // Once the newer verification expires, the older provider response must not
+  // survive in the raw cache with a later TTL and become visible again.
+  vi.advanceTimersByTime(299_001);
+  expect((await customerDthLookup(uid, input)).details?.name).toBe('Test customer');
+  expect(f.provider).toHaveBeenCalledTimes(2);
+});
+
 it('shares paid provider calls across normal and operator-detection modes', async () => {
   f.provider.mockImplementation(async (_request: any, _provider: any, budget: any) => {
     await budget();

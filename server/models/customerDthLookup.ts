@@ -8,8 +8,20 @@ const cache = new Map<string, { until: number; result: CustomerDthLookupResponse
 const pending = new Map<string, Promise<CustomerDthLookupResponse>>();
 const providerPending = new Map<string, Promise<DthLookupResponse>>();
 const providerResponses = new Map<string, { until: number; response: DthLookupResponse }>();
+const generations = new Map<string, symbol>();
+function lookupGeneration(key: string, replace = false) {
+  let generation = generations.get(key);
+  if (!generation || replace) {
+    generation = Symbol();
+    generations.delete(key);
+    if (generations.size >= 2000) generations.delete(generations.keys().next().value!);
+    generations.set(key, generation);
+  }
+  return generation;
+}
 async function sharedProviderLookup(uid: string, input: DthLookupInput): Promise<DthLookupResponse> {
   const key = documentKey(`${uid}:${input.operator}:${input.subscriberId}`);
+  const generation = lookupGeneration(key);
   const previous = cache.get(key);
   if (previous && previous.until > Date.now() && previous.response) return previous.response;
   for (const [id, entry] of providerResponses) if (entry.until <= Date.now()) providerResponses.delete(id);
@@ -22,6 +34,11 @@ async function sharedProviderLookup(uid: string, input: DthLookupInput): Promise
   }
   try {
     const response = await request;
+    if (generations.get(key) !== generation) {
+      // A verified update owns both caches now; never restore the old response.
+      const newer = providerResponses.get(key);
+      return newer && newer.until > Date.now() ? newer.response : response;
+    }
     if (providerResponses.size >= 1000) providerResponses.delete(providerResponses.keys().next().value!);
     providerResponses.set(key, { until: Date.now() + (response.success ? 5 * 60_000 : 60_000), response });
     return response;
@@ -33,13 +50,17 @@ export class LookupLimitError extends Error {}
 function publicDetails(response: DthLookupResponse) {
   return response.success && response.details ? Object.fromEntries(allowedFields.filter(field => response.details![field] !== undefined).map(field => [field, response.details![field]])) : null;
 }
-// A fresh successful admin check supersedes a stale customer failure, only for
+// A fresh successful admin check supersedes any older customer response, only for
 // that authenticated account and the exact operator/subscriber combination.
-export function rememberVerifiedCustomerLookup(uid: string, input: Pick<DthLookupInput, 'operator' | 'subscriberId'>, response: DthLookupResponse) {
+export function rememberVerifiedCustomerLookup(uid: string, input: Pick<DthLookupInput, 'operator' | 'subscriberId'>, response: DthLookupResponse, expectedGeneration?: symbol) {
   if (!uid || !response.success || response.mode !== 'live' || !response.details) return;
   const key = documentKey(`${uid}:${input.operator}:${input.subscriberId}`);
+  if (expectedGeneration && generations.get(key) !== expectedGeneration) return;
+  if (!expectedGeneration) lookupGeneration(key, true);
   if (cache.size >= 1000) cache.delete(cache.keys().next().value!);
   cache.set(key, { until: Date.now() + 5 * 60_000, result: { success: true, details: publicDetails(response), cached: false, checkedAt: new Date().toISOString() } });
+  if (providerResponses.size >= 1000) providerResponses.delete(providerResponses.keys().next().value!);
+  providerResponses.set(key, { until: Date.now() + 5 * 60_000, response });
 }
 async function reserveBudget(uid: string) {
   const day = new Date().toISOString().slice(0, 10);
@@ -63,6 +84,7 @@ export async function customerDthLookup(uid: string, input: Pick<DthLookupInput,
   if (found) return { ...found.result, cached: true };
   const running = pending.get(key);
   if (running) return running;
+  const generation = lookupGeneration(baseKey);
   const job = (async () => {
     const providerInput = { operator: input.operator, subscriberId: input.subscriberId, mode: 'live' as const, consent: true };
     const response = await sharedProviderLookup(uid, providerInput);
@@ -80,17 +102,25 @@ export async function customerDthLookup(uid: string, input: Pick<DthLookupInput,
         const existing = cache.get(documentKey(`${uid}:${operator}:${input.subscriberId}`));
         if (existing?.result.success && existing.until > Date.now()) return { operator, found: true, complete: true };
         const otherInput = { ...providerInput, operator };
+        const otherGeneration = lookupGeneration(documentKey(`${uid}:${operator}:${input.subscriberId}`));
         const other = await sharedProviderLookup(uid, otherInput);
         const returnedId = other.details?.customer_id?.replace(/[\s-]/g, '');
         const found = other.success && !!other.details && (!returnedId || returnedId === input.subscriberId);
-        if (found) rememberVerifiedCustomerLookup(uid, otherInput, other);
+        if (found) rememberVerifiedCustomerLookup(uid, otherInput, other, otherGeneration);
         return { operator, found, complete: found || (other.outcome === 'failed' && ['account_not_found', 'invalid_input'].includes(other.errorCode || '')) };
       }));
       result.operatorMatches = checks.flatMap(check => check.status === 'fulfilled' && check.value.found ? [{ operator: check.value.operator, name: lookupOperators[check.value.operator] }] : []);
       result.operatorCheckComplete = checks.every(check => check.status === 'fulfilled' && check.value.complete);
       if (result.operatorMatches.length) result.error = `The selected ${lookupOperators[input.operator]} account could not be verified. An account was found with ${result.operatorMatches.map(match => match.name).join(', ')}. Confirm the correct operator before continuing.`;
     }
-    if (response.success) rememberVerifiedCustomerLookup(uid, providerInput, response);
+    if (generations.get(baseKey) !== generation) {
+      const newer = cache.get(baseKey);
+      if (newer && newer.until > Date.now()) return { ...newer.result, cached: true };
+      // The newer entry may have expired or been evicted, but this obsolete
+      // request must still never repopulate either cache.
+      return result;
+    }
+    if (response.success) rememberVerifiedCustomerLookup(uid, providerInput, response, generation);
     if (cache.size >= 1000) cache.delete(cache.keys().next().value!);
     // A slower failing request must not replace a newer successful admin check.
     const newer = cache.get(baseKey);
