@@ -11,6 +11,7 @@
 /* Hallmark · waive 3 · three plan choices use inline header icons, not icon-above-heading feature tiles · the HD, SD and flexible recharge options form an actual comparison and retain recognizable selection controls */
 /* Hallmark · finish-review: colorful restyle, subagent, ship · contrast corrections verified by final render · earlier admin/dialog fixes retained */
 @import "tailwindcss";
+@import "./fonts.css";
 @import "./tokens.css";
 @import "./base.css" layer(base);
 @import "./workspace.css";

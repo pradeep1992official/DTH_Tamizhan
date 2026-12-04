@@ -10,7 +10,7 @@ export function PublicHomePage({ lang, recharge }: { lang: Language; recharge: b
     <div className="app-shell min-h-screen flex flex-col">
       <a className="skip-link" href="#main-content">{lang === 'ta' ? 'உள்ளடக்கத்திற்குச் செல்லவும்' : 'Skip to content'}</a>
       <header className="app-header"><div className="app-header-inner">
-        <a href="/" className="flex items-center gap-3"><span className="brand-logo-mark"><img className="brand-logo-image" src="/dth-tamizhan-logo.png" width="1024" height="1024" alt="" /></span><span className="brand-title">DTH Tamizhan</span></a>
+        <a href="/" className="flex items-center gap-3"><span className="brand-logo-mark"><img className="brand-logo-image" src="/dth-tamizhan-logo-64.webp" srcSet="/dth-tamizhan-logo-64.webp 64w, /dth-tamizhan-logo-128.webp 128w" sizes="44px" width="1024" height="1024" alt="" /></span><span className="brand-title">DTH Tamizhan</span></a>
         <nav aria-label="Main" className="flex flex-wrap gap-4"><a href="/packs">DTH packs</a><a href="/locations">Cities</a><a href="/help">{lang === 'ta' ? 'உதவி' : 'Get help'}</a></nav>
       </div></header>
       <main id="main-content" className="app-main"><LaunchHomeContent currentLang={lang} catalog={null} user={null} isSignedIn={false} recharge={recharge} serverRendered /></main>

@@ -60,7 +60,7 @@ export function LaunchHomeContent({ currentLang: lang, catalog, user, isSignedIn
   const rechargeAction = connection && onRechargeConnection ? <button className="home-task-action is-primary" type="button" disabled={!recharge} onClick={() => onRechargeConnection(connection)}>{say('Recharge now', 'ரீசார்ஜ் செய்யவும்')}<ArrowRight size={16} aria-hidden="true" /></button> : <Link className="home-task-action is-primary" to="/recharge">{say('Recharge now', 'ரீசார்ஜ் செய்யவும்')}<ArrowRight size={16} aria-hidden="true" /></Link>;
   return <>
     <section className="launch-hero home-services-hero home-welcome-hero" aria-labelledby="launch-hero-title">
-      <img className="launch-hero-image" src="/images/dth-family-hero.webp" width="1536" height="1024" fetchPriority="high" decoding="async" alt="" aria-hidden="true" />
+      <img className="launch-hero-image" src="/images/dth-family-hero.webp" srcSet="/images/dth-family-hero-480.webp 480w, /images/dth-family-hero-768.webp 768w, /images/dth-family-hero-1280.webp 1280w, /images/dth-family-hero.webp 1536w" sizes="(max-width: 767px) 100vw, 60vw" width="1536" height="1024" fetchPriority="high" decoding="async" alt="" aria-hidden="true" />
       <div className="home-services-content">
         <header className="home-hero-heading"><h1 id="launch-hero-title">{pageHeading}</h1><p>{greeting}</p>{!isSignedIn && (serverRendered ? <Link className="home-hero-signin home-task-action" to="/account">Sign in</Link> : <button className="home-hero-signin home-task-action" type="button" onClick={onOpenAuth}>{say('Sign in', 'உள்நுழையவும்')}<ArrowRight size={15} aria-hidden="true" /></button>)}</header>
         <section className="home-today" aria-labelledby="home-today-title">

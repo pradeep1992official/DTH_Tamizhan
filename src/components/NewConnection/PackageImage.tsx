@@ -32,5 +32,5 @@ export function PackageImage(props: Props) {
   const normalizedBrand = props.brand.toLowerCase().replace(/[^a-z0-9]/g, '');
   const brand = normalizedBrand.includes('airtel') ? 'airtel' : normalizedBrand.includes('tataplay') ? 'tata-play' : '';
   const packageType = packPackageType({ name: props.pack, packageType: props.packageType });
-  return <div className="connection-package-image" data-brand={brand} data-package-type={packageType || ''}><img {...image} loading="lazy" decoding="async" /></div>;
+  return <div className="connection-package-image" data-brand={brand} data-package-type={packageType || ''}><picture><source type="image/webp" srcSet={`${image.src.replace(".png", "-320.webp")} 320w, ${image.src.replace(".png", `-${Math.min(640, image.width)}.webp`)} ${Math.min(640, image.width)}w`} sizes="(max-width: 640px) 160px, 240px" /><img {...image} loading="lazy" decoding="async" /></picture></div>;
 }

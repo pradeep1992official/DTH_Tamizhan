@@ -1,5 +1,5 @@
-import { FaqPage } from './components/FaqPage';
-import { ServiceRequestPage } from './components/ServiceRequestPage';
+const FaqPage = React.lazy(() => import('./components/FaqPage').then(module => ({ default: module.FaqPage })));
+const ServiceRequestPage = React.lazy(() => import('./components/ServiceRequestPage').then(module => ({ default: module.ServiceRequestPage })));
 const TechnicianJobs = React.lazy(() => import('./components/TechnicianJobs').then(module => ({ default: module.TechnicianJobs })));
 import { LaunchHome } from './components/NewConnection/LaunchHome';
 import { useSignupReferral } from './lib/useRewards';
@@ -13,11 +13,11 @@ import { RouteEffects } from './components/RouteEffects';
 const AccountPage = React.lazy(() => import('./components/AccountPage').then(module => ({ default: module.AccountPage })));
 const CustomerHistoryPage = React.lazy(() => import('./components/CustomerHistoryPage').then(module => ({ default: module.CustomerHistoryPage })));
 const SupportTicketsPage = React.lazy(() => import('./components/SupportTicketsPage').then(module => ({ default: module.SupportTicketsPage })));
-import { HelpPage } from './components/HelpPage';
-import { EmailLinkSignInPage } from './components/EmailLinkSignInPage';
+const HelpPage = React.lazy(() => import('./components/HelpPage').then(module => ({ default: module.HelpPage })));
+const EmailLinkSignInPage = React.lazy(() => import('./components/EmailLinkSignInPage').then(module => ({ default: module.EmailLinkSignInPage })));
 import { ErrorPage } from './components/ErrorPages';
 import { pageMetadata } from './lib/pageMetadata';
-import { PolicyPage } from './components/PolicyPage';
+const PolicyPage = React.lazy(() => import('./components/PolicyPage').then(module => ({ default: module.PolicyPage })));
 import { LegalFooterLinks } from './components/LegalFooterLinks';
 import { BUSINESS_DETAILS, POLICY_ROUTES } from './lib/trustContent';
 import { businessDetails } from './lib/policyTranslations';
@@ -643,7 +643,7 @@ export function MainApp() {
         <div className="app-footer-inner">
           <div className="footer-overview">
             <Link to="/" className="footer-brand" aria-label={t.uiDTHTamizhanHome}>
-              <span className="brand-logo-mark" aria-hidden="true"><img className="brand-logo-image" src="/dth-tamizhan-logo.png" width="1024" height="1024" alt="" /></span>
+              <span className="brand-logo-mark" aria-hidden="true"><img className="brand-logo-image" src="/dth-tamizhan-logo-64.webp" srcSet="/dth-tamizhan-logo-64.webp 64w, /dth-tamizhan-logo-128.webp 128w" sizes="44px" width="1024" height="1024" alt="" /></span>
               <span className="footer-brand-title">{t.brandTitle}</span>
             </Link>
             <p className="footer-tagline">{recharge ? t.brandTagline : t.launchTagline}</p>

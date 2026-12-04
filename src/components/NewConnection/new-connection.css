@@ -886,3 +886,5 @@
   .connection-discount-label { font-size: 13px; }
   .connection-discount-breakdown .connection-effective-price dd { font-size: 28px; }
 }
+
+.connection-package-image > picture{display:flex;width:100%;height:100%;align-items:center;justify-content:center}

@@ -8,7 +8,7 @@
     "storage:migrate": "tsx scripts/migrate-persistence.ts",
     "storage:check": "tsx scripts/check-persistence.ts",
     "dev": "esbuild src/pwa-sw.ts --bundle --format=iife --outfile=public/sw.js && tsx watch server.ts",
-    "build": "vite build && esbuild src/pwa-sw.ts --bundle --format=iife --outfile=dist/sw.js && esbuild server.ts --bundle --platform=node --define:import.meta.env.DEV=false --format=cjs --packages=external --sourcemap --outfile=dist/server.cjs",
+    "build": "vite build && esbuild src/pwa-sw.ts --bundle --format=iife --outfile=dist/sw.js && esbuild server.ts --bundle --platform=node --define:import.meta.env.DEV=false --format=cjs --packages=external --alias:@phosphor-icons/react=./node_modules/@phosphor-icons/react/dist/index.es.js --sourcemap --outfile=dist/server.cjs",
     "start": "node dist/server.cjs",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",

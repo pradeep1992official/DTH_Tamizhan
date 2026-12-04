@@ -4,12 +4,24 @@ import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
 import './index.css';
 import { registerAppWorker } from './lib/pwa';
-import { observePushAccount, listenForJobPush } from './lib/technicianPush';
+import { observePushAccount, listenForJobPush, pushDevice } from './lib/technicianPush';
 observePushAccount();
-// FCM forwards pushes to visible app windows instead of the background handler.
-// Listen across every route, including admin/account pages, without prompting for permission.
-void listenForJobPush(() => window.dispatchEvent(new Event('dth-job-push'))).catch(() => {});
-void registerAppWorker().catch(() => { /* Normal online browsing remains available. */ });
+// Keep account cleanup eager; download messaging only for devices with job alerts.
+let listening = false;
+const startJobAlerts = () => {
+  if (listening || !pushDevice()) return;
+  listening = true;
+  void listenForJobPush(() => window.dispatchEvent(new Event('dth-job-push'))).catch(() => { listening = false; });
+};
+window.addEventListener('dth-push-enabled', startJobAlerts);
+startJobAlerts();
+const scheduleWorker = () => {
+  const register = () => { void registerAppWorker().catch(() => {}); };
+  if ('requestIdleCallback' in window) window.requestIdleCallback(register, { timeout: 5000 });
+  else setTimeout(register, 1000);
+};
+if (document.readyState === 'complete') scheduleWorker();
+else window.addEventListener('load', scheduleWorker, { once: true });
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
