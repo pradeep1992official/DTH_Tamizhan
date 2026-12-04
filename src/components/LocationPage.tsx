@@ -1,6 +1,8 @@
 import React from 'react';
 import { BUSINESS_DETAILS } from '../lib/trustContent';
 import { locationPath, serviceLocations, type ServiceLocation } from '../lib/locationContent';
+import { ShortFaq } from './ShortFaq';
+import { locationPageFaqs } from '../lib/pageFaqs';
 
 export function LocationPage({ location }: { location?: ServiceLocation }) {
   const phone = BUSINESS_DETAILS.phone.replace(/\D/g, '');
@@ -15,7 +17,7 @@ export function LocationPage({ location }: { location?: ServiceLocation }) {
         {location ? <>
           <section><h2>Check your {location.name} address</h2>
             <p>Give us your six-digit pincode, locality, street address and a nearby landmark in {location.name}. Include {location.district} as your district when it matches your installation address; nearby localities can fall under a different district.</p>
-            <p>City coverage does not guarantee installation at every address. Confirm the exact location, equipment requirements and installation slot with our team before paying.</p>
+            <p>City coverage does not guarantee installation at every address. <a href="/areas">Check the published service districts</a> and confirm the exact location, equipment requirements and installation slot with our team before paying.</p>
             <a href={`https://wa.me/${phone}?text=${encodeURIComponent(enquiry)}`}>Ask about installation in {location.name}</a>
           </section>
           <section><h2>Compare connection packs before booking</h2>
@@ -31,6 +33,7 @@ export function LocationPage({ location }: { location?: ServiceLocation }) {
             {location.slug === 'thirukoilur' ? <p>Our documented business address is {BUSINESS_DETAILS.address}. Contact us before making a visit.</p> : <p>Support is coordinated by {BUSINESS_DETAILS.legalName}, trading as DTH Tamizhan, from {BUSINESS_DETAILS.address}. This page does not list a separate {location.name} branch.</p>}
           </section>
         </> : <ul className="faq-index">{serviceLocations.map(city => <li key={city.slug}><a href={locationPath(city)}>{city.name}</a><p>{city.district} district — address coverage, pack selection and installation enquiries.</p></li>)}</ul>}
+        <ShortFaq entries={locationPageFaqs(location)} />
       </article>
     </main>
     <footer><a href="/locations">All cities</a><a href="/packs">DTH packs</a><a href="/faq">DTH FAQs</a><a href="/contact">Contact</a><a href="/refund-policy">Refund policy</a><a href="/privacy-policy">Privacy policy</a><a href="/terms">Terms</a></footer>

@@ -187,7 +187,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
   const isAdmin = adminAuthorized;
 
   if (authChecking || adminChecking) return <div className="admin-access" role="status" aria-live="polite" aria-busy="true">
-    <h2 className="text-xl font-bold">{currentLang === 'ta' ? 'நிர்வாக அணுகல் சரிபார்க்கப்படுகிறது' : 'Checking administrator access...'}</h2>
+    <h1 className="text-xl font-bold">{currentLang === 'ta' ? 'நிர்வாக அணுகல் சரிபார்க்கப்படுகிறது' : 'Checking administrator access...'}</h1>
   </div>;
 
   if (!user || !isAdmin) {
@@ -197,7 +197,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
         <div className="admin-access-icon">
           <ShieldCheck className="w-7 h-7" />
         </div>
-        <h2 className={`text-xl font-bold mb-2 ${isLight ? 'text-ink' : 'text-accent-ink'}`}>{t.restrictedAccess}</h2>
+        <h1 className={`text-xl font-bold mb-2 ${isLight ? 'text-ink' : 'text-accent-ink'}`}>{t.restrictedAccess}</h1>
         <p className={`text-sm mb-6 ${isLight ? 'text-ink' : 'text-muted'}`}>
           {t.restrictedAccessDesc}
         </p>

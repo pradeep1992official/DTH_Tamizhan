@@ -7,9 +7,10 @@ import { PolicyLinks, SupportDetails } from './TrustContent';
 import { translations } from '../lib/translations';
 import { formatMessage } from '../lib/customerMessages';
 import { businessDetails, POLICY_CONTENT_TA } from '../lib/policyTranslations';
+import { pageMetadata } from '../lib/pageMetadata';
 
 export function policyPageTitle(policy: PolicyKey, currentLang: Language): string {
-  return `${POLICY_ROUTES.find(route => route.key === policy)![currentLang]} | DTH Tamizhan`;
+  return pageMetadata(POLICY_ROUTES.find(route => route.key === policy)!.path, currentLang).title;
 }
 export function PolicyPage({ policy, currentLang }: { policy: PolicyKey; currentLang: Language }) {
   const route = POLICY_ROUTES.find(route => route.key === policy)!;

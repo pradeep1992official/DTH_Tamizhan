@@ -1,5 +1,7 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { ShortFaq } from '../ShortFaq';
+import { newConnectionFaqs } from '../../lib/pageFaqs';
 import { packInformationPath } from '../../lib/packInformation';
 import { packBoxType, packPackageType, type CatalogData } from '../../lib/newConnectionCatalog';
 import { bookingUrl, compareUrl, defaultBrowseFilters, filterSortPacks, pricingForFilter, type BrowseFilters, type PackSelection, type VisiblePack } from '../../lib/newConnectionBrowse';
@@ -53,7 +55,7 @@ export function CatalogPage({ initialBrandId, data, items, lang, selected, limit
   const extraCount = extraKeys.filter(key => filters[key] !== defaultBrowseFilters[key]).length;
   const comparisonHintId = `${filtersId}-comparison-hint`;
   const comparisonFull = selected.length >= 3;
-  if (!brands.length || !items.length) return <section className="connection-state"><h1>{t.ncSoon}</h1><p>{t.ncSoonText}</p></section>;
+  if (!brands.length || !items.length) return <section className="connection-state"><h1>{t.ncSoon}</h1><p>{t.ncSoonText}</p><ShortFaq entries={newConnectionFaqs(lang)} title={lang === 'ta' ? 'அடிக்கடி கேட்கப்படும் கேள்விகள்' : 'Frequently asked questions'} /></section>;
   return <div className="connection-catalog" ref={catalogRef} data-has-comparison={selected.length > 0}>
     <header className="connection-heading connection-catalog-heading"><h1>{t.ncNav}</h1><p>{lang === 'en' ? 'Compare packs and choose your connection.' : '\u0baa\u0bc7\u0b95\u0bcd\u0b95\u0bc1\u0b95\u0bb3\u0bc8 \u0b92\u0baa\u0bcd\u0baa\u0bbf\u0b9f\u0bcd\u0b9f\u0bc1 \u0ba4\u0bc7\u0bb0\u0bcd\u0bb5\u0bc1 \u0b9a\u0bc6\u0baf\u0bcd\u0baf\u0bb5\u0bc1\u0bae\u0bcd.'}</p></header>
     <div className="connection-list-heading"><h2>{t.ncPacks} <span>{listed.length}</span></h2><div className="connection-catalog-actions">
@@ -91,6 +93,7 @@ export function CatalogPage({ initialBrandId, data, items, lang, selected, limit
     })}</div>
     {brands.some(b => b.serviceNote) && <details className="connection-installation-info"><summary>{lang === 'en' ? 'Installation info' : '\u0ba8\u0bbf\u0bb1\u0bc1\u0bb5\u0bb2\u0bcd \u0ba4\u0b95\u0bb5\u0bb2\u0bcd'}<ChevronDown size={20} aria-hidden="true" /></summary>{brands.filter(b => b.serviceNote).map(b => <p key={b.id}><strong>{b.name}: </strong>{b.serviceNote}</p>)}</details>}
     {data.settings.priceDisclaimer && <p className="connection-disclaimer">{data.settings.priceDisclaimer}</p>}
+    <ShortFaq entries={newConnectionFaqs(lang)} title={lang === 'ta' ? 'அடிக்கடி கேட்கப்படும் கேள்விகள்' : 'Frequently asked questions'} />
     {selected.length > 0 && <aside ref={compareBarRef} className="connection-compare-bar" aria-label={t.ncCompare}><div className="connection-compare-summary">
       <strong>{lang === 'en' ? `${selected.length} of 3 packs selected` : `${selected.length} / 3 ${t.ncSelected}`}</strong>
       <div className="connection-selection">{selected.map(s => {

@@ -1,3 +1,4 @@
+vi.mock('../server/models/planModel', () => ({ planModel: { getAll: async () => [] } }));
 vi.mock('../server/models/publicConnectionCatalog', () => ({ readPublicConnectionCatalog: async () => ({ brands: [], packs: [], channels: [], equipment: [], settings: {} }) }));
 import express from 'express';
 import type { Server } from 'node:http';
@@ -62,7 +63,7 @@ describe('searchable fast FAQ guides', () => {
     expect(twice.match(/application\/ld\+json/g)).toHaveLength(1);
     for (const path of ['/account', '/connections', '/missing', '/500']) expect(pageStructuredData(pageMetadata(path, 'en', true), 'https://example.test')).toBeNull();
   });
-  it.each([['/support', '/help'], ['/service-request', '/help'], ['/technician', '/technician/jobs'], ['/worker', '/admin/pending']])('redirects %s to its canonical destination', async (path, target) => {
+  it.each([['/support', '/help'], ['/technician', '/technician/jobs'], ['/worker', '/admin/pending']])('redirects %s to its canonical destination', async (path, target) => {
     const response = await fetch(origin + path, { redirect: 'manual' });
     expect(response.status).toBe(301); expect(response.headers.get('location')).toBe(target);
   });

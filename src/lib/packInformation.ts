@@ -1,6 +1,8 @@
-import { catalogSlug, type CatalogData } from './newConnectionCatalog';
+import { catalogSlug, packPackageType, type CatalogData } from './newConnectionCatalog';
 import { visibleCatalog, type VisiblePack } from './newConnectionBrowse';
 import type { PageMetadata } from './pageMetadata';
+import { serviceTitle, searchDescription, shortSearchText } from './seoText';
+import { packDisplayName } from './newConnectionDisplay';
 
 export function packInformationPath(item: VisiblePack) {
   return `/packs/${item.brand.slug}/${catalogSlug(item.pack.name)}--${item.pack.id}`;
@@ -13,10 +15,15 @@ export function publishedPackInformation(data: CatalogData) {
 }
 
 export function packInformationMetadata(item?: VisiblePack): PageMetadata {
+  const operator = item?.brand.name.replace(/\s*(?:Digital TV|DTH)\s*/gi, ' ').trim();
+  const name = item ? packDisplayName(item.pack.name) : '';
+  const label = item ? (name.toLowerCase().startsWith(operator!.toLowerCase()) ? name : `${operator} ${name}`) : 'DTH Pack Prices & Channels';
+  const type = item && packPackageType(item.pack);
+  const qualifier = type === 'full_set' ? 'Full Set' : type === 'only_box' ? 'Box Only' : '';
   return {
     path: item ? packInformationPath(item) : '/packs', status: 200, noindex: false,
-    title: item ? `${item.brand.name} ${item.pack.name}: Price, Validity & Channels | DTH Tamizhan` : 'DTH Pack Information: Prices, Validity & Channels | DTH Tamizhan',
-    description: item ? `Review ${item.brand.name} ${item.pack.name}: prices, validity, ${item.counts.channelCount} listed ${item.counts.channelCount === 1 ? 'channel' : 'channels'} and new-connection booking details.` : 'Explore published DTH connection packs by operator. Check pack prices, subscription validity, channel lists and equipment details before booking.',
+    title: serviceTitle(label, 'Tamil Nadu', qualifier),
+    description: searchDescription(item ? `Review ${shortSearchText(label, 45)}${qualifier ? ` (${qualifier})` : ''}: prices, validity and ${item.counts.channelCount} listed channels. Check equipment before booking.` : 'Compare DTH connection pack prices, validity, channels and equipment in Tamil Nadu. Review the details before choosing your connection.'),
   };
 }
 

@@ -22,3 +22,6 @@ body { margin: 0; background: var(--faq-bg); color: var(--faq-ink); font-family:
 
 .faq-shell a:hover { text-decoration-thickness: 2px; }
 .faq-shell a:active { opacity: .75; }
+.page-short-faq details { border-bottom: 1px solid var(--faq-rule, currentColor); padding-block: 12px; }
+.page-short-faq summary { cursor: pointer; padding-block: 8px; }
+.page-short-faq summary:focus-visible { outline: 3px solid var(--faq-accent, currentColor); outline-offset: 4px; }

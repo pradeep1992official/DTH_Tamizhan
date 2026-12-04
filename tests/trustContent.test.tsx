@@ -1,3 +1,4 @@
+import { pageMetadata } from '../src/lib/pageMetadata';
 import { businessDetails } from '../src/lib/policyTranslations';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -69,8 +70,8 @@ describe('trust and legal routes (QA-07)', () => {
     expect(html).toContain('24 November 2026');
     expect(html).not.toContain('Draft');
     expect(html).not.toContain('[FILL IN]');
-    expect(policyPageTitle(route.key, 'en')).toBe(`${route.en} | DTH Tamizhan`);
-    expect(policyPageTitle(route.key, 'ta')).toContain(route.ta);
+    expect(policyPageTitle(route.key, 'en')).toBe(pageMetadata(route.path, 'en').title);
+    expect(policyPageTitle(route.key, 'ta')).toBe(pageMetadata(route.path, 'ta').title);
   });
   it('publishes confirmed business details and an effective date', () => {
     expect(BUSINESS_DETAILS.policyDate).toBe('24 November 2026');

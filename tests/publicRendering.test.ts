@@ -1,3 +1,4 @@
+vi.mock('../server/models/planModel', () => ({ planModel: { getAll: async () => [] } }));
 import express from 'express';
 import type { Server } from 'node:http';
 import fs from 'node:fs';

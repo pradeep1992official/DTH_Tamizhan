@@ -7,6 +7,8 @@ import { rechargeLaunchCopy } from './rechargeLaunchCopy';
 import type { Language } from '../types';
 import { POLICY_ROUTES } from './trustContent';
 import { newConnectionCopy } from './newConnectionCopy';
+import { serviceTitle, searchDescription } from './seoText';
+import { isSearchLandingPath, searchLandingMetadata } from './searchLandingContent';
 
 export interface PageMetadata { title: string; description: string; status: 200 | 404 | 500; noindex: boolean; path: string }
 const pages: Record<string, { en: [string, string]; ta: [string, string] }> = {
@@ -33,7 +35,7 @@ const policyDescriptions = {
 };
 const adminTabs = new Set(['technicians', 'rewards', 'new-connections', 'catalog', 'api-test', 'tickets', 'ai', 'customer', 'customers', 'pending', 'worker', 'dealer', 'recharge', 'recharges', 'orders', 'pack', 'packs', 'plan', 'plans', 'payment', 'payments', 'report', 'reports', 'audit', 'operator', 'operators', 'approval', 'approvals', 'admin-access']);
 export function normalizedPath(path: string): string { return path.split(/[?#]/)[0].replace(/\/+$/, '') || '/'; }
-export function pageMetadata(path: string, lang: Language = 'en', recharge = clientRechargeEnabled()): PageMetadata {
+function rawPageMetadata(path: string, lang: Language, recharge: boolean): PageMetadata {
   const requestedPath = normalizedPath(path);
   if (!recharge) {
     const copy = rechargeLaunchCopy[lang];
@@ -71,8 +73,41 @@ export function pageMetadata(path: string, lang: Language = 'en', recharge = cli
   return { ...base, status: 404, noindex: true, title: `${lang === 'ta' ? 'பக்கம் கிடைக்கவில்லை' : 'Page not found'} (404) | DTH Tamizhan`, description: lang === 'ta' ? 'இந்த முகவரி கிடைக்கவில்லை. முகப்புப் பக்கத்திற்குத் திரும்பவும்.' : 'This address does not exist. Return to the home page to continue.' };
 }
 
-export function updatePageMetadata(doc: Document, path: string, lang: Language, origin: string, recharge = clientRechargeEnabled()): void {
-  const meta = pageMetadata(path, lang, recharge);
+const searchCopy: Record<string, { en: [string, string]; ta: [string, string] }> = {
+  '/new-connection': { en: ['New DTH Connection', 'Compare DTH connection packs, boxes, channels and validity in Tamil Nadu. Review prices and request installation for your address.'], ta: ['புதிய DTH இணைப்பு', 'புதிய DTH இணைப்புக்கான பேக், பெட்டி, சேனல்கள் மற்றும் விலைகளை ஒப்பிட்டு உங்கள் முகவரியில் நிறுவலைக் கோருங்கள்.'] },
+  '/new-connection/compare': { en: ['Compare DTH Connections', 'Compare selected DTH packs by price, channels, equipment and validity. Find a suitable connection before booking.'], ta: ['DTH பேக் ஒப்பீடு', 'தேர்ந்தெடுத்த DTH பேக்குகளின் விலை, சேனல்கள், பெட்டி மற்றும் காலத்தை ஒப்பிட்டு உங்களுக்கு ஏற்றதைத் தேர்வு செய்யுங்கள்.'] },
+  '/new-connection/book': { en: ['Book a DTH Connection', 'Enter your installation address and review the pack, payment due now and installation balance before confirming your booking.'], ta: ['DTH இணைப்பு முன்பதிவு', 'நிறுவல் முகவரி, பேக், இப்போது செலுத்த வேண்டிய தொகை மற்றும் மீதித் தொகையைச் சரிபார்த்து இணைப்பைப் பதிவு செய்யுங்கள்.'] },
+  '/contact': { en: ['Contact & DTH Support', 'Find DTH Tamizhan contact details and support hours. Get help with bookings, installation, payments or a complaint.'], ta: ['தொடர்பு மற்றும் உதவி', 'பதிவு, நிறுவல், கட்டணம் அல்லது புகாருக்கு உதவி பெற DTH Tamizhan தொடர்பு விவரங்கள் மற்றும் உதவி நேரத்தைப் பாருங்கள்.'] },
+  '/refund-policy': { en: ['Refund & Cancellation Policy', 'Check cancellation and refund terms, payment checks and how to request help before cancelling your DTH booking.'], ta: ['ரத்து மற்றும் பணத்திருப்பல்', 'DTH பதிவை ரத்து செய்வதற்கு முன் பணத்திருப்பல் விதிகள், கட்டணச் சரிபார்ப்பு மற்றும் உதவி பெறும் முறையைப் பாருங்கள்.'] },
+  '/privacy-policy': { en: ['Privacy Policy', 'Learn how account, booking and payment information is handled, and find out how to make a privacy request.'], ta: ['தனியுரிமைக் கொள்கை', 'கணக்கு, பதிவு மற்றும் கட்டண விவரங்கள் எவ்வாறு கையாளப்படுகின்றன என்பதையும் தனியுரிமைக் கோரிக்கை முறையையும் பாருங்கள்.'] },
+  '/terms': { en: ['DTH Service Terms', 'Review DTH booking, payment and service terms so you know what to check before using DTH Tamizhan.'], ta: ['DTH சேவை விதிகள்', 'DTH Tamizhan பயன்படுத்துவதற்கு முன் பதிவு, கட்டணம் மற்றும் சேவை தொடர்பான விதிகளைச் சரிபார்க்கவும்.'] },
+  '/faq': { en: ['DTH Help & FAQs', 'Find clear answers about DTH connection packs, installation, signal problems, booking payments and refunds.'], ta: ['DTH கேள்விகள் மற்றும் உதவி', 'புதிய இணைப்பு, நிறுவல், பேக் தேர்வு, சிக்னல் மற்றும் கட்டணக் கேள்விகளுக்கான ஆங்கில வழிகாட்டிகளைப் பாருங்கள்.'] },
+};
+const faqSearchTitles: Record<string, string> = {
+  '/faq/new-dth-connection': 'New DTH Connection Guide', '/faq/dth-installation': 'DTH Installation Guide',
+  '/faq/choose-dth-pack': 'Choose a DTH Pack', '/faq/dth-no-signal': 'DTH No Signal Help',
+  '/faq/booking-payments-refunds': 'DTH Payments & Refunds',
+};
+
+export function pageMetadata(path: string, lang: Language = 'en', recharge = clientRechargeEnabled()): PageMetadata {
+  const meta = rawPageMetadata(path, lang, recharge);
+  if (isSearchLandingPath(meta.path)) return searchLandingMetadata(meta.path, recharge);
+  if (meta.path === '/packs' || isLocationPath(meta.path)) return meta;
+  const copy = searchCopy[meta.path]?.[lang];
+  let service = copy?.[0] ?? faqSearchTitles[meta.path] ?? meta.title.replace(/\s*\|\s*DTH Tamizhan$/, '');
+  let description = copy?.[1] ?? meta.description;
+  if (meta.path === '/') {
+    service = lang === 'ta' ? 'DTH இணைப்பு மற்றும் உதவி' : recharge ? 'DTH Recharge & Connections' : 'New DTH Connections';
+    description = lang === 'ta' ? 'தமிழ்நாட்டில் DTH இணைப்புக்கான பேக்குகள், விலை மற்றும் சேனல்களை ஒப்பிட்டு நிறுவலைக் கோருங்கள். பதிவுக்கு முன் விவரங்களைப் பாருங்கள்.' : recharge ? 'Recharge your DTH or compare new connection packs in Tamil Nadu. Review prices, request installation and get booking support.' : 'Compare DTH connection packs in Tamil Nadu and request installation. View prices, validity and channels before booking.';
+  }
+  if (/^\/new-connection\/packs\//.test(meta.path)) service = lang === 'ta' ? 'DTH பேக் சேனல்கள்' : 'DTH Pack Channel List';
+  // English FAQ articles keep English search titles even when site controls are Tamil.
+  const place = lang === 'ta' && !faqSearchTitles[meta.path] ? 'தமிழ்நாடு' : 'Tamil Nadu';
+  return { ...meta, title: serviceTitle(service, place), description: searchDescription(description) };
+}
+
+export function updatePageMetadata(doc: Document, path: string, lang: Language, origin: string, recharge = clientRechargeEnabled(), resolvedMetadata?: PageMetadata): void {
+  const meta = resolvedMetadata ?? pageMetadata(path, lang, recharge);
   doc.title = meta.title;
   doc.documentElement.lang = lang;
   const set = (attribute: 'name' | 'property', key: string, value: string) => {

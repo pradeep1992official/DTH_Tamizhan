@@ -8,6 +8,8 @@ import { PackageInclusions } from './PackageInclusions';
 import type { CatalogData } from '../../lib/newConnectionCatalog';
 import { loadPublicCatalog } from '../../lib/newConnectionPublicCatalog';
 import { bookingUrl, parseCompare, pricing, visibleCatalog, type PackSelection, type VisiblePack } from '../../lib/newConnectionBrowse';
+import { pageMetadata, updatePageMetadata } from '../../lib/pageMetadata';
+import { packInformationMetadata } from '../../lib/packInformation';
 import { translations } from '../../lib/translations';
 import type { Language, UserProfile } from '../../types';
 import { ErrorPage } from '../ErrorPages';
@@ -23,6 +25,11 @@ export function PackChannels({ items, lang }: { items: VisiblePack[]; lang: Lang
   const { packId } = useParams(); const { search } = useLocation();
   const validity = Number(new URLSearchParams(search).get('validity'));
   const item = items.find(i => i.pack.id === packId); const t = translations[lang];
+  useEffect(() => {
+    if (!item) return;
+    const meta = { ...packInformationMetadata(item), noindex: true };
+    updatePageMetadata(document, meta.path, lang, window.location.origin, undefined, meta);
+  }, [item, lang]);
   const pageRef = useRef<HTMLDivElement>(null);
   const selectBarRef = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -70,7 +77,8 @@ export function NewConnectionPages({ currentLang: lang, user = null, onOpenAuth 
     else if (selected.length >= 3) setLimit(true);
     else { setSelected(s => [...s, { id: item.pack.id, validity }]); setLimit(false); }
   };
-  return <div className="new-connection-page">{error ? <section className="connection-state" role="alert"><p>{t.ncError}</p><button onClick={() => setAttempt(a => a + 1)}>{t.ncRetry}</button></section> : !data ? <section className="connection-state" role="status" aria-busy="true">{t.ncLoading}</section> : <>
+  const loadingHeading = pageMetadata(location.pathname, lang).title.split(' | ')[0];
+  return <div className="new-connection-page">{error ? <section className="connection-state" role="alert"><h1>{loadingHeading}</h1><p>{t.ncError}</p><button onClick={() => setAttempt(a => a + 1)}>{t.ncRetry}</button></section> : !data ? <section className="connection-state" role="status" aria-busy="true"><h1>{loadingHeading}</h1><p>{t.ncLoading}</p></section> : <>
     <Routes><Route index element={<CatalogPage key={location.search} initialBrandId={new URLSearchParams(location.search).get("brand") || undefined} data={data} items={items} lang={lang} selected={selected} limit={limit} onToggle={toggle} onRemove={id => { setSelected(s => s.filter(v => v.id !== id)); setLimit(false); }} onValidity={(id, validity) => setSelected(s => s.map(v => v.id === id ? { ...v, validity } : v))} onClear={() => { setSelected([]); setLimit(false); }} />} /><Route path="compare" element={<ComparePage data={data} items={items} lang={lang} onSelection={setSelected} />} /><Route path="packs/:packId" element={<PackChannels items={items} lang={lang} />} /><Route path="book" element={<BookingPage key={user?.uid || 'guest'} data={data} items={items} lang={lang} user={user} onOpenAuth={onOpenAuth} />} /><Route path="*" element={<ErrorPage status={404} currentLang={lang} />} /></Routes>
   </>}</div>;
 }

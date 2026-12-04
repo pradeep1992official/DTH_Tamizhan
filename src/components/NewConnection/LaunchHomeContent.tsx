@@ -34,6 +34,7 @@ export function homeConnection(connections: DthConnection[], uid?: string, _now 
 export function LaunchHomeContent({ currentLang: lang, catalog, user, isSignedIn = !!user, recharge = false, connections = [], onOpenAuth, onRechargeConnection, openBooking, openService, now = Date.now(), serverRendered = false }: ContentProps) {
   const ta = lang === 'ta';
   const say = (en: string, tamil: string) => ta ? tamil : en;
+  const pageHeading = say('DTH connections and support in Tamil Nadu', 'தமிழ்நாட்டில் DTH இணைப்பு மற்றும் உதவி');
   const items = catalog ? visibleCatalog(catalog) : [];
   const cheapest = items.flatMap(item => item.pack.pricingOptions.filter(option => option.price > 0).map(option => ({ item, option }))).sort((a, b) => a.option.price - b.option.price)[0];
   const online = catalog && catalog.settings.advanceMode !== 'none' && catalog.settings.defaultProvider !== 'none' && catalog.settings.enabledProviders.includes(catalog.settings.defaultProvider);
@@ -61,7 +62,7 @@ export function LaunchHomeContent({ currentLang: lang, catalog, user, isSignedIn
     <section className="launch-hero home-services-hero home-welcome-hero" aria-labelledby="launch-hero-title">
       <img className="launch-hero-image" src="/images/dth-family-hero.webp" width="1536" height="1024" fetchPriority="high" decoding="async" alt="" aria-hidden="true" />
       <div className="home-services-content">
-        <header className="home-hero-heading"><h1 id="launch-hero-title">{greeting}</h1><p>{say('A little help for uninterrupted TV time.', 'தடையில்லா TV நேரத்திற்கு எங்கள் உதவி.')}</p>{!isSignedIn && (serverRendered ? <Link className="home-hero-signin home-task-action" to="/account">Sign in</Link> : <button className="home-hero-signin home-task-action" type="button" onClick={onOpenAuth}>{say('Sign in', 'உள்நுழையவும்')}<ArrowRight size={15} aria-hidden="true" /></button>)}</header>
+        <header className="home-hero-heading"><h1 id="launch-hero-title">{pageHeading}</h1><p>{greeting}</p>{!isSignedIn && (serverRendered ? <Link className="home-hero-signin home-task-action" to="/account">Sign in</Link> : <button className="home-hero-signin home-task-action" type="button" onClick={onOpenAuth}>{say('Sign in', 'உள்நுழையவும்')}<ArrowRight size={15} aria-hidden="true" /></button>)}</header>
         <section className="home-today" aria-labelledby="home-today-title">
           <h2 id="home-today-title">{say('What would you like to do today?', 'இன்று உங்களுக்கு என்ன உதவி வேண்டும்?')}</h2>
           <div className="home-task-cards">

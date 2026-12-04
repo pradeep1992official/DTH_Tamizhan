@@ -3,6 +3,8 @@ import { packInformationPath } from '../lib/packInformation';
 import { packBoxType, packPackageType, packageTypeLabel, pricesStale, type CatalogData } from '../lib/newConnectionCatalog';
 import { validityLabel } from '../lib/newConnectionDisplay';
 import type { VisiblePack } from '../lib/newConnectionBrowse';
+import { ShortFaq } from './ShortFaq';
+import { packPageFaqs } from '../lib/pageFaqs';
 
 const money = (price: number) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 }).format(price);
 export function PackInformationPage({ items, data, item }: { items: VisiblePack[]; data: CatalogData; item?: VisiblePack }) {
@@ -43,6 +45,7 @@ export function PackInformationPage({ items, data, item }: { items: VisiblePack[
           {brands.map(brand => <section key={brand.id}><h2>{brand.name} packs</h2>{brand.description && <p>{brand.description}</p>}<ul className="faq-index">{items.filter(entry => entry.brand.id === brand.id).map(entry => <li key={entry.pack.id}><a href={packInformationPath(entry)}>{entry.pack.name}</a><p>{entry.pack.type} pack{entry.pack.language ? `, ${entry.pack.language}` : ''}; {entry.counts.channelCount} listed channels. View prices and available validity options.</p></li>)}</ul></section>)}
           {!items.length && <p>No connection packs are currently published. <a href="/contact">Contact our team</a> for available options.</p>}
         </>}
+        <ShortFaq entries={packPageFaqs(item)} />
       </article>
       {!!related.length && <aside><h2>More {item!.brand.name} packs</h2><ul>{related.map(entry => <li key={entry.pack.id}><a href={packInformationPath(entry)}>{entry.pack.name}</a></li>)}</ul></aside>}
     </main>

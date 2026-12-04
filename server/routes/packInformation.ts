@@ -16,7 +16,7 @@ packInformationRouter.get(['/packs', '/packs/*'], async (req, res, next) => {
     try { data = await readPublicConnectionCatalog(); } catch {
       res.setHeader('Cache-Control', 'no-store'); res.setHeader('Retry-After', '60');
       res.setHeader('X-Robots-Tag', 'noindex, nofollow');
-      res.status(503).type('html').send('<!doctype html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Pack information temporarily unavailable | DTH Tamizhan</title></head><body><main><h1>Pack information is temporarily unavailable</h1><p>Please try again shortly or <a href="/contact">contact our team</a>.</p><a href="/">Home</a></main></body></html>'); return;
+      res.status(503).type('html').send('<!doctype html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>DTH Pack Unavailable | Tamil Nadu | DTH Tamizhan</title><meta name="description" content="Pack information is temporarily unavailable. Try again shortly or contact our team for help choosing a DTH connection."></head><body><main><h1>Pack information is temporarily unavailable</h1><p>Please try again shortly or <a href="/contact">contact our team</a>.</p><a href="/">Home</a></main></body></html>'); return;
     }
     const items = publishedPackInformation(data);
     const item = items.find(entry => packInformationPath(entry) === pathname);

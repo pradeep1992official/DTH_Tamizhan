@@ -1,4 +1,5 @@
 import { FaqPage } from './components/FaqPage';
+import { ServiceRequestPage } from './components/ServiceRequestPage';
 const TechnicianJobs = React.lazy(() => import('./components/TechnicianJobs').then(module => ({ default: module.TechnicianJobs })));
 import { LaunchHome } from './components/NewConnection/LaunchHome';
 import { useSignupReferral } from './lib/useRewards';
@@ -534,7 +535,7 @@ export function MainApp() {
         {sessionError && <p role="alert" className="border border-rule rounded-lg p-3 my-3 text-error">{sessionError}</p>}
         {recharge && location.pathname !== '/' && user && (Object.values(assistantPages) as string[]).includes(location.pathname) && <React.Suspense fallback={null}><RechargeAssistant key={user.uid} currentLang={currentLang} displayName={user.displayName}
           onCheckout={(plan, box, operator) => handleInitiatePayment(plan, null, operator, box.smartCardNumber, false)} /></React.Suspense>}
-        <React.Suspense fallback={<p role="status">{translations[currentLang].loadingCatalog}</p>}>
+        <React.Suspense fallback={<section><h1>{pageMetadata(location.pathname, currentLang, recharge).title.split(' | ')[0]}</h1><p role="status">{translations[currentLang].loadingCatalog}</p></section>}>
         <Routes>
           <Route path="/faq" element={<FaqPage path={location.pathname} currentLang={currentLang} />} />
           <Route path="/faq/:slug" element={pageMetadata(location.pathname).status === 404 ? <ErrorPage status={404} currentLang={currentLang} /> : <FaqPage path={location.pathname} currentLang={currentLang} />} />
@@ -604,7 +605,7 @@ export function MainApp() {
           <Route path="/history" element={<CustomerHistoryPage user={user} currentLang={currentLang} onOpenAuth={() => setIsAuthOpen(true)} />} />
           <Route path="/help" element={<HelpPage key={`${user?.uid || 'guest'}-${location.key}`} user={user} currentLang={currentLang} onOpenAuth={() => setIsAuthOpen(true)} />} />
           <Route path="/support" element={<Navigate to="/help" replace state={location.state} />} />
-          <Route path="/service-request" element={<Navigate to="/help" replace state={location.state} />} />
+          <Route path="/service-request" element={location.state ? <Navigate to="/help" replace state={location.state} /> : <ServiceRequestPage />} />
           <Route path="/my-tickets" element={<SupportTicketsPage key={user?.uid || 'guest'} user={user} list onOpenAuth={() => setIsAuthOpen(true)} />} />
           <Route path="/auth/email-link" element={<EmailLinkSignInPage user={user} currentLang={currentLang} onOpenAuth={() => setIsAuthOpen(true)} />} />
           <Route path="/500" element={<ErrorPage status={500} currentLang={currentLang} />} />

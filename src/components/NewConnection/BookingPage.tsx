@@ -175,7 +175,7 @@ export function BookingPage({ data, items, lang, user, onOpenAuth }: { data: Cat
     return <dl className="connection-booking-breakdown" aria-live="polite">{rows.map(([label, amount]) => <div key={label}><dt>{label}</dt><dd>{currency(amount, lang)}</dd></div>)}</dl>;
   }
 
-  if (orderId && !user) return <section className="connection-state"><p>{t.nbGoogleOnly}</p><button onClick={onOpenAuth}>{t.nbGoogle}</button></section>;
+  if (orderId && !user) return <section className="connection-state"><h1>{t.nbTitle}</h1><p>{t.nbGoogleOnly}</p><button onClick={onOpenAuth}>{t.nbGoogle}</button></section>;
   if (order && order.uid === user?.uid) {
     return <BookingConfirmation expanded={confirmationExpanded} onToggle={() => setConfirmationExpanded(value => !value)} order={order} item={items.find(value => value.pack.id === order.packId)} lang={lang} notice={notice} busy={busy} refundPolicy={settings.refundPolicy} receipt={breakdown({ ...order, balanceAtInstallation: withConnectionLedger(order).balance })}
       onCopy={() => { if (!navigator.clipboard) { setNotice(lang === 'en' ? 'Select and copy the booking number above.' : t.nbBookingId); return; } navigator.clipboard.writeText(order.bookingId).then(() => setNotice(lang === 'en' ? 'Booking number copied.' : t.nbBookingId)).catch(() => setNotice(lang === 'en' ? 'Could not copy. Select and copy the booking number above.' : t.nbBookingId)); }}
@@ -183,7 +183,7 @@ export function BookingPage({ data, items, lang, user, onOpenAuth }: { data: Cat
       onRestart={() => { try { sessionStorage.removeItem(storageKey); } catch {} navigate('/new-connection'); }} />;
 
   }
-  if (orderId) return <section className="connection-state" role="status"><p>{notice || t.nbWorking}</p><Link to="/new-connection">{t.ncBack}</Link></section>;
+  if (orderId) return <section className="connection-state" role="status"><h1>{t.nbTitle}</h1><p>{notice || t.nbWorking}</p><Link to="/new-connection">{t.ncBack}</Link></section>;
   if (!item || !offer || !option) return <section className="connection-state"><h1>{t.ncUnavailable}</h1><p>{t.nbUnavailableSelection}</p><Link to="/new-connection">{t.ncBack}</Link></section>;
   const fields: (keyof typeof blankCustomer)[] = ['phone', 'name', 'altPhone', 'email', 'pincode', 'city', 'district', 'state', 'address', 'addressLine2', 'landmark', 'preferredDate', 'preferredSlot', 'notes'];
   const labels: Record<keyof typeof blankCustomer, string> = { name: t.nbName, phone: t.nbPhone, altPhone: t.nbAltPhone, email: t.nbEmail, address: lang === 'en' ? 'Address Line 1' : t.nbAddress, addressLine2: lang === 'en' ? 'Address Line 2 (optional)' : t.nbAddress + ' 2', city: lang === 'en' ? 'City' : '\u0ba8\u0b95\u0bb0\u0bae\u0bcd', state: lang === 'en' ? 'State' : '\u0bae\u0bbe\u0ba8\u0bbf\u0bb2\u0bae\u0bcd', landmark: t.nbLandmark, pincode: t.nbPincode, district: t.nbDistrict, preferredDate: t.nbDate, preferredSlot: t.nbSlot, notes: t.nbNotes };
