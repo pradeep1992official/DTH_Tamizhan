@@ -19,8 +19,8 @@ export function serviceAreaText(catalog: CatalogData | null, lang: Language) {
   return [districts.length ? `${ta ? 'சேவை வழங்கும் தமிழ்நாடு மாவட்டங்கள்' : 'Tamil Nadu districts we serve'}: ${districts.map(name => ta ? districtTamil[name] || name : name).join(', ')}.` : '', pincodes.length ? `${ta ? 'சேவை அஞ்சல் குறியீடுகள்' : 'Serviceable pincodes'}: ${pincodes.join(', ')}.` : ''].filter(Boolean).join(' ');
 }
 
-export function HomeDetails({ currentLang: lang, catalog, recharge = false }: { currentLang: Language; catalog: CatalogData | null; recharge?: boolean }) {
-  const [showAllFaqs, setShowAllFaqs] = useState(false);
+export function HomeDetails({ currentLang: lang, catalog, recharge = false, serverRendered = false }: { currentLang: Language; catalog: CatalogData | null; recharge?: boolean; serverRendered?: boolean }) {
+  const [showAllFaqs, setShowAllFaqs] = useState(serverRendered);
   const ta = lang === 'ta'; const t = translations[lang]; const support = businessDetails(lang);
   const mode = catalog?.settings.advanceMode;
   const online = catalog && mode !== 'none' && catalog.settings.defaultProvider !== 'none' && catalog.settings.enabledProviders.includes(catalog.settings.defaultProvider);
@@ -43,13 +43,13 @@ export function HomeDetails({ currentLang: lang, catalog, recharge = false }: { 
     { title: ta ? 'நிறுவல் வருகையை நாங்கள் உறுதிசெய்வோம்' : 'We confirm your installation visit', body: ta ? 'நிறுவலை ஏற்பாடு செய்ய தொழில்நுட்ப நிபுணர் உங்களைத் தொடர்புகொள்வார்.' : 'A technician contacts you to arrange installation. Track updates in My Bookings.' },
   ];
   return <section id="home-details" className="launch-details" aria-labelledby="home-details-title" tabIndex={-1}>
-    <HomeHowItWorks lang={lang} connectionSteps={steps} recharge={recharge} />
+    <HomeHowItWorks lang={lang} connectionSteps={steps} recharge={recharge} serverRendered={serverRendered} />
     <div className="launch-help-grid"><div><h3>{ta ? 'தேர்வு செய்ய உதவி வேண்டுமா?' : 'Need help choosing?'}</h3><p>{ta ? 'எந்த பேக் என்று தெரியவில்லையா? உங்கள் தேவைகளைக் கூறுங்கள்; பொருத்தமான பேக்கை பரிந்துரைக்கிறோம்.' : 'Not sure which pack? Tell us your needs and we’ll suggest one.'}</p>
       <div className="launch-support-actions"><strong className="launch-support-number">{BUSINESS_DETAILS.phone}</strong><a href={`tel:${BUSINESS_DETAILS.phone.replace(/[^+0-9]/g, '')}`}><Phone size={18} aria-hidden="true" />{ta ? 'அழைக்கவும்' : 'Call'}</a><a href={`https://wa.me/${BUSINESS_DETAILS.phone.replace(/\D/g, '')}`} target="_blank" rel="noopener noreferrer"><WhatsappLogo size={18} aria-hidden="true" />WhatsApp</a></div>
       <p>{support.supportHours}</p>
-    </div><div id="home-faqs"><h3>{ta ? 'அடிக்கடி கேட்கப்படும் கேள்விகள்' : 'Frequently asked questions'}</h3><p className="launch-faq-hint">{ta ? 'பதிலைப் பார்க்க ஒரு கேள்வியைத் தேர்வு செய்யுங்கள்.' : 'Select a question to see the answer.'}</p>{faqs.filter(([, answer]) => answer).slice(0, showAllFaqs ? undefined : 3).map(([question, answer]) => <details key={question}><summary><span>{question}</span><ChevronDown size={20} aria-hidden="true" /></summary><p>{answer}</p></details>)}
+    </div><div id="home-faqs"><a href="/faq">{ta ? 'DTH FAQ' : 'Read our DTH FAQ guides'}</a><h3>{ta ? 'அடிக்கடி கேட்கப்படும் கேள்விகள்' : 'Frequently asked questions'}</h3><p className="launch-faq-hint">{ta ? 'பதிலைப் பார்க்க ஒரு கேள்வியைத் தேர்வு செய்யுங்கள்.' : 'Select a question to see the answer.'}</p>{faqs.filter(([, answer]) => answer).slice(0, showAllFaqs ? undefined : 3).map(([question, answer]) => <details key={question}><summary><span>{question}</span><ChevronDown size={20} aria-hidden="true" /></summary><p>{answer}</p></details>)}
       {showAllFaqs && <details><summary><span>{ta ? 'முன்பதிவை எங்கே பார்ப்பது?' : 'Where can I track my booking?'}</span><ChevronDown size={20} aria-hidden="true" /></summary><p><Link to="/account/bookings">{t.ctTitle}</Link>{ta ? ' பக்கத்தில் அதே கணக்கில் உள்நுழைந்து நிலையைப் பார்க்கலாம்.' : ' shows booking and installation updates when you sign in with the same account.'}</p></details>}
-      <button type="button" className="launch-faq-toggle" aria-expanded={showAllFaqs} aria-controls="home-faqs" onClick={() => setShowAllFaqs(value => !value)}>{showAllFaqs ? (ta ? '\u0b95\u0bc1\u0bb1\u0bc8\u0bb5\u0bbe\u0b95\u0b95\u0bcd \u0b95\u0bbe\u0ba3\u0bcd\u0b95' : 'View less') : (ta ? '\u0bae\u0bc7\u0bb2\u0bc1\u0bae\u0bcd \u0baa\u0bbe\u0bb0\u0bcd\u0b95\u0bcd\u0b95' : 'View more')}</button>
+      {!serverRendered && <button type="button" className="launch-faq-toggle" aria-expanded={showAllFaqs} aria-controls="home-faqs" onClick={() => setShowAllFaqs(value => !value)}>{showAllFaqs ? (ta ? '\u0b95\u0bc1\u0bb1\u0bc8\u0bb5\u0bbe\u0b95\u0b95\u0bcd \u0b95\u0bbe\u0ba3\u0bcd\u0b95' : 'View less') : (ta ? '\u0bae\u0bc7\u0bb2\u0bc1\u0bae\u0bcd \u0baa\u0bbe\u0bb0\u0bcd\u0b95\u0bcd\u0b95' : 'View more')}</button>}
     </div></div>
     <div className="launch-bottom-cta"><h3>{ta ? 'உங்கள் பேக்கைத் தேர்வு செய்யத் தயாரா?' : 'Ready to choose your connection?'}</h3><Link to="/new-connection">{t.launchCTA}</Link></div>
   </section>;

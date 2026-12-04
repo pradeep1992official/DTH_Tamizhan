@@ -1,3 +1,4 @@
+vi.mock('../server/models/publicConnectionCatalog', () => ({ readPublicConnectionCatalog: async () => ({ brands: [], packs: [], channels: [], equipment: [], settings: {} }) }));
 import express from 'express';
 import type { Server } from 'node:http';
 import { createHmac } from 'node:crypto';

@@ -71,8 +71,8 @@ export function homeRechargeFaqs(lang: Language) {
   ]
 ];
 }
-export function HomeHowItWorks({ lang, connectionSteps, recharge }: { lang: Language; connectionSteps: Step[]; recharge: boolean }) {
-  const [task, setTask] = useState<typeof tasks[number]>(recharge ? 'recharge' : 'connection');
+export function HomeHowItWorks({ lang, connectionSteps, recharge, serverRendered = false }: { lang: Language; connectionSteps: Step[]; recharge: boolean; serverRendered?: boolean }) {
+  const [task, setTask] = useState<typeof tasks[number]>(recharge && !serverRendered ? 'recharge' : 'connection');
   const ta = lang === 'ta';
   const labels = ta ? ['ரீசார்ஜ்', 'புதிய இணைப்பு', 'சேவைக் கோரிக்கை'] : ['Recharge', 'New connection', 'Get Help'];
   const steps: Step[] = task === 'recharge' ? ta ? [
@@ -93,11 +93,11 @@ export function HomeHowItWorks({ lang, connectionSteps, recharge }: { lang: Lang
     { title: 'Follow the updates', body: 'Read replies and track your request in My tickets.' },
   ] : connectionSteps;
   return <div className="home-how-it-works"><h2 id="home-details-title">{ta ? 'எப்படிச் செயல்படும்' : 'How it works'}</h2>
-    <div className="home-how-tabs" role="tablist" aria-label={ta ? 'சேவைகள்' : 'Services'}>{tasks.map((value, index) => <button type="button" key={value} role="tab" id={`how-tab-${value}`} aria-selected={task === value} aria-controls="home-how-panel" tabIndex={task === value ? 0 : -1} onClick={() => setTask(value)} onKeyDown={event => {
+    {!serverRendered && <div className="home-how-tabs" role="tablist" aria-label={ta ? 'சேவைகள்' : 'Services'}>{tasks.map((value, index) => <button type="button" key={value} role="tab" id={`how-tab-${value}`} aria-selected={task === value} aria-controls="home-how-panel" tabIndex={task === value ? 0 : -1} onClick={() => setTask(value)} onKeyDown={event => {
       if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(event.key)) return;
       event.preventDefault(); const next = event.key === 'Home' ? 0 : event.key === 'End' ? 2 : (index + (event.key === 'ArrowRight' ? 1 : 2)) % 3;
       setTask(tasks[next]); event.currentTarget.parentElement?.querySelector<HTMLButtonElement>(`#how-tab-${tasks[next]}`)?.focus();
-    }}>{labels[index]}</button>)}</div>
+    }}>{labels[index]}</button>)}</div>}
     <div id="home-how-panel" role="tabpanel" aria-labelledby={`how-tab-${task}`} tabIndex={0}><ol className="launch-steps">{steps.map((step, index) => <li key={index}><span className="launch-step-number" aria-hidden="true">{index + 1}</span><h3 className="launch-step-title">{step.title}</h3><p>{step.body}</p></li>)}</ol></div>
   </div>;
 }

@@ -74,3 +74,27 @@ describe('real HTTP page responses and metadata (QA-18 / QA-20)', () => {
     expect(html.match(/property="og:title"/g)).toHaveLength(1);
   });
 });
+
+
+describe('SEO indexing and preview regressions', () => {
+  it('keeps saved subscriber connections out of search', async () => {
+    const response = await fetch(origin + '/connections');
+    expect(response.headers.get('x-robots-tag')).toContain('noindex');
+    expect(pageMetadata('/connections', 'en', true).noindex).toBe(true);
+  });
+  it('provides exactly one complete social preview per page', () => {
+    const html = injectPageMetadata(template, '/new-connection', 'en', 'https://example.test');
+    for (const key of ['card', 'title', 'description', 'image']) {
+      expect(html.match(new RegExp(`name="twitter:${key}"`, 'g'))).toHaveLength(1);
+    }
+    expect(html).toContain('name="twitter:image" content="https://example.test/icon-512.png"');
+  });
+  it('does not describe private or error pages as a business', () => {
+    vi.stubEnv('RECHARGE_ENABLED', 'false');
+    try {
+      for (const path of ['/missing', '/500', '/account', '/new-connection/book']) {
+        expect(injectPageMetadata(template, path, 'en', 'https://example.test')).not.toContain('application/ld+json');
+      }
+    } finally { vi.stubEnv('RECHARGE_ENABLED', 'true'); }
+  });
+});

@@ -1,0 +1,24 @@
+/* Hallmark: existing DTH Tamizhan palette; editorial index; signature: question-led reading; material: project FAQ and policy facts. */
+/* Critique: text-only guide; system fonts avoid blocking downloads; no invented prices or outcomes. */
+:root { --faq-bg: #faf7f2; --faq-ink: #24201e; --faq-accent: #64182f; --faq-rule: #d6cdc5; --faq-font: system-ui, sans-serif; }
+html, body { overflow-x: clip; }
+body { margin: 0; background: var(--faq-bg); color: var(--faq-ink); font-family: var(--faq-font); font-size: 17px; line-height: 1.65; }
+.faq-shell { max-width: 760px; margin-inline: auto; padding: 20px; }
+.faq-shell header, .faq-shell footer, .faq-shell header nav { display: flex; flex-wrap: wrap; gap: 12px 24px; }
+.faq-shell header { justify-content: space-between; border-bottom: 1px solid var(--faq-rule); padding-block: 8px 24px; }
+.faq-shell main { padding-block: 24px; }
+.faq-shell main > nav { font-size: 14px; }
+.faq-shell h1 { font-size: clamp(1.8rem, 5vw, 2.7rem); line-height: 1.2; overflow-wrap: break-word; min-width: 0; text-wrap: balance; margin-block: 24px 16px; }
+.faq-shell h2 { text-wrap: balance; font-size: 1.25rem; line-height: 1.4; }
+.faq-shell section, .faq-shell aside, .faq-index li { padding-block: 16px; border-top: 1px solid var(--faq-rule); }
+.faq-shell a { color: var(--faq-accent); text-underline-offset: 4px; overflow-wrap: anywhere; }
+.faq-shell a:focus-visible { outline: 3px solid var(--faq-accent); outline-offset: 4px; }
+.faq-shell a { display: inline-block; padding-block: 8px; }
+.faq-shell p { margin-block: 8px 16px; }
+.faq-index { list-style: none; padding: 0; }
+.faq-index a { font-size: 1.2rem; font-weight: 650; }
+.faq-shell footer { border-top: 1px solid var(--faq-rule); padding-block: 24px; font-size: 15px; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
+.faq-shell a:hover { text-decoration-thickness: 2px; }
+.faq-shell a:active { opacity: .75; }

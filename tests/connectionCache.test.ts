@@ -32,4 +32,24 @@ describe('saved box account isolation', () => {
     const cache = storage(); cache.setItem(connectionCacheKey('alice'), '{');
     expect(readConnectionCache(cache, 'alice')).toEqual([]);
   });
+  it('reads the valid account cache despite malformed legacy JSON', () => {
+    const cache = storage();
+    cache.setItem('dth_tamizhan_connections', '{broken');
+    cache.setItem(connectionCacheKey('alice'), JSON.stringify([box('alice'), box('bob')]));
+    expect(readConnectionCache(cache, 'alice')).toEqual([box('alice')]);
+  });
+  it('reads the account cache when legacy migration writes fail', () => {
+    const cache = storage();
+    cache.setItem('dth_tamizhan_connections', JSON.stringify([box('bob'), box('alice')]));
+    cache.setItem(connectionCacheKey('alice'), JSON.stringify([box('alice')]));
+    cache.setItem = () => { throw new Error('Storage denied'); };
+    expect(readConnectionCache(cache, 'alice')).toEqual([box('alice')]);
+  });
+  it('reads the account cache when legacy-key access fails', () => {
+    const cache = storage();
+    cache.setItem(connectionCacheKey('alice'), JSON.stringify([box('alice')]));
+    const get = cache.getItem;
+    cache.getItem = key => { if (key === 'dth_tamizhan_connections') throw new Error('Denied'); return get(key); };
+    expect(readConnectionCache(cache, 'alice')).toEqual([box('alice')]);
+  });
 });

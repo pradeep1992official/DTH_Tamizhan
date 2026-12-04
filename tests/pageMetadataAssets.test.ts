@@ -31,7 +31,7 @@ describe('page-specific metadata and icons (QA-19 / QA-20)', () => {
     expect(elements.get('robots').content).toContain('noindex'); expect(doc.documentElement.lang).toBe('ta');
     updatePageMetadata(doc, '/missing', 'en', 'https://example.test');
     expect(elements.has('canonical')).toBe(false);
-    expect(elements.size).toBe(8);
+    expect(elements.size).toBe(12);
   });
   it('declares ICO, PNG, apple-touch and manifest assets with valid image headers', () => {
     const html = fs.readFileSync('index.html', 'utf8');

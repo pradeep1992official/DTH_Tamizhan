@@ -17,6 +17,8 @@ export function readConnectionCache(storage: Storage, uid?: string | null): DthC
       }
       storage.removeItem(legacyKey);
     }
+  } catch { /* Legacy migration must not hide an existing account cache. */ }
+  try {
     const cached = JSON.parse(storage.getItem(connectionCacheKey(uid)) || '[]');
     return Array.isArray(cached) ? ownedConnections(cached, uid) : [];
   } catch { return []; }

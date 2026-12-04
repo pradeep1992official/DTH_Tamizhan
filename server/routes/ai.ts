@@ -6,7 +6,6 @@ import { allowAiRequest } from '../middleware/aiRateLimiter';
 import { refundDraftArgs } from '../../src/lib/assistantDrafts';
 import { Router } from 'express';
 import { recommendPlans } from '../controllers/aiController';
-import { apiLimiter } from '../middleware/rateLimiter';
 import { forwardAsyncErrors } from '../asyncRoutes';
 import { prepareAssistantRecharge } from '../controllers/rechargeAssistant';
 
@@ -14,10 +13,12 @@ export const aiRouter = Router();
 aiRouter.use(rechargeGuard);
 aiRouter.use(aiRequestScope);
 
-aiRouter.post('/api/ai/recommend-plans', apiLimiter, recommendPlans);
-aiRouter.post('/api/ai/recharge', apiLimiter, prepareAssistantRecharge);
+// server.ts already applies apiLimiter to /api. Reusing that instance here
+// counts the same request twice. Authenticated per-user limits stay in handlers.
+aiRouter.post('/api/ai/recommend-plans', recommendPlans);
+aiRouter.post('/api/ai/recharge', prepareAssistantRecharge);
 // A user-triggered submit preflight: read-only business data; mandatory audit events are written.
-aiRouter.post('/api/ai/refund-draft-check', apiLimiter, async (req, res) => {
+aiRouter.post('/api/ai/refund-draft-check', async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   const account = await verifyAuthToken(req);
   if (!account) { res.status(401).json({ success: false, error: 'Please sign in.' }); return; }

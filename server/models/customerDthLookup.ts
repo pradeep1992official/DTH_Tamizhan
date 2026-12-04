@@ -1,4 +1,5 @@
-import { documentKey, mutateRecord } from '../persistence';
+import { documentKey } from '../persistence';
+import { getAdminFirestore } from '../middleware/auth';
 import { lookupDth } from './dthLookup';
 import type { DthLookupInput, DthLookupResponse, CustomerDthLookupResponse } from '../../src/lib/dthLookup';
 import { lookupOperators } from '../../src/lib/dthLookup';
@@ -66,13 +67,21 @@ async function reserveBudget(uid: string) {
   const day = new Date().toISOString().slice(0, 10);
   const configured = Number(process.env.DTH_CUSTOMER_LOOKUP_DAILY_LIMIT || 100);
   const appLimit = Number.isSafeInteger(configured) && configured > 0 ? Math.min(configured, 500) : 100;
-  for (const [scope, limit] of [[`user:${uid}`, 20], ['app', appLimit]] as const) {
-    await mutateRecord<{ count: number; day: string }>('server_runtime', documentKey(`dth-lookup:${scope}:${day}`), previous => {
-      const count = previous?.count || 0;
-      if (count >= limit) throw new LookupLimitError('Daily lookup limit reached. You can still enter your details manually.');
-      return { count: count + 1, day };
-    });
-  }
+  const db = getAdminFirestore();
+  const budgets = [[`user:${uid}`, 20], ['app', appLimit]].map(([scope, limit]) => ({
+    ref: db.collection('server_runtime').doc(documentKey(`dth-lookup:${scope}:${day}`)), limit: Number(limit),
+  }));
+  await db.runTransaction(async tx => {
+    // Read and validate both allowances before staging either increment. A
+    // rejected application reservation or failed commit must spend neither.
+    const snapshots = await Promise.all(budgets.map(budget => tx.get(budget.ref)));
+    const counts = snapshots.map(snapshot => snapshot.data()?.count ?? 0);
+    for (let index = 0; index < budgets.length; index++) {
+      if (!Number.isSafeInteger(counts[index]) || counts[index] < 0) throw new Error('Lookup budget unavailable.');
+      if (counts[index] >= budgets[index].limit) throw new LookupLimitError('Daily lookup limit reached. You can still enter your details manually.');
+    }
+    budgets.forEach((budget, index) => tx.set(budget.ref, { count: counts[index] + 1, day }));
+  });
 }
 export async function customerDthLookup(uid: string, input: Pick<DthLookupInput, 'operator' | 'subscriberId'> & { detectOperator?: boolean }): Promise<CustomerDthLookupResponse> {
   const baseKey = documentKey(`${uid}:${input.operator}:${input.subscriberId}`);

@@ -1,3 +1,7 @@
+import { pageStructuredData } from './structuredData';
+import { packInformationMetadata } from './packInformation';
+import { findServiceLocation, isLocationPath, locationMetadata } from './locationContent';
+import { faqLabels, findFaqGuide } from './faqContent';
 import { clientRechargeEnabled, isRechargePage } from './rechargeFeature';
 import { rechargeLaunchCopy } from './rechargeLaunchCopy';
 import type { Language } from '../types';
@@ -36,19 +40,23 @@ export function pageMetadata(path: string, lang: Language = 'en', recharge = cli
     const launch = { path: requestedPath, status: 200 as const, noindex: false };
     if (isRechargePage(requestedPath)) return { ...launch, noindex: true, title: copy.launchUnavailable + ' | DTH Tamizhan', description: copy.launchTagline };
     if (requestedPath === '/') return { ...launch, title: copy.launchHeroTitle + ' | DTH Tamizhan', description: copy.launchHeroText };
-    if (requestedPath === '/help') return { ...launch, title: POLICY_ROUTES[0][lang] + ' | DTH Tamizhan', description: copy.launchSupport };
+    if (requestedPath === '/help') return { ...launch, title: (lang === 'ta' ? 'புதிய DTH இணைப்பு உதவி' : 'New DTH connection help') + ' | DTH Tamizhan', description: copy.launchSupport };
     if (requestedPath === '/account') return { ...launch, noindex: true, title: copy.launchAccountTitle + ' | DTH Tamizhan', description: copy.launchAccountIntro };
     if (requestedPath === '/history') return { ...launch, noindex: true, title: copy.launchPast + ' | DTH Tamizhan', description: copy.launchHistoryNotice };
     const policy = POLICY_ROUTES.find(r => r.path === requestedPath);
-    if (policy) return { ...launch, title: policy[lang] + ' | DTH Tamizhan', description: copy.launchTagline + ' ' + copy.launchDraft };
+    if (policy) return { ...launch, title: policy[lang] + ' | DTH Tamizhan', description: policyDescriptions[policy.key][lang === 'ta' ? 1 : 0] };
   }
 
   path = requestedPath;
   const base = { path: requestedPath, status: 200 as const, noindex: false };
+  if (path === '/packs') return packInformationMetadata();
+  if (isLocationPath(path)) return locationMetadata(findServiceLocation(path));
+  const guide = findFaqGuide(path);
+  if (path === '/faq' || guide) return { ...base, title: `${guide?.title || faqLabels(lang).title} | DTH Tamizhan`, description: guide?.description || faqLabels(lang).description };
   if (path === '/') return { ...base, title: 'DTH Tamizhan | Home', description: lang === 'ta' ? 'ரீசார்ஜ், புதிய DTH இணைப்பு மற்றும் உதவி.' : 'Recharge your DTH connection, explore new connections and get support.' };
   if (['/new-connection', '/new-connection/compare', '/new-connection/book'].includes(path) || /^\/new-connection\/packs\/[\p{L}\p{N}_-]{1,128}$/u.test(path)) {
     const t = newConnectionCopy[lang];
-    return { ...base, noindex: path !== '/new-connection', title: `${path.endsWith('/compare') ? t.ncCompareTitle : path.endsWith('/book') ? t.ncBookTitle : t.ncTitle} | DTH Tamizhan`, description: t.ncIntro };
+    return { ...base, noindex: path !== '/new-connection', title: `${path.endsWith('/compare') ? t.ncCompareTitle : path.endsWith('/book') ? t.ncBookTitle : t.ncTitle} | DTH Tamizhan`, description: path.endsWith('/compare') ? (lang === 'ta' ? 'புதிய DTH பேக்குகளின் பெட்டி, சேனல்கள், காலம் மற்றும் கட்டணங்களை ஒப்பிடுங்கள்.' : 'Compare new DTH packs by box type, channels, subscription validity and booking amount.') : path.endsWith('/book') ? (lang === 'ta' ? 'நிறுவல் முகவரி மற்றும் கட்டண விவரங்களைச் சரிபார்த்து புதிய இணைப்பைப் பதிவு செய்யுங்கள்.' : 'Enter your installation details and review payment amounts before confirming your new DTH connection booking.') : t.ncIntro };
   }
   if (path === '/500') return { ...base, status: 500, noindex: true, title: `${lang === 'ta' ? 'சேவைப் பிழை' : 'Service error'} (500) | DTH Tamizhan`, description: lang === 'ta' ? 'பக்கம் ஏற்றப்படவில்லை. முகப்புப் பக்கத்திற்குத் திரும்பவும்.' : 'The page could not be loaded. Return to the home page.' };
   if (path === '/worker' || path === '/dealer' || path === '/admin' || (path.startsWith('/admin/') && adminTabs.has(path.slice(7)))) {
@@ -58,7 +66,7 @@ export function pageMetadata(path: string, lang: Language = 'en', recharge = cli
   if (policy) return { ...base, title: `${policy[lang]} | DTH Tamizhan`, description: policyDescriptions[policy.key][lang === 'ta' ? 1 : 0] };
   if (pages[path]) {
     const [title, description] = pages[path][lang];
-    return { ...base, noindex: path.startsWith('/technician') || path === '/account/bookings' || path === '/my-tickets' || path === '/account' || path === '/history' || path === '/auth/email-link', title: `${title} | DTH Tamizhan`, description };
+    return { ...base, noindex: path.startsWith('/technician') || path === '/account/bookings' || path === '/my-tickets' || path === '/connections' || path === '/account' || path === '/history' || path === '/auth/email-link', title: `${title} | DTH Tamizhan`, description };
   }
   return { ...base, status: 404, noindex: true, title: `${lang === 'ta' ? 'பக்கம் கிடைக்கவில்லை' : 'Page not found'} (404) | DTH Tamizhan`, description: lang === 'ta' ? 'இந்த முகவரி கிடைக்கவில்லை. முகப்புப் பக்கத்திற்குத் திரும்பவும்.' : 'This address does not exist. Return to the home page to continue.' };
 }
@@ -73,6 +81,10 @@ export function updatePageMetadata(doc: Document, path: string, lang: Language, 
     element.content = value;
   };
   set('name', 'description', meta.description);
+  set('name', 'twitter:card', 'summary_large_image');
+  set('name', 'twitter:title', meta.title);
+  set('name', 'twitter:description', meta.description);
+  set('name', 'twitter:image', new URL('/icon-512.png', origin).href);
   set('name', 'robots', meta.noindex ? 'noindex, nofollow' : 'index, follow');
   set('property', 'og:title', meta.title); set('property', 'og:description', meta.description);
   set('property', 'og:type', 'website'); set('property', 'og:url', new URL(meta.path, origin).href);
@@ -83,4 +95,13 @@ export function updatePageMetadata(doc: Document, path: string, lang: Language, 
     if (!canonical) { canonical = doc.createElement('link'); canonical.rel = 'canonical'; doc.head.append(canonical); }
     canonical.href = new URL(meta.path, origin).href;
   } else canonical?.remove();
+  // Keep server JSON-LD accurate after navigation within the app.
+  if (typeof doc.getElementById === 'function') {
+    doc.getElementById('dth-structured-data')?.remove();
+    const data = pageStructuredData(meta, origin);
+    if (data) {
+      const script = doc.createElement('script'); script.id = 'dth-structured-data'; script.type = 'application/ld+json';
+      script.textContent = JSON.stringify(data).replaceAll('<', '\\u003c'); doc.head.append(script);
+    }
+  }
 }

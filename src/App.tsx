@@ -1,14 +1,15 @@
-import { TechnicianJobs } from './components/TechnicianJobs';
+import { FaqPage } from './components/FaqPage';
+const TechnicianJobs = React.lazy(() => import('./components/TechnicianJobs').then(module => ({ default: module.TechnicianJobs })));
 import { LaunchHome } from './components/NewConnection/LaunchHome';
 import { useSignupReferral } from './lib/useRewards';
-import { TechnicianSignup } from './components/TechnicianSignup';
+const TechnicianSignup = React.lazy(() => import('./components/TechnicianSignup').then(module => ({ default: module.TechnicianSignup })));
 import { clientRechargeEnabled, setClientRechargeEnabled, rechargeReturnTarget } from './lib/rechargeFeature';
 import { paymentAuthHeaders } from './lib/paymentAuth';
-import { MyBookings } from './components/NewConnection/MyBookings';
+const MyBookings = React.lazy(() => import('./components/NewConnection/MyBookings').then(module => ({ default: module.MyBookings })));
 import { assistantPages } from './lib/assistantActions';
 import { connectionCacheKey, ownedConnections, readConnectionCache } from './lib/connectionCache';
 import { RouteEffects } from './components/RouteEffects';
-import { AccountPage } from './components/AccountPage';
+const AccountPage = React.lazy(() => import('./components/AccountPage').then(module => ({ default: module.AccountPage })));
 const CustomerHistoryPage = React.lazy(() => import('./components/CustomerHistoryPage').then(module => ({ default: module.CustomerHistoryPage })));
 const SupportTicketsPage = React.lazy(() => import('./components/SupportTicketsPage').then(module => ({ default: module.SupportTicketsPage })));
 import { HelpPage } from './components/HelpPage';
@@ -35,7 +36,7 @@ import {
 } from 'react-router-dom';
 import { Header } from './components/Header';
 const RechargeFlow = React.lazy(() => import('./components/RechargeFlow').then(module => ({ default: module.RechargeFlow })));
-import { AuthModal } from './components/AuthModal';
+const AuthModal = React.lazy(() => import('./components/AuthModal').then(module => ({ default: module.AuthModal })));
 const PaymentModal = React.lazy(() => import('./components/PaymentModal').then(module => ({ default: module.PaymentModal })));
 const RechargeAssistant = React.lazy(() => import('./components/RechargeAssistant').then(module => ({ default: module.RechargeAssistant })));
 const ReceiptModal = React.lazy(() => import('./components/ReceiptModal').then(module => ({ default: module.ReceiptModal })));
@@ -535,6 +536,8 @@ export function MainApp() {
           onCheckout={(plan, box, operator) => handleInitiatePayment(plan, null, operator, box.smartCardNumber, false)} /></React.Suspense>}
         <React.Suspense fallback={<p role="status">{translations[currentLang].loadingCatalog}</p>}>
         <Routes>
+          <Route path="/faq" element={<FaqPage path={location.pathname} currentLang={currentLang} />} />
+          <Route path="/faq/:slug" element={pageMetadata(location.pathname).status === 404 ? <ErrorPage status={404} currentLang={currentLang} /> : <FaqPage path={location.pathname} currentLang={currentLang} />} />
           <Route path="/new-connection/*" element={<NewConnectionPages currentLang={currentLang} user={user} onOpenAuth={() => setIsAuthOpen(true)} />} />
           <Route path="/" element={rechargeReturnTarget(location.search).startsWith('/history') ? <Navigate to={rechargeReturnTarget(location.search)} replace /> : <LaunchHome currentLang={currentLang} user={user} isSignedIn={!!user} recharge={recharge} connections={connections} onOpenAuth={() => setIsAuthOpen(true)} onRechargeConnection={handleQuickRechargeFromSaved} />} />
           <Route
@@ -683,13 +686,15 @@ export function MainApp() {
       </footer>
 
       {/* Global Modals */}
-      <AuthModal
+      <React.Suspense fallback={null}>
+      {isAuthOpen && <AuthModal
         currentUser={user}
         isOpen={isAuthOpen}
         onClose={() => setIsAuthOpen(false)}
         currentLang={currentLang}
         onSuccess={handleAuthSuccess}
-      />
+      />}
+      </React.Suspense>
 
       <React.Suspense fallback={null}>
       {recharge && activeOperator && (

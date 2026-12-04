@@ -68,7 +68,8 @@ async function startServer() {
   const httpServer = createServer(app);
   let vite: Awaited<ReturnType<typeof createViteServer>> | undefined;
 
-  // Enable trust proxy for reverse proxies (Google Cloud Run / Load Balancer)
+  // Assumes one trusted proxy hop. Validate both Hosting and direct Cloud Run
+  // ingress with controlled requests before changing this trust boundary.
   app.set('trust proxy', 1);
 
   // 1. Security Headers via Helmet

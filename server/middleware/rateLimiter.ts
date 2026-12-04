@@ -10,7 +10,10 @@ const commonRateLimitOptions = {
 };
 
 /**
- * Standard API rate limiter to protect against volumetric abuse
+ * Per-process API limit (default MemoryStore), not a fleet-wide allowance.
+ * Cloud Run replicas and restarts have independent counters. Shared per-user
+ * AI reservations are enforced separately in aiRateLimiter.ts. Do not add a
+ * Firestore write to every public request merely to share this coarse limit.
  */
 export const apiLimiter = rateLimit({
   ...commonRateLimitOptions,

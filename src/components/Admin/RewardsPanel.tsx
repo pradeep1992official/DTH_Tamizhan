@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ArrowClockwise, Tag, Gift, Wallet, MagnifyingGlass, FloppyDisk, ShieldCheck, Clock, UsersThree, UserCircle, Plus, Minus, ClockCounterClockwise } from '@phosphor-icons/react';
 import { defaultRewardsSettings, type RewardsSettings } from '../../lib/rewards';
+import { notifyRewardsSettingsChanged } from '../../lib/useRewards';
 
 const labels: Record<Exclude<keyof RewardsSettings, 'enabled'>, string> = {
   rechargeSixMonthPaise: '6-month recharge', rechargeTwelveMonthPaise: '12-month recharge',
@@ -18,7 +19,9 @@ export function RewardsPanel({ getAuthHeaders }: { getAuthHeaders: () => Promise
   }
   async function request(path = '', body?: unknown) {
     const response = await fetch(`/api/admin/rewards${path}`, { method: body === undefined ? 'GET' : 'POST', headers: { ...await getAuthHeaders(), 'Content-Type': 'application/json' }, cache: 'no-store', body: body === undefined ? undefined : JSON.stringify(body) });
-    const data = await response.json(); if (!response.ok || !data.success) throw new Error(data.error || 'Rewards could not be loaded.'); return data;
+    const data = await response.json(); if (!response.ok || !data.success) throw new Error(data.error || 'Rewards could not be loaded.');
+    if (path === '/settings' && body !== undefined) notifyRewardsSettingsChanged();
+    return data;
   }
   async function load(cursor?: string) {
     setBusy(true);

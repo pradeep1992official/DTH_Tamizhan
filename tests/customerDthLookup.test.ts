@@ -1,13 +1,29 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import express from 'express';
 import { createHash } from 'node:crypto';
-const f = vi.hoisted(() => ({ records: new Map<string, any>(), provider: vi.fn(), auth: true, protections: 0, contacts: 0 }));
+const f = vi.hoisted(() => ({ records: new Map<string, any>(), provider: vi.fn(), auth: true, protections: 0, contacts: 0, tail: Promise.resolve() as Promise<unknown>, commitFailure: false }));
 vi.mock('../server/persistence', () => ({
   documentKey: (value: string) => createHash('sha256').update(value).digest('hex'),
-  mutateRecord: async (_name: string, id: string, update: (old: any) => any) => { const record = update(f.records.get(id)); f.records.set(id, record); return record; },
 }));
 vi.mock('../server/models/dthLookup', () => ({ dthLookupConfigured: () => true, lookupDth: f.provider }));
-vi.mock('../server/middleware/auth', () => ({ verifyAuthToken: async () => f.auth ? { uid: 'route-user' } : null, isCallerAdminAuthorized: async () => ({ authorized: false }) }));
+vi.mock('../server/middleware/auth', () => ({ verifyAuthToken: async () => f.auth ? { uid: 'route-user' } : null, isCallerAdminAuthorized: async () => ({ authorized: false }),
+  getAdminFirestore: () => ({
+    collection: (name: string) => ({ doc: (id: string) => { expect(name).toBe('server_runtime'); return { id }; } }),
+    runTransaction: (action: any) => {
+      const run = f.tail.then(async () => {
+        const writes: { id: string; value: any }[] = [];
+        const result = await action({
+          get: async (ref: any) => { if (writes.length) throw new Error('Read after write'); return { data: () => structuredClone(f.records.get(ref.id)) }; },
+          set: (ref: any, value: any) => writes.push({ id: ref.id, value: structuredClone(value) }),
+        });
+        if (f.commitFailure) throw new Error('Commit failed');
+        for (const write of writes) f.records.set(write.id, write.value);
+        return result;
+      });
+      f.tail = run.catch(() => {}); return run;
+    },
+  }),
+}));
 vi.mock('../server/middleware/ticketProtection', () => ({ ticketProtection: (_req: unknown, res: any, next: () => void) => {
   f.protections++; res.status(403).json({ success: false, error: 'App verification required.' });
 } }));
@@ -15,6 +31,38 @@ import { customerDthLookup, rememberVerifiedCustomerLookup } from '../server/mod
 import { dthLookupRouter } from '../server/routes/dthLookup';
 import { customerLookupInput, lookupOperatorId } from '../src/lib/dthLookup';
 const input = { operator: 'airtel_dth' as const, subscriberId: '3012012012' };
+
+const budgetKey = (scope: string) => createHash('sha256').update(`dth-lookup:${scope}:${new Date().toISOString().slice(0, 10)}`).digest('hex');
+it('leaves an existing user allowance unchanged when the application budget is exhausted', async () => {
+  vi.stubEnv('DTH_CUSTOMER_LOOKUP_DAILY_LIMIT', '1');
+  const day = new Date().toISOString().slice(0, 10);
+  f.records.set(budgetKey('user:atomic-denied'), { count: 7, day });
+  f.records.set(budgetKey('app'), { count: 1, day });
+  await expect(customerDthLookup('atomic-denied', input)).rejects.toThrow('Daily lookup limit');
+  expect(f.records.get(budgetKey('user:atomic-denied'))).toEqual({ count: 7, day });
+  expect(f.records.get(budgetKey('app'))).toEqual({ count: 1, day });
+  expect(f.contacts).toBe(0);
+});
+
+it('spends neither allowance when the transaction commit fails', async () => {
+  const day = new Date().toISOString().slice(0, 10);
+  f.records.set(budgetKey('user:atomic-write-failure'), { count: 3, day });
+  f.records.set(budgetKey('app'), { count: 8, day }); f.commitFailure = true;
+  await expect(customerDthLookup('atomic-write-failure', input)).rejects.toThrow('Commit failed');
+  expect(f.records.get(budgetKey('user:atomic-write-failure'))).toEqual({ count: 3, day });
+  expect(f.records.get(budgetKey('app'))).toEqual({ count: 8, day }); expect(f.contacts).toBe(0);
+});
+
+it('increments both budgets together and prevents concurrent users exceeding the application allowance', async () => {
+  vi.stubEnv('DTH_CUSTOMER_LOOKUP_DAILY_LIMIT', '1');
+  const results = await Promise.allSettled([
+    customerDthLookup('atomic-concurrent-a', input), customerDthLookup('atomic-concurrent-b', input),
+  ]);
+  expect(results.filter(result => result.status === 'fulfilled')).toHaveLength(1);
+  expect(f.records.get(budgetKey('app')).count).toBe(1); expect(f.contacts).toBe(1);
+  const counts = ['a', 'b'].map(id => f.records.get(budgetKey(`user:atomic-concurrent-${id}`))?.count ?? 0);
+  expect(counts.sort()).toEqual([0, 1]);
+});
 
 it.each([true, false])('keeps a newer admin verification when an older customer response finishes (success=%s)', async success => {
   vi.useFakeTimers();
@@ -94,6 +142,7 @@ it('replaces a stale customer failure with a fresh admin result for the exact ac
   expect((await customerDthLookup('admin-sync', { ...input, operator: 'tata_play' })).success).toBe(false);
 });
 beforeEach(() => {
+  f.tail = Promise.resolve(); f.commitFailure = false;
   f.records.clear(); f.protections = 0; f.contacts = 0; f.auth = true; f.provider.mockReset();
   f.provider.mockImplementation(async (_input: unknown, _provider: unknown, beforeAttempt?: () => Promise<void>) => {
     await beforeAttempt?.();

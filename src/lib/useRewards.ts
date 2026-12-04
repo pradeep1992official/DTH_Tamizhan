@@ -1,23 +1,56 @@
 import { useEffect, useState } from 'react';
 import { defaultRewardsSettings, rewardsSettingsSchema, referralCodePattern } from './rewards';
 import { paymentAuthHeaders } from './paymentAuth';
+import { notifyCatalogChanged, subscribeCatalogRefresh } from './catalogRefresh';
 let cachedSettings: { value: typeof defaultRewardsSettings; at: number } | undefined;
 let pendingSettings: Promise<typeof defaultRewardsSettings> | undefined;
-function loadSettings() {
-  if (cachedSettings && Date.now() - cachedSettings.at < 30000) return Promise.resolve(cachedSettings.value);
-  return pendingSettings ??= fetch('/api/rewards/settings', { cache: 'no-store' }).then(async response => {
+let generation = 0;
+function loadSettings(force = false) {
+  if (!force && cachedSettings && Date.now() - cachedSettings.at < 30000) return Promise.resolve(cachedSettings.value);
+  if (!force && pendingSettings) return pendingSettings;
+  const current = ++generation;
+  if (force) cachedSettings = undefined;
+  const request = fetch('/api/rewards/settings', { cache: 'no-store' }).then(async response => {
     const data = await response.json(); if (!response.ok || !data.success) throw new Error('Rewards unavailable');
-    const value = rewardsSettingsSchema.parse(data.settings); cachedSettings = { value, at: Date.now() }; return value;
-  }).finally(() => { pendingSettings = undefined; });
+    const value = rewardsSettingsSchema.parse(data.settings);
+    if (current === generation) cachedSettings = { value, at: Date.now() };
+    return value;
+  }).finally(() => { if (pendingSettings === request) pendingSettings = undefined; });
+  pendingSettings = request;
+  return request;
+}
+
+type RewardsObserver = { apply: (value: typeof defaultRewardsSettings) => void; failed: () => void };
+const observers = new Set<RewardsObserver>();
+let stopWatching: (() => void) | undefined;
+// All mounted rewards displays share a single refresh lifecycle and request.
+export function subscribeRewardsSettings(apply: RewardsObserver['apply'], failed: () => void = () => {}) {
+  const observer = { apply, failed }; observers.add(observer);
+  const fresh = cachedSettings && Date.now() - cachedSettings.at < 30000;
+  if (fresh) apply(structuredClone(cachedSettings!.value));
+  if (!stopWatching || !fresh) {
+    stopWatching?.();
+    stopWatching = subscribeCatalogRefresh('rewards_settings_updated', loadSettings,
+      value => { for (const item of observers) item.apply(structuredClone(value)); },
+      () => { for (const item of observers) item.failed(); }, 30_000);
+  }
+  return () => {
+    observers.delete(observer);
+    if (!observers.size) { stopWatching?.(); stopWatching = undefined; }
+  };
+}
+export function notifyRewardsSettingsChanged() {
+  generation++; cachedSettings = undefined; pendingSettings = undefined;
+  notifyCatalogChanged('rewards_settings_updated');
 }
 
 export function useRewardsSettings() {
-  const [settings, setSettings] = useState(defaultRewardsSettings);
+  const [settings, setSettings] = useState({ ...defaultRewardsSettings, enabled: false });
   const [ready, setReady] = useState(false);
   useEffect(() => {
-    let active = true;
-    void loadSettings().then(value => { if (active) { setSettings(value); setReady(true); } }).catch(() => {});
-    return () => { active = false; };
+    return subscribeRewardsSettings(value => { setSettings(value); setReady(true); }, () => {
+      setSettings({ ...defaultRewardsSettings, enabled: false }); setReady(false);
+    });
   }, []);
   return { settings, ready };
 }
