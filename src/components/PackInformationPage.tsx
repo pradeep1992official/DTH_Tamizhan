@@ -1,3 +1,4 @@
+import { LegalFooterLinks } from './LegalFooterLinks';
 import React from 'react';
 import { packInformationPath } from '../lib/packInformation';
 import { packBoxType, packPackageType, packageTypeLabel, pricesStale, type CatalogData } from '../lib/newConnectionCatalog';
@@ -49,6 +50,6 @@ export function PackInformationPage({ items, data, item }: { items: VisiblePack[
       </article>
       {!!related.length && <aside><h2>More {item!.brand.name} packs</h2><ul>{related.map(entry => <li key={entry.pack.id}><a href={packInformationPath(entry)}>{entry.pack.name}</a></li>)}</ul></aside>}
     </main>
-    <footer><a href="/packs">All packs</a><a href="/faq">DTH FAQs</a><a href="/contact">Contact</a><a href="/privacy-policy">Privacy policy</a><a href="/terms">Terms</a></footer>
+    <footer><LegalFooterLinks currentLang="en" /></footer>
   </div>;
 }

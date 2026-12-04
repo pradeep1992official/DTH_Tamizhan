@@ -1,3 +1,4 @@
+import { LegalFooterLinks } from './LegalFooterLinks';
 import React from 'react';
 
 export function PublicInformationLayout({ title, intro, children }: { title: string; intro: string; children: React.ReactNode }) {
@@ -6,6 +7,6 @@ export function PublicInformationLayout({ title, intro, children }: { title: str
     <main id="main-content" lang="en"><nav aria-label="Breadcrumb"><a href="/">Home</a> / <span>{title}</span></nav>
       <article><h1>{title}</h1><p className="faq-intro">{intro}</p>{children}</article>
     </main>
-    <footer><a href="/operators">Operators</a><a href="/packs">Connection packs</a><a href="/recharge-packs">Recharge packs</a><a href="/locations">Cities</a><a href="/areas">Service areas</a><a href="/faq">DTH FAQs</a><a href="/contact">Contact</a><a href="/refund-policy">Refund policy</a><a href="/terms">Terms</a></footer>
+    <footer><LegalFooterLinks currentLang="en" /></footer>
   </div>;
 }

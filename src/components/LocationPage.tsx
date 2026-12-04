@@ -1,3 +1,4 @@
+import { LegalFooterLinks } from './LegalFooterLinks';
 import React from 'react';
 import { BUSINESS_DETAILS } from '../lib/trustContent';
 import { locationPath, serviceLocations, type ServiceLocation } from '../lib/locationContent';
@@ -36,6 +37,6 @@ export function LocationPage({ location }: { location?: ServiceLocation }) {
         <ShortFaq entries={locationPageFaqs(location)} />
       </article>
     </main>
-    <footer><a href="/locations">All cities</a><a href="/packs">DTH packs</a><a href="/faq">DTH FAQs</a><a href="/contact">Contact</a><a href="/refund-policy">Refund policy</a><a href="/privacy-policy">Privacy policy</a><a href="/terms">Terms</a></footer>
+    <footer><LegalFooterLinks currentLang="en" /></footer>
   </div>;
 }

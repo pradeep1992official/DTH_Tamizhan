@@ -1,3 +1,4 @@
+import { LegalFooterLinks } from './LegalFooterLinks';
 import React from 'react';
 import type { Language } from '../types';
 import { faqGuides, faqLabels, findFaqGuide } from '../lib/faqContent';
@@ -17,6 +18,6 @@ export function FaqPage({ path, currentLang }: { path: string; currentLang: Lang
       </article>
       {guide && <aside><h2>{labels.related}</h2><ul>{faqGuides.filter(item => item.slug !== guide.slug).map(item => <li key={item.slug}><a href={'/faq/' + item.slug} lang="en">{item.title}</a></li>)}</ul></aside>}
     </main>
-    <footer><a href="/packs">DTH pack information</a><a href="/new-connection">{labels.browse}</a><a href="/contact">{labels.contact}</a><a href="/refund-policy">Refund policy</a><a href="/privacy-policy">Privacy policy</a><a href="/terms">Terms</a></footer>
+    <footer><LegalFooterLinks currentLang={currentLang} /></footer>
   </div>;
 }
