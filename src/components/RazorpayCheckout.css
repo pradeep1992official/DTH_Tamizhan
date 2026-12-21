@@ -1,12 +1,13 @@
 .rzp-backdrop { position: fixed; inset: 0; z-index: 500; display: grid; place-items: center; padding: 24px; background: rgb(30 18 23 / .55); backdrop-filter: blur(5px); }
 .rzp-dialog { width: 100%; max-width: 490px; max-height: calc(100dvh - 48px); overflow-y: auto; background: var(--color-paper, #fffdf8); color: var(--color-ink, #302c2a); border-radius: 16px; box-shadow: 0 24px 90px #16091040; border: 1px solid #ffffff40; }
-.rzp-header { position: relative; padding: 28px 28px 23px; border-bottom: 1px solid var(--color-rule); }
+.rzp-header { position: relative; padding: 28px 28px 16px; border-bottom: 1px solid var(--color-rule); }
 .rzp-eyebrow { display: flex; align-items: center; gap: 7px; padding-right: 30px; color: var(--color-brand); font-size: 10px; letter-spacing: .13em; font-weight: 750; }
-.rzp-header h2 { margin: 15px 0 7px; font-size: 25px; line-height: 1.25; letter-spacing: -.035em; font-weight: 700; }
+.rzp-header h2 { margin: 15px 0 0; font-size: 25px; line-height: 1.25; letter-spacing: -.035em; font-weight: 700; }
 .rzp-header p { margin: 0; font-size: 13px; line-height: 1.6; color: var(--color-muted); }
 .rzp-close { position: absolute; top: 20px; right: 20px; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; color: var(--color-muted); background: transparent; }
 .rzp-close:hover:not(:disabled) { background: var(--color-paper-2); }
-.rzp-body { padding: 24px 28px 18px; }
+.rzp-body { padding: 16px 28px 18px; }
+.rzp-body > .payment-environment-banner { margin: 0 0 12px; }
 .rzp-summary { border: 1px solid var(--color-rule); border-radius: 10px; overflow: hidden; background: var(--color-paper-2, #f8f4ee); }
 .rzp-connection { display: flex; align-items: center; gap: 13px; padding: 19px; }
 .rzp-operator-logo { flex-shrink: 0; display: grid; place-items: center; width: 92px; height: 56px; border-radius: 8px; background: #fff; border: 1px solid var(--color-rule); padding: 8px; }
@@ -59,4 +60,4 @@
 .rzp-test-note { padding: 8px 12px; margin-bottom: 12px; background: var(--color-paper-2); border: 1px solid var(--color-rule); border-radius: 6px; font-size: 12px; }
 @keyframes rzp-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .rzp-spinner { animation: none; } .rzp-pay { transition: none; } }
-@media (max-width: 480px) { .rzp-backdrop { padding: 12px; } .rzp-dialog { max-height: calc(100dvh - 24px); } .rzp-header { padding: 24px 20px 20px; } .rzp-header h2 { font-size: 23px; padding-right: 12px; } .rzp-body { padding: 20px 18px 12px; } .rzp-connection { padding: 16px; } .rzp-total { padding: 16px; } }
+@media (max-width: 480px) { .rzp-backdrop { padding: 12px; } .rzp-dialog { max-height: calc(100dvh - 24px); } .rzp-header { padding: 24px 20px 12px; } .rzp-header h2 { font-size: 23px; padding-right: 12px; } .rzp-body { padding: 12px 18px 12px; } .rzp-connection { padding: 16px; } .rzp-total { padding: 16px; } }

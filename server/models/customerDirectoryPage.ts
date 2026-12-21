@@ -30,9 +30,26 @@ export async function customerDirectoryPage(page: ReturnType<typeof parsePage>) 
   const orders = await ordersForPayments(payments);
   const customers = customersFromPaidRecharges(orders);
   const counts = new Map<string, number>();
+  const connectionDates = new Map<string, string>();
+  await Promise.all(customers.map(async customer => {
+    if (!customer.customerUid || customer.customerUid === 'legacy-unassigned') return;
+    const snapshot = await db.collection('dth_connections').where('user_id', '==', customer.customerUid).get();
+    snapshot.docs.forEach(doc => {
+      const connection = doc.data() as { operator?: string; smartCardNumber?: string; nextRechargeDate?: string; expiryDate?: string };
+      if (connection.operator === customer.operator && connection.smartCardNumber === customer.smartCardNumber) {
+        const date = connection.nextRechargeDate || connection.expiryDate;
+        if (date) connectionDates.set(`${customer.operator}:${customer.smartCardNumber}:${Boolean(customer.testMode)}`, date);
+      }
+    });
+  }));
   for (const customer of customers) {
     const payment = payments.find(payment => payment.operator === customer.operator && payment.smartCardNumber === customer.smartCardNumber && payment.testMode === customer.testMode)!;
     customer.totalSpent = payment.totalSpent; customer.totalRechargesCount = payment.totalRechargesCount;
+    const lookupDate = connectionDates.get(`${customer.operator}:${customer.smartCardNumber}:${Boolean(customer.testMode)}`);
+    if (lookupDate) {
+      customer.nextRechargeDate = lookupDate;
+      customer.expiryDate = lookupDate;
+    }
     const key = `${customer.customerUid}:${Boolean(customer.testMode)}`;
     if (!counts.has(key) && customer.customerUid && customer.customerUid !== 'legacy-unassigned') {
       const count = await db.pipeline().collection(collections.payments)

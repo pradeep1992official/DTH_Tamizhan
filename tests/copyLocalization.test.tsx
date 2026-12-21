@@ -28,7 +28,6 @@ describe('copy and localization (QA-11 / QA-12)', () => {
   });
   it('keeps the requested English wording exactly, with Rs. currency', () => {
     expect(translations.en.brandTagline).toBe('DTH recharge and support for Tamil Nadu.');
-    expect(translations.en.heroDescription).toBe('Choose your DTH operator, enter your customer ID, and check the total before paying.');
     expect(translations.en.instantActivation).toBe('Track your recharge status after payment.');
     expect(translations.en.secureEncryption).toBe('Review your payment details before continuing.');
     expect(translations.en.customPack).toBe('Recharge with your own amount');

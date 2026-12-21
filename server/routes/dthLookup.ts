@@ -7,8 +7,59 @@ import { customerLookupInput, adminDthLookupInput } from '../../src/lib/dthLooku
 import { dthLookupConfigured, dthLookupProviders, lookupDth } from '../models/dthLookup';
 import { customerDthLookup, LookupLimitError, rememberVerifiedCustomerLookup } from '../models/customerDthLookup';
 import { ticketProtection } from '../middleware/ticketProtection';
+import { getAdminFirestore } from '../middleware/auth';
+import { usesFirestore } from '../persistence';
+import { randomUUID } from 'node:crypto';
 
 export const dthLookupRouter = Router();
+function normalizeLookupDate(value?: string): string | undefined {
+  if (!value) return undefined;
+  const text = value.trim();
+  const iso = text.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:$|[T\s])/);
+  if (iso) return `${iso[1]}-${iso[2].padStart(2, '0')}-${iso[3].padStart(2, '0')}`;
+  const dmy = text.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/);
+  if (dmy) return `${dmy[3]}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}`;
+  const date = new Date(text);
+  return Number.isFinite(date.getTime()) ? date.toISOString().slice(0, 10) : undefined;
+}
+async function persistLookupConnection(uid: string, operator: string, subscriberId: string, details: Record<string, string>) {
+  if (!usesFirestore()) return;
+  const nextRechargeDate = normalizeLookupDate(details.next_recharge_date);
+  if (!nextRechargeDate) return;
+  const db = getAdminFirestore();
+  const snapshot = await db.collection('dth_connections').where('user_id', '==', uid).get();
+  const operatorId = operator === 'videocon_d2h' ? 'd2h' : operator;
+  const matching = snapshot.docs.find(doc => {
+    const connection = doc.data();
+    return connection.operator === operatorId && String(connection.smartCardNumber || '') === subscriberId;
+  });
+  const operatorNames: Record<string, string> = { sun_direct: 'Sun Direct', tata_play: 'Tata Play', airtel_dth: 'Airtel DTH', dish_tv: 'Dish TV', d2h: 'D2H' };
+  if (matching) {
+    await matching.ref.set({
+      nextRechargeDate,
+      expiryDate: nextRechargeDate,
+      balance: details.balance ? Number(details.balance) : undefined,
+      customerName: details.name || undefined,
+      registeredMobile: details.registered_mobile || undefined,
+      packName: details.plan || undefined,
+    }, { merge: true });
+    return;
+  }
+  await db.collection('dth_connections').doc(`conn-${randomUUID()}`).set({
+    user_id: uid,
+    operator: operatorId,
+    operatorName: operatorNames[operatorId] || operatorId,
+    smartCardNumber: subscriberId,
+    nickname: `${operatorNames[operatorId] || 'DTH'} Box`,
+    customerName: details.name || undefined,
+    registeredMobile: details.registered_mobile || undefined,
+    balance: details.balance ? Number(details.balance) : undefined,
+    packName: details.plan || undefined,
+    nextRechargeDate,
+    expiryDate: nextRechargeDate,
+    createdAt: new Date().toISOString(),
+  });
+}
 dthLookupRouter.use(rechargeGuard);
 dthLookupRouter.use('/api/admin/dth-lookup', async (req, res, next) => {
   res.setHeader('Cache-Control', 'no-store');
@@ -43,7 +94,13 @@ dthLookupRouter.post('/api/dth-lookup', async (req, res, next) => {
   const parsed = customerLookupInput.safeParse(req.body);
   if (!parsed.success) { res.status(400).json({ success: false, error: 'Confirm permission and enter a valid operator and subscriber ID.' }); return; }
   if (!customerEnabled()) { res.status(503).json({ success: false, error: 'Details check is unavailable. You can continue manually.' }); return; }
-  try { res.json(await customerDthLookup(res.locals.uid, parsed.data)); }
+  try {
+    const result = await customerDthLookup(res.locals.uid, parsed.data);
+    if (result.success && result.details) {
+      await persistLookupConnection(res.locals.uid, parsed.data.operator, parsed.data.subscriberId, result.details);
+    }
+    res.json(result);
+  }
   catch (error) { res.status(error instanceof LookupLimitError ? 429 : 503).json({ success: false, error: error instanceof LookupLimitError ? error.message : 'Details check is unavailable. You can continue manually.' }); }
 });
 forwardAsyncErrors(dthLookupRouter);

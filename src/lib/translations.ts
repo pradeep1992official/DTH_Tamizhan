@@ -14,7 +14,6 @@ export const translations = {
     ...rechargeLaunchCopy.en,
     brandTitle: 'DTH Tamizhan',
     brandTagline: 'DTH recharge and support for Tamil Nadu.',
-    heroDescription: 'Choose your DTH operator, enter your customer ID, and check the total before paying.',
     heroHeading: 'Your TV recharge, made easy.',
     customDescription: 'Enter a recharge amount of Rs. 50 or more.',
     selectedAction: 'Selected',
@@ -54,12 +53,12 @@ export const translations = {
     selectOperator: '1. Select DTH Operator',
     popularInTamilNadu: 'Supported DTH Operators',
     step1SelectOp: '1. Select DTH Operator',
-    step2Card: '2. Enter Smart Card / Customer ID',
+    step2Card: '2. Enter Smart Card / Customer ID (digits)',
     step3Pack: '3. Select Recharge Pack or Amount',
     step4ReviewPay: 'Review and pay',
     
     // Smart card input
-    enterCardNumber: '2. Enter Smart Card / Customer ID',
+    enterCardNumber: '2. Enter Smart Card / Customer ID (digits)',
     checkBalance: 'Check Balance & Status',
     verifying: 'Checking account with operator...',
     subscriberFound: 'Customer found',
@@ -389,7 +388,6 @@ export const translations = {
     brandTitle: 'டிடிஎச் தமிழன்',
     // Draft Tamil copy: native-speaker review required before publication.
     brandTagline: 'தமிழ்நாட்டிற்கான டிடிஎச் ரீசார்ஜ் மற்றும் உதவி.',
-    heroDescription: 'உங்கள் டிடிஎச் ஆபரேட்டரைத் தேர்ந்தெடுத்து, வாடிக்கையாளர் எண்ணை உள்ளிட்டு, பணம் செலுத்தும் முன் மொத்தத் தொகையைச் சரிபார்க்கவும்.',
     heroHeading: 'உங்கள் TV ரீசார்ஜ், எளிதாக.',
     customDescription: 'Rs. 50 அல்லது அதற்கு மேற்பட்ட ரீசார்ஜ் தொகையை உள்ளிடவும்.',
     selectedAction: 'தேர்ந்தெடுக்கப்பட்டது',
@@ -429,12 +427,12 @@ export const translations = {
     selectOperator: '1. டிடிஎச் ஆபரேட்டரைத் தேர்ந்தெடுக்கவும்',
     popularInTamilNadu: 'அனைத்து டிடிஎச் ஆபரேட்டர்கள்',
     step1SelectOp: '1. டிடிஎச் ஆபரேட்டரைத் தேர்ந்தெடுக்கவும்',
-    step2Card: '2. ஸ்மார்ட் கார்டு / வாடிக்கையாளர் எண்',
+    step2Card: '2. ஸ்மார்ட் கார்டு / வாடிக்கையாளர் எண் (இலக்கங்கள்)',
     step3Pack: '3. ரீசார்ஜ் பேக் அல்லது தொகையைத் தேர்ந்தெடுக்கவும்',
     step4ReviewPay: 'பார்த்து பணம் செலுத்தவும்',
 
     // Smart card input
-    enterCardNumber: '2. ஸ்மார்ட் கார்டு / வாடிக்கையாளர் எண்',
+    enterCardNumber: '2. ஸ்மார்ட் கார்டு / வாடிக்கையாளர் எண் (இலக்கங்கள்)',
     checkBalance: 'இருப்பு & நிலையைச் சரிபார்க்கவும்',
     verifying: 'ஆபரேட்டருடன் சரிபார்க்கப்படுகிறது...',
     subscriberFound: 'வாடிக்கையாளர் விபரம் கிடைத்தது',

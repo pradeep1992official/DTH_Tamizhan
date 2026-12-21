@@ -63,6 +63,25 @@ export const adminController = {
       ]) : await readPaymentLedger();
       const details = customerDetails(id, await ordersForPayments(ledger), ledger);
       if (!details || !(await visibleCustomers([details.customer])).length) { res.status(404).json({ success: false, error: 'Customer not found.' }); return; }
+      if (usesFirestore() && details.customer.customerUid) {
+        const snapshot = await getAdminFirestore().collection('dth_connections').where('user_id', '==', details.customer.customerUid).get();
+        const matching = snapshot.docs.map(doc => doc.data()).find(connection =>
+          connection.operator === details.customer.operator && connection.smartCardNumber === details.customer.smartCardNumber);
+        const lookupDate = matching?.nextRechargeDate || matching?.expiryDate;
+        if (typeof lookupDate === 'string' && lookupDate) {
+          details.customer.nextRechargeDate = lookupDate;
+          details.customer.expiryDate = lookupDate;
+        }
+        details.connections.forEach(connection => {
+          const saved = snapshot.docs.map(doc => doc.data()).find(item =>
+            item.operator === connection.operator && item.smartCardNumber === connection.smartCardNumber);
+          const date = saved?.nextRechargeDate || saved?.expiryDate;
+          if (typeof date === 'string' && date) {
+            connection.nextRechargeDate = date;
+            connection.expiryDate = date;
+          }
+        });
+      }
       await enrichCustomerContacts([details.customer]);
       res.json({ success: true, ...details });
     } catch { res.status(503).json({ success: false, error: 'Unable to load customer details. Please retry.' }); }

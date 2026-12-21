@@ -10,7 +10,7 @@ import { TOP_UP_LIMITS, parseTopUpAmount, validateTopUpAmount } from '../lib/top
 import { RechargeHelp } from './RechargeHelp';
 import { CustomerDthLookup, type CustomerDthLookupState } from './CustomerDthLookup';
 import { formatPrice, formatDuration } from '../lib/catalog';
-import { subscriberError, subscriberHelp, subscriberRule, subscriberLabel, subscriberPlaceholder, normalizeSubscriberId } from '../lib/subscriberValidation';
+import { subscriberError, subscriberRule, subscriberLabel, subscriberPlaceholder, normalizeSubscriberId } from '../lib/subscriberValidation';
 import React, { useState, useEffect, useRef } from 'react';
 import {
   CheckCircle2,
@@ -351,11 +351,6 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
 
           </div>
 
-          <p className={`text-sm sm:text-base font-normal leading-relaxed max-w-2xl ${currentTheme.heroSubtitleColor}`}>
-            {t.heroDescription}
-          </p>
-
-
         </div>
 
         {/* Dynamic Illustrator Graphic per Operator */}
@@ -462,13 +457,17 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
                 >
                   2
                 </span>
-                <span>{subscriberLabel(selectedOpId, false, currentLang)}</span>
+                <span>
+                  {subscriberLabel(selectedOpId, false, currentLang)}
+                  {(() => {
+                    const lengths = subscriberRule(selectedOpId, false).lengths;
+                    const digitLabel = lengths.length === 1
+                      ? `${lengths[0]} ${currentLang === 'ta' ? 'இலக்கங்கள்' : 'digits'}`
+                      : `${lengths.join(' / ')} ${currentLang === 'ta' ? 'இலக்கங்கள்' : 'digits'}`;
+                    return ` (${digitLabel})`;
+                  })()}
+                </span>
               </h2>
-              <span className={`text-xs font-medium sm:text-right ${currentTheme.subText}`}>
-                {currentLang === 'en' && subscriberRule(selectedOpId, false).lengths.length === 1
-                  ? `${subscriberRule(selectedOpId, false).lengths[0]}-digit ${subscriberLabel(selectedOpId, false, currentLang)}`
-                  : subscriberHelp(selectedOpId, false, currentLang)}
-              </span>
             </div>
 
             <div className="space-y-2">
@@ -630,7 +629,6 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
         </div>
         </section>
       </div>
-      <p className="payment-facts">{t.uiPaymentFacts}</p>
     </div>
   );
 };

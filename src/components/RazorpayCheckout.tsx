@@ -108,16 +108,14 @@ export function RazorpayCheckout({ onClose, plan, operator, smartCard, currentLa
   // The duration has its own badge; avoid repeating the generated suffix in the title.
   const planTitle = durationLabel && plan.name.endsWith(` (${durationLabel})`) ? plan.name.slice(0, -(` (${durationLabel})`.length)) : plan.name;
   return <div className="rzp-backdrop">
-    <div ref={modalRef} role="dialog" aria-modal="true" aria-labelledby="razorpay-title" aria-describedby="razorpay-description" className="rzp-dialog">
+    <div ref={modalRef} role="dialog" aria-modal="true" aria-labelledby="razorpay-title" className="rzp-dialog">
       <header className="rzp-header">
         <span className="rzp-eyebrow"><ShieldCheck size={16} />{label('DTH TAMIZHAN · CHECKOUT', 'DTH TAMIZHAN · கட்டணம்')}</span>
         <button type="button" className="rzp-close" disabled={cannotClose} onClick={onClose} aria-label={label('Close checkout', 'கட்டணப் பக்கத்தை மூடவும்')}><X size={20} /></button>
         <h2 id="razorpay-title">{verified ? label('Payment update', 'கட்டண நிலை') : label('Review your recharge', 'ரீசார்ஜ் விவரங்களைச் சரிபார்க்கவும்')}</h2>
-        <p id="razorpay-description">{verified ? label('Keep your payment reference and download your receipt below.', 'கட்டண எண்ணைச் சேமித்து ரசீதைப் பதிவிறக்கவும்.') : label('Check your connection and plan before you pay.', 'பணம் செலுத்தும் முன் இணைப்பு மற்றும் திட்ட விவரங்களைச் சரிபார்க்கவும்.')}</p>
       </header>
       <div className="rzp-body">
         <PaymentEnvironmentBanner currentLang={currentLang} />
-        {!user && <p className="text-sm text-muted">{label('Guest checkout. No account required. Keep your payment reference and download your receipt after payment.', 'கணக்கு இல்லாமல் கட்டணம் செலுத்தலாம். கட்டண எண்ணைச் சேமித்து ரசீதைப் பதிவிறக்கவும்.')}</p>}
         <section className="rzp-summary" aria-label={label('Recharge summary', 'ரீசார்ஜ் விவரம்')}>
           <div className="rzp-connection"><div className="rzp-operator-logo" aria-hidden="true">{operator.id === 'd2h' ? <span className="rzp-d2h-name">d2h</span> : <OperatorCardLogo key={operator.id} operatorId={operator.id} className="rzp-operator-image" />}</div><div><strong>{operator.name}</strong><span>{label('Subscriber ID', 'சந்தாதாரர் எண்')} <b>{smartCard}</b></span></div></div>
           <div className="rzp-plan"><span className="rzp-label">{label('Selected plan', 'தேர்ந்தெடுத்த திட்டம்')}</span><p>{planTitle}</p>

@@ -200,7 +200,7 @@ export const RechargesTab: React.FC<RechargesTabProps> = ({
                       </span>
                     </td>
                     <td data-label="View details" className="p-3.5 text-right space-x-1.5">
-                      <button type="button" onClick={() => setSelectedOrder(ord)} className="history-view-action rounded-lg hover:bg-paper-2" title="View details" aria-label={`View details for ${ord.orderId}`}><Eye className="w-4 h-4" /></button>
+                      <button type="button" onClick={() => setSelectedOrder(ord)} className="history-view-action history-view-button rounded-lg" title="View details" aria-label={`View details for ${ord.orderId}`}><Eye className="w-4 h-4" /><span>View</span></button>
 
                     </td>
                   </tr>

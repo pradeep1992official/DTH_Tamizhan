@@ -15,11 +15,12 @@ export interface CustomerDthLookupState {
   operator: string; subscriberId: string; uid: string;
   status: 'checking' | 'mismatch' | 'verified' | 'failed';
 }
-export function CustomerDthLookup({ operator, subscriberId, user, currentLang, onOpenAuth, onUseName, onOperatorChange, onLookupStateChange, input }: {
+export function CustomerDthLookup({ operator, subscriberId, user, currentLang, onOpenAuth, onUseName, onOperatorChange, onLookupStateChange, onLookupDetails, input }: {
   input?: React.ReactNode;
   operator: string; subscriberId: string; user: UserProfile | null; currentLang: Language;
   onOpenAuth?: () => void; onUseName?: (name: string) => void; onOperatorChange?: (operator: DthOperatorId) => void;
   onLookupStateChange?: (state: CustomerDthLookupState) => void;
+  onLookupDetails?: (details: Record<string, string>) => void;
 }) {
   const say = (en: string, ta: string) => currentLang === 'ta' ? ta : en;
   const [enabled, setEnabled] = useState(false);
@@ -51,6 +52,7 @@ export function CustomerDthLookup({ operator, subscriberId, user, currentLang, o
           if (controller.signal.aborted || auth?.currentUser?.uid !== uid) return;
           if (!response.ok) throw new Error(data.error || 'Details check is unavailable. You can continue manually.');
           setResult(data);
+          if (data.success && data.details) onLookupDetails?.(data.details);
           report(data.success && data.details ? 'verified' : data.operatorMatches?.length ? 'mismatch' : 'failed');
           if (!data.success) {
             setError(currentLang === 'ta' ? 'தேர்ந்தெடுத்த நிறுவனத்தில் கணக்கை உறுதிப்படுத்த முடியவில்லை. கீழே உள்ள நிறுவனப் பொருத்தங்களைச் சரிபார்க்கவும்.' : data.error || 'Details check is unavailable. You can continue manually.');

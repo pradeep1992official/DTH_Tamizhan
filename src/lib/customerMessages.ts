@@ -15,7 +15,6 @@ const pairs = {
   uiIdPhotoSlot: ['Illustration: check the connection label on your set-top box. Labels vary by operator.', 'விளக்கப் படம்: உங்கள் செட்-டாப் பாக்ஸின் இணைப்பு எண் லேபிளைச் சரிபார்க்கவும். ஆபரேட்டருக்கு ஏற்ப லேபிள் மாறும்.'],
   uiBusinessSupport: ['Who to contact', 'உதவிக்கு யாரைத் தொடர்புகொள்வது'], // Native Tamil review required.
   uiSupportDraft: ['Contact details marked [FILL IN] are awaiting confirmation and are not working support channels.', '[FILL IN] எனக் குறித்துள்ள தொடர்பு விவரங்கள் இன்னும் உறுதிப்படுத்தப்படவில்லை. அவை தற்போது பயன்படுத்தக்கூடிய உதவி எண்கள் அல்ல.'], // Native Tamil review required.
-  uiPaymentFacts: ['Checkout shows the provider, order reference and total. After payment, check the recharge status before paying again.', 'கட்டணப் பக்கத்தில் சேவை நிறுவனம், ஆர்டர் எண், மொத்தத் தொகை ஆகியவற்றைப் பார்க்கலாம். பணம் செலுத்திய பிறகு மீண்டும் செலுத்துவதற்கு முன் ரீசார்ஜ் நிலையைச் சரிபாருங்கள்.'], // Native Tamil review required.
   uiPackView: ["Pack view", "பேக்குகளைக் காணும் முறை"], // Native Tamil review required.
   uiAll: ["All", "அனைத்தும்"], // Native Tamil review required.
   uiSelectHDDuration: ["Select HD duration", "HD பேக்கின் காலத்தைத் தேர்ந்தெடுக்கவும்"], // Native Tamil review required.

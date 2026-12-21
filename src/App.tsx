@@ -276,6 +276,7 @@ export function MainApp() {
                   customerName: d.customerName || 'Subscriber',
                   balance: typeof d.balance === 'number' ? d.balance : 0,
                   expiryDate: d.expiryDate || undefined,
+                  nextRechargeDate: d.nextRechargeDate || d.expiryDate || undefined,
                   lastRechargeDate: d.lastRechargeDate,
                   rechargeCompletedAt: d.rechargeCompletedAt,
                   packDurationMonths: d.packDurationMonths,
@@ -384,8 +385,9 @@ export function MainApp() {
         lastRechargeDate: rechargeDate,
         rechargeCompletedAt: completedOrder.rechargeStatus === 'completed' ? completedOrder.completedAt || completedOrder.updatedAt : undefined,
         packDurationMonths,
-        expiryDate: completedOrder.rechargeStatus === 'completed' && packDurationMonths
-          ? calculateConnectionExpiry(completedOrder.completedAt || completedOrder.updatedAt, packDurationMonths) : undefined,
+        nextRechargeDate: existingBox?.nextRechargeDate,
+        expiryDate: existingBox?.expiryDate || (completedOrder.rechargeStatus === 'completed' && packDurationMonths
+          ? calculateConnectionExpiry(completedOrder.completedAt || completedOrder.updatedAt, packDurationMonths) : undefined),
         monthlyPackPrice: completedOrder.amount,
         packName: completedOrder.packName,
         createdAt: new Date().toISOString(),

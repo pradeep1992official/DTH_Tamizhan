@@ -144,7 +144,7 @@ export const Header: React.FC<HeaderProps> = ({
           {recharge && <Link to="/recharge" aria-current={activeTab === 'recharge' ? 'page' : undefined}>{t.navRecharge}</Link>}
           {recharge && <Link to="/plans" aria-current={activeTab === 'plans' ? 'page' : undefined}>{t.navPlans}</Link>}
           <Link to="/new-connection" aria-current={activeTab === 'new-connection' ? 'page' : undefined}>{t.ncNav}</Link>
-          <Link to="/service-request" aria-current={activeTab === 'help' ? 'page' : undefined}>{currentLang === 'ta' ? '\u0b89\u0ba4\u0bb5\u0bbf \u0baa\u0bc6\u0bb1' : 'Get Help'}</Link>
+          <Link to="/help" aria-current={activeTab === 'help' ? 'page' : undefined}>{currentLang === 'ta' ? '\u0b89\u0ba4\u0bb5\u0bbf \u0baa\u0bc6\u0bb1' : 'Get Help'}</Link>
         </nav>
 
         {/* Right Action: Unified Profile & Settings Dropdown */}
@@ -337,7 +337,7 @@ export const Header: React.FC<HeaderProps> = ({
         {recharge && <Link to="/recharge" onClick={() => setIsMobileMenuOpen(false)} aria-current={activeTab === 'recharge' ? 'page' : undefined}><Lightning size={20} aria-hidden="true" />{t.navRecharge}</Link>}
         {recharge && <Link to="/plans" onClick={() => setIsMobileMenuOpen(false)} aria-current={activeTab === 'plans' ? 'page' : undefined}><SquaresFour size={20} aria-hidden="true" />{t.navPlans}</Link>}
         <Link to="/new-connection" onClick={() => setIsMobileMenuOpen(false)} aria-current={activeTab === 'new-connection' ? 'page' : undefined}><Television size={20} aria-hidden="true" />{t.ncNav}</Link>
-        <Link to="/service-request" onClick={() => setIsMobileMenuOpen(false)} aria-current={activeTab === 'help' ? 'page' : undefined}><Lifebuoy size={20} aria-hidden="true" />{currentLang === 'ta' ? '\u0b89\u0ba4\u0bb5\u0bbf \u0baa\u0bc6\u0bb1' : 'Get Help'}</Link>
+        <Link to="/help" onClick={() => setIsMobileMenuOpen(false)} aria-current={activeTab === 'help' ? 'page' : undefined}><Lifebuoy size={20} aria-hidden="true" />{currentLang === 'ta' ? '\u0b89\u0ba4\u0bb5\u0bbf \u0baa\u0bc6\u0bb1' : 'Get Help'}</Link>
         <Link className="mobile-technician-link" to="/technician/signup" onClick={() => setIsMobileMenuOpen(false)}><Wrench size={20} aria-hidden="true" />{currentLang === 'ta' ? 'தொழில்நுட்ப நிபுணராக இணையவும்' : 'Join as a technician'}</Link>
         <div className="mobile-language-footer"><span><Translate size={18} aria-hidden="true" />{t.uiLanguage}</span>
         <div className="header-language mobile-language" role="group" aria-label={t.uiLanguage}>

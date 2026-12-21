@@ -56,7 +56,7 @@ export const CustomersTab: React.FC<CustomersTabProps> = ({
   const [searchParams, setSearchParams] = useSearchParams();
   const customerId = searchParams.get('customer');
   const [custOpFilter, setCustOpFilter] = useState<string>('all');
-  type CustomerSortKey = 'customerName' | 'operator' | 'smartCardNumber' | 'activePackName';
+  type CustomerSortKey = 'customerName' | 'operator' | 'smartCardNumber' | 'activePackName' | 'nextRechargeDate';
   const [sort, setSort] = useState<{ key: CustomerSortKey; direction: 'asc' | 'desc' }>({ key: 'customerName', direction: 'asc' });
   const operatorNames: Record<string, string> = { sun_direct: 'Sun Direct', tata_play: 'Tata Play', airtel_dth: 'Airtel DTH', dish_tv: 'Dish TV', d2h: 'D2H' };
   const heading = (key: CustomerSortKey, label: string, hidden = '') => <th scope="col" className={`p-3.5 font-medium ${hidden}`} aria-sort={sort.key === key ? (sort.direction === 'asc' ? 'ascending' : 'descending') : undefined}><button type="button" className="catalog-sort-heading" onClick={() => setSort((prev) => ({ key, direction: prev.key === key && prev.direction === 'asc' ? 'desc' : 'asc' }))}>{label}<span aria-hidden="true">{sort.key === key ? (sort.direction === 'asc' ? '\u2191' : '\u2193') : '\u2195'}</span></button></th>;
@@ -128,6 +128,7 @@ export const CustomersTab: React.FC<CustomersTabProps> = ({
                 {heading('operator', 'Operator', 'hidden md:table-cell')}
                 {heading('smartCardNumber', 'Subscriber ID')}
                 {heading('activePackName', 'Latest recharge pack', 'hidden md:table-cell')}
+                {heading('nextRechargeDate', 'Next recharge date', 'hidden md:table-cell')}
                 <th scope="col" className="customer-actions-heading p-3.5 font-medium">Actions</th>
                 
               </tr>
@@ -135,7 +136,7 @@ export const CustomersTab: React.FC<CustomersTabProps> = ({
             <tbody className="divide-y divide-rule">
               {custLoading ? (
                 <tr>
-                  <td colSpan={5} className="p-8 text-center text-muted ">
+                  <td colSpan={6} className="p-8 text-center text-muted ">
                     <div className="flex items-center justify-center gap-2">
                       <RefreshCw className="w-4 h-4 animate-spin text-warning" />
                       <span>Loading subscribers from database…</span>
@@ -144,7 +145,7 @@ export const CustomersTab: React.FC<CustomersTabProps> = ({
                 </tr>
               ) : customersError ? (
                 <tr>
-                  <td colSpan={5} className="p-8 text-center">
+                  <td colSpan={6} className="p-8 text-center">
                     <p role="alert" className="text-sm font-medium text-error ">{customersError}</p>
                     <button type="button" onClick={onRefresh} className="mt-3 rounded-lg border px-3 py-1.5 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
                       Retry loading customers
@@ -153,7 +154,7 @@ export const CustomersTab: React.FC<CustomersTabProps> = ({
                 </tr>
               ) : filteredCustomers.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="p-8 text-center text-ink ">
+                  <td colSpan={6} className="p-8 text-center text-ink ">
                     {customers.length === 0 ? 'Customers will appear after their first captured recharge payment' : 'No matching customers'}
                   </td>
                 </tr>
@@ -170,6 +171,9 @@ export const CustomersTab: React.FC<CustomersTabProps> = ({
                         {cust.operatorName} · {cust.smartCardNumber}
                       </div>
                       <div className="md:hidden text-xs text-muted mt-1">{cust.activePackName}{cust.latestRechargeStatus !== 'completed' && ` · ${cust.latestRechargeStatus === 'failed' ? 'Failed' : 'Pending'}`}</div>
+                      {(cust.nextRechargeDate || cust.expiryDate) && <div className="md:hidden text-xs text-muted mt-1">
+                        Next recharge: {new Date(`${cust.nextRechargeDate || cust.expiryDate}T00:00:00+05:30`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' })}
+                      </div>}
                     </td>
                     <td data-label="Operator" className="hidden md:table-cell p-3.5"><span className="compact-plan-pill compact-plan-operator" data-operator={cust.operator}>{operatorNames[cust.operator] || cust.operatorName}</span></td>
                     <td data-label="Subscriber ID" className="p-3.5 font-mono font-bold text-xs">{cust.smartCardNumber}</td>
@@ -177,6 +181,11 @@ export const CustomersTab: React.FC<CustomersTabProps> = ({
                       <div className="font-medium text-ink ">{cust.activePackName}</div>
                       {cust.latestRechargeStatus !== 'completed' && <span className="text-xs text-muted">{cust.latestRechargeStatus === 'failed' ? 'Recharge failed' : 'Paid · Recharge pending'}</span>}
 
+                    </td>
+                    <td data-label="Next recharge date" className="hidden md:table-cell p-3.5">
+                      <div className="font-medium text-ink">{cust.nextRechargeDate
+                        ? new Date(`${cust.nextRechargeDate}T00:00:00+05:30`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' })
+                        : 'Not available'}</div>
                     </td>
                     <td data-label="Actions" className="customer-actions-cell p-3.5"><div className="flex flex-wrap gap-2"><button type="button" className="history-view-action inline-flex items-center gap-2 rounded-lg px-3 py-2 border border-rule" aria-label={`View details for ${cust.customerName}, ${cust.smartCardNumber}`} onClick={() => { const next = new URLSearchParams(searchParams); next.set('customer', cust.id); setSearchParams(next); }}><Eye size={16} />View</button><button type="button" className="rounded-lg border border-red-300 px-3 py-2 text-red-700 hover:bg-red-50" aria-label={`Delete customer ${cust.customerName}, ${cust.smartCardNumber}`} onClick={() => { setDeleteError(''); setDeleteTarget(cust); }}>Delete</button></div></td>
                   </tr>

@@ -90,6 +90,7 @@ export interface DthConnection {
   customerName?: string;
   balance?: number;
   expiryDate?: string;
+  nextRechargeDate?: string;
   lastRechargeDate?: string;
   rechargeCompletedAt?: string;
   packDurationMonths?: number;
@@ -279,6 +280,7 @@ export interface CustomerRecord {
   registeredCity?: string;
   registeredPincode?: string;
   lastRechargeAmount?: number;
+  nextRechargeDate?: string;
   totalRechargesCount?: number;
   totalSpent?: number;
   lastRechargeDate?: string;

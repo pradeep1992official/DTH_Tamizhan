@@ -19,6 +19,8 @@ export function calculateConnectionExpiry(rechargeDate: string, months: number):
 }
 
 export function getConnectionExpiry(connection: DthConnection): string | undefined {
+  if (connection.nextRechargeDate) return connection.nextRechargeDate;
+  if (connection.expiryDate) return connection.expiryDate;
   const months = connection.packDurationMonths ?? getPackDuration(connection.packName || '');
   if (![6, 12].includes(months!) || !connection.rechargeCompletedAt) return undefined;
   return calculateConnectionExpiry(connection.rechargeCompletedAt, months!);

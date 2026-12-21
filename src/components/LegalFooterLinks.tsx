@@ -6,17 +6,6 @@ import { POLICY_ROUTES } from '../lib/trustContent';
 export function LegalFooterLinks({ currentLang }: { currentLang: Language }) {
   const ta = currentLang === 'ta';
   const groups = [
-    { title: ta ? 'பேக்குகள் மற்றும் பகுதிகள்' : 'Packs & service areas', links: [
-      ['/packs', ta ? 'இணைப்பு பேக் விவரங்கள்' : 'Connection pack details'],
-      ['/operators', ta ? 'DTH நிறுவனங்கள்' : 'DTH operators'],
-      ['/plans', ta ? 'ரீசார்ஜ் பேக் ஒப்பீடு' : 'Compare recharge plans'],
-      ['/recharge-packs', ta ? 'ரீசார்ஜ் பேக் விவரங்கள்' : 'Recharge pack details'],
-      ['/offers/6-month-dth-recharge', ta ? '6 மாத ரீசார்ஜ்' : '6-month recharge'],
-      ['/offers/12-month-dth-recharge', ta ? '12 மாத ரீசார்ஜ்' : '12-month recharge'],
-      ['/locations', ta ? 'நகர வாரியான நிறுவல்' : 'Installation by city'],
-      ['/areas', ta ? 'சேவைப் பகுதிகள்' : 'Published service areas'],
-      ['/new-connection/compare', ta ? 'இணைப்புகளை ஒப்பிடுங்கள்' : 'Compare connections'],
-    ] },
     { title: ta ? 'கணக்கு மற்றும் உதவி' : 'Account & support', links: [
       ['/account/bookings', ta ? 'எனது பதிவுகள்' : 'My bookings'],
       ['/account', ta ? 'எனது கணக்கு' : 'My account'],

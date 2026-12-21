@@ -44,3 +44,20 @@ export function lookupOperatorId(operator: string, _subscriberId: string): DthLo
   if (resolved === 'd2h' || resolved === 'videocon_d2h') return 'videocon_d2h';
   return Object.hasOwn(lookupOperators, resolved) ? resolved as DthLookupInput['operator'] : null;
 }
+
+export function normalizeLookupDate(value?: string): string | undefined {
+  if (!value) return undefined;
+  const text = value.trim();
+  const iso = text.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:$|[T\s])/);
+  if (iso) {
+    const date = new Date(Date.UTC(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3])));
+    return date.toISOString().slice(0, 10);
+  }
+  const dmy = text.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/);
+  if (dmy) {
+    const date = new Date(Date.UTC(Number(dmy[3]), Number(dmy[2]) - 1, Number(dmy[1])));
+    return date.toISOString().slice(0, 10);
+  }
+  const date = new Date(text);
+  return Number.isFinite(date.getTime()) ? date.toISOString().slice(0, 10) : undefined;
+}

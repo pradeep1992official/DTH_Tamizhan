@@ -19,6 +19,7 @@ import { OperatorTheme, getOperatorTheme } from '../lib/theme';
 import { useAccessibleModal } from '../lib/useAccessibleModal';
 import { OperatorCardLogo } from './BrandAssets';
 import { CustomerDthLookup } from './CustomerDthLookup';
+import { normalizeLookupDate } from '../lib/dthLookup';
 
 interface SavedConnectionsProps {
   connections: DthConnection[];
@@ -50,6 +51,7 @@ export const SavedConnections: React.FC<SavedConnectionsProps> = ({
   const [idError, setIdError] = useState<string | null>(null);
   const [nickname, setNickname] = useState('');
   const [customerName, setCustomerName] = useState('');
+  const [lookupNextRechargeDate, setLookupNextRechargeDate] = useState('');
   const backdropPointerDown = useRef(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
@@ -89,11 +91,13 @@ export const SavedConnections: React.FC<SavedConnectionsProps> = ({
       smartCardNumber: cleanCard,
       nickname: nickname || t.uiSetTopBox,
       customerName: customerName.trim() || undefined,
+      ...(lookupNextRechargeDate ? { nextRechargeDate: lookupNextRechargeDate, expiryDate: lookupNextRechargeDate } : {}),
     });
 
     if (saved === false) throw new Error('SAVE_FAILED');
     setIsAddOpen(false);
     setSmartCard('');
+    setLookupNextRechargeDate('');
     setEditing(null);
     } catch { setSaveError(currentLang === 'ta' ? '\u0b9a\u0bc7\u0bae\u0bbf\u0b95\u0bcd\u0b95 \u0bae\u0bc1\u0b9f\u0bbf\u0baf\u0bb5\u0bbf\u0bb2\u0bcd\u0bb2\u0bc8. \u0bae\u0bc0\u0ba3\u0bcd\u0b9f\u0bc1\u0bae\u0bcd \u0bae\u0bc1\u0baf\u0bb1\u0bcd\u0b9a\u0bbf\u0b95\u0bcd\u0b95\u0bb5\u0bc1\u0bae\u0bcd.' : 'Your connection could not be saved. Please try again.'); } finally { setSaving(false); }
   };
@@ -129,6 +133,7 @@ export const SavedConnections: React.FC<SavedConnectionsProps> = ({
             } else {
               setEditing(null);
               setSmartCard('');
+              setLookupNextRechargeDate('');
               setIdError(null);
               setIsAddOpen(true);
             }
@@ -155,6 +160,7 @@ export const SavedConnections: React.FC<SavedConnectionsProps> = ({
             const editConnection = () => {
               setEditing(conn); setOperator(normalizedOp); setSmartCard(conn.smartCardNumber);
               setNickname(conn.nickname); setCustomerName(conn.customerName || '');
+              setLookupNextRechargeDate(conn.nextRechargeDate || conn.expiryDate || '');
               setIdError(connectionError); setIsAddOpen(true);
             };
 
@@ -337,7 +343,9 @@ export const SavedConnections: React.FC<SavedConnectionsProps> = ({
               </div>
 
               <p id="saved-box-help" role={idError ? "alert" : undefined} className={idError ? "text-error" : ""}>{(idError && subscriberError(operator, smartCard, false, currentLang)) || subscriberHelp(operator, false, currentLang)}</p>
-              <CustomerDthLookup operator={operator} subscriberId={smartCard} user={user} currentLang={currentLang} onOpenAuth={onOpenAuth} onUseName={setCustomerName} />
+              <CustomerDthLookup operator={operator} subscriberId={smartCard} user={user} currentLang={currentLang} onOpenAuth={onOpenAuth} onUseName={setCustomerName} onLookupDetails={details => {
+                setLookupNextRechargeDate(normalizeLookupDate(details.next_recharge_date) || '');
+              }} />
               <div>
                 <label className={`block font-medium mb-1.5 ${currentTheme.subText}`}>
                   {t.boxNickname}
