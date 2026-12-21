@@ -22,3 +22,27 @@ it('shows the discounted six-month total while preserving the original plan for 
   tree.find(n=>n.props.id==='proceed-to-pay-btn').props.onClick();
   expect(f.pay.mock.calls[0][0]).toMatchObject({id:'default',price:300,duration_months:6});
 });
+it('switches from HD to SD in the compact selector and uses an available duration', async () => {
+  settle(''); await new Promise(resolve => setTimeout(resolve, 0)); f.catalog(plans);
+  let tree = settle('');
+  expect(tree.some(node => node.props.id === 'recommended-packs-tab' || node.props.id === 'change-plan-tab')).toBe(false);
+  const types = tree.find(node => node.props.className === 'recharge-simple-types');
+  nodes(types).find(node => node.type === 'button' && node.props.children === 'SD').props.onClick();
+  tree = settle('');
+  expect(tree.find(node => node.props.id === 'recharge-validity').props.value).toBe(1);
+  tree.find(node => node.props.id === 'proceed-to-pay-btn').props.onClick();
+  expect(f.pay.mock.calls[0][0]).toMatchObject({ id: 'chosen-sd', duration_months: 1 });
+});
+it('replaces validity with an amount input and sends the custom recharge amount', async () => {
+  settle(''); await new Promise(resolve => setTimeout(resolve, 0)); f.catalog(plans);
+  let tree = settle('');
+  const types = tree.find(node => node.props.className === 'recharge-simple-types');
+  nodes(types).find(node => node.type === 'button' && node.props.children === 'Enter amount').props.onClick();
+  tree = settle('');
+  expect(tree.some(node => node.props.id === 'recharge-validity')).toBe(false);
+  expect(tree.find(node => node.props.id === 'proceed-to-pay-btn').props.disabled).toBe(true);
+  tree.find(node => node.props.id === 'custom-amount-input').props.onChange({ target: { value: '350' } });
+  tree = settle('');
+  tree.find(node => node.props.id === 'proceed-to-pay-btn').props.onClick();
+  expect(f.pay.mock.calls[0][0]).toMatchObject({ price: 350 });
+});

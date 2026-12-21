@@ -547,6 +547,47 @@ html[lang="ta"] :is(.task-language,.tabular-nums) { unicode-bidi: isolate; }
 .recharge-checkout-breakdown dd { margin: 0; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .recharge-checkout-breakdown .recharge-checkout-discount { color: var(--color-brand); font-weight: 600; }
 .recharge-checkout-breakdown .recharge-checkout-discount dt { color: inherit; }
+.recharge-page .recharge-workbench { max-width: 760px; margin-inline: auto; gap: 20px; }
+.recharge-page .recharge-operator { padding: 0; border: 0; }
+.recharge-workbench .recharge-subscriber,
+.recharge-plans.recharge-simple-box { padding: 24px; border: 1px solid var(--color-rule); border-radius: 12px; background: var(--color-paper); gap: 20px; width: 100%; min-width: 0; box-sizing: border-box; margin: 0; box-shadow: none; }
+.recharge-workbench .recharge-subscriber h2,
+.recharge-workbench .recharge-simple-box h2 { margin: 0; font-size: 16px; line-height: 1.5; color: var(--color-ink); }
+.recharge-workbench .recharge-step-number { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; flex: 0 0 28px; border-radius: 8px; background: var(--color-accent-soft); color: var(--color-brand); font-size: 13px; }
+.recharge-simple-types { display: grid; grid-template-columns: 1fr 1fr 1.5fr; gap: 8px; padding: 4px; border: 1px solid var(--color-rule); border-radius: 10px; background: var(--color-paper-2); }
+.recharge-simple-types button { min-height: 44px; padding: 8px; border: 1px solid transparent; border-radius: 7px; font-size: 14px; font-weight: 600; color: var(--color-ink); background: transparent; line-height: 1.4; }
+.recharge-simple-types button[aria-pressed='true'] { color: var(--color-ivory); background: var(--color-brand); border-color: var(--color-brand); }
+.recharge-simple-types button:disabled { opacity: .45; cursor: not-allowed; }
+.recharge-simple-fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; }
+.recharge-simple-field { display: grid; gap: 8px; min-width: 0; align-content: start; }
+.recharge-simple-fields > #custom-recharge-card,
+.recharge-simple-fields > .recharge-simple-plan-name { grid-column: 1 / -1; }
+.recharge-simple-fields > .recharge-simple-field:only-child { grid-column: 1 / -1; }
+.recharge-simple-field label { font-size: 14px; font-weight: 600; }
+.recharge-simple-field :is(input,select) { width: 100%; min-width: 0; min-height: 48px; padding: 10px 12px; border: 1px solid var(--color-rule); border-radius: 8px; background: var(--color-paper); color: var(--color-ink); font-size: 16px; }
+.recharge-simple-field small,.recharge-simple-plan-name { color: var(--color-muted); font-size: 12px; margin: 0; }
+.recharge-simple-box :is(button,input,select):focus-visible { outline: 2px solid var(--color-brand); outline-offset: 3px; }
+.recharge-simple-box .recharge-simple-total { position: static; display: flex; flex-direction: column; align-items: stretch; padding: 16px 0 0; border: 0; border-top: 1px solid var(--color-rule); border-radius: 0; background: transparent; box-shadow: none; gap: 16px; }
+.recharge-simple-total #proceed-to-pay-btn { width: 100%; max-width: none; min-height: 48px; border-radius: 8px; font-size: 14px; }
+.recharge-simple-total .text-xs { font-size: 12px; }
+.recharge-page .recharge-workbench .recharge-subscriber { padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.recharge-page .recharge-workbench .recharge-simple-box { padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.recharge-simple-amount-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.recharge-simple-total #total-payable { font-size: 28px; line-height: 1.25; white-space: nowrap; }
+.recharge-simple-total .recharge-checkout-breakdown { max-width: none; }
+.recharge-simple-total .checkout-save-connection { margin-top: 12px; }
+.recharge-page > .payment-facts { max-width: 760px; margin-inline: auto; padding: 12px 0 24px; }
+.recharge-workbench .recharge-subscriber #smart-card-input { min-height: 48px; padding: 12px; border-width: 1px; border-radius: 8px; font-size: 18px; }
+.recharge-workbench .recharge-subscriber #smart-card-input::placeholder { font-size: 14px; }
+@media (max-width: 640px) {
+  .recharge-page .recharge-workbench { gap: 16px; }
+  .recharge-workbench .recharge-subscriber,
+  .recharge-plans.recharge-simple-box { padding: 18px; gap: 16px; }
+  .recharge-simple-fields { grid-template-columns: minmax(0,1fr); gap: 16px; }
+  .recharge-simple-types { gap: 4px; }
+  .recharge-simple-types button { font-size: 13px; padding-inline: 6px; }
+  html[lang='ta'] .recharge-simple-total #proceed-to-pay-btn { font-size: 14px; padding-inline: 12px; }
+}
 .recharge-save-pill { white-space: normal; }
 .recharge-save-pill > svg { flex-shrink: 0; }
 .recharge-save-pill strong { white-space: nowrap; }

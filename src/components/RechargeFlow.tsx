@@ -1,31 +1,20 @@
 import { PaymentEnvironmentBanner } from './PaymentEnvironmentBanner';
-import { RechargePlanPrice, RechargeDiscountOffers } from './RechargeDiscount';
+import { RechargeDiscountOffers } from './RechargeDiscount';
 import { useRewardsSettings } from '../lib/useRewards';
 import { rechargeDiscountPaise } from '../lib/rewards';
-import { CatalogColumnHeadings, PlanCard } from './BrowsePlans/PlanCard';
 import '../recharge-heading.css';
 import { deduplicateBrowsePlans, catalogItemToBrowsePlan } from '../lib/browsePlansData';
 import { formatMessage, localizeCustomerError } from '../lib/customerMessages';
-import { OperatorCatalogNotice } from './OperatorCatalogNotice';
 import { TOP_UP_LIMITS, parseTopUpAmount, validateTopUpAmount } from '../lib/topUpAmount';
 import { RechargeHelp } from './RechargeHelp';
 import { CustomerDthLookup } from './CustomerDthLookup';
-import { formatPrice, formatMonthlyEquivalent, formatDuration, formatCatalogIssues, validateCatalogPack } from '../lib/catalog';
+import { formatPrice, formatDuration } from '../lib/catalog';
 import { subscriberError, subscriberHelp, subscriberRule, subscriberLabel, subscriberPlaceholder, normalizeSubscriberId } from '../lib/subscriberValidation';
 import React, { useState, useEffect, useRef } from 'react';
 import {
-  Tv,
   CheckCircle2,
   AlertCircle,
   CreditCard,
-  Crown,
-  ChevronRight,
-  ChevronDown,
-  ChevronUp,
-  Info,
-  Layers,
-  Coins,
-  RefreshCw
 } from '../lib/icons';
 import {
   DthOperator,
@@ -42,7 +31,6 @@ import {
 import { translations } from '../lib/translations';
 import { PlanCatalogService } from '../lib/planCatalogService';
 import { getOperatorTheme, OperatorTheme } from '../lib/theme';
-import { PackCard } from './PackCard';
 import { HeroIllustrativeGraphic, OperatorCardLogo } from './BrandAssets';
 
 interface RechargeFlowProps {
@@ -73,43 +61,6 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
   currentTheme,
 }) => {
   const t = translations[currentLang];
-  const plansRef = useRef<HTMLDivElement>(null);
-  const [packsReached, setPacksReached] = useState(false);
-  const checkoutRef = useRef<HTMLDivElement>(null);
-  const expandedCheckoutHeight = useRef(0);
-  const [checkoutCompact, setCheckoutCompact] = useState(false);
-  useEffect(() => {
-    const checkout = checkoutRef.current;
-    const plans = plansRef.current;
-    if (!checkout || !plans) return;
-    const update = () => {
-      if (!checkoutCompact) expandedCheckoutHeight.current = checkout.getBoundingClientRect().height;
-      const gap = parseFloat(getComputedStyle(checkout.parentElement!).rowGap) || 0;
-      const bottom = parseFloat(getComputedStyle(checkout).bottom) || 0;
-      // Measure the normal-flow position, so shrinking the sticky bar cannot toggle it back.
-      const naturalBottom = plans.getBoundingClientRect().bottom + gap + expandedCheckoutHeight.current;
-      setCheckoutCompact(packsReached && naturalBottom > window.innerHeight - bottom + 1);
-    };
-    update();
-    window.addEventListener('scroll', update, { passive: true });
-    window.addEventListener('resize', update);
-    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(update) : null;
-    observer?.observe(plans);
-    observer?.observe(checkout);
-    return () => {
-      window.removeEventListener('scroll', update);
-      window.removeEventListener('resize', update);
-      observer?.disconnect();
-    };
-  }, [packsReached, checkoutCompact, currentLang, user]);
-  useEffect(() => {
-    // Keep the ID field unobstructed. Pin the total only after pack choices enter view.
-    if (!plansRef.current || typeof IntersectionObserver === 'undefined') return;
-    const observer = new IntersectionObserver(([entry]) => setPacksReached(entry.isIntersecting), { rootMargin: '0px 0px -140px 0px' });
-    observer.observe(plansRef.current);
-    return () => observer.disconnect();
-  }, []);
-
   const [operators, setOperators] = useState<DthOperator[]>([]);
   const [smartCardNumber, setSmartCardNumber] = useState('');
   const [validationError, setValidationError] = useState<string | null>(null);
@@ -119,14 +70,6 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
   const [isCatalogLoading, setIsCatalogLoading] = useState<boolean>(true);
   const [catalogError, setCatalogError] = useState<string | null>(null);
   const [planTab, setPlanTab] = useState<'recommended' | 'change_plan'>('recommended');
-  const [catalogTypeFilter, setCatalogTypeFilter] = useState<'all' | 'HD' | 'SD'>('all');
-  const [catalogDurationFilter, setCatalogDurationFilter] = useState<'all' | 1 | 3 | 6 | 12>('all');
-  const [collapsedBouquetTypes, setCollapsedBouquetTypes] = useState<Partial<Record<'HD' | 'SD', boolean>>>({});
-
-  useEffect(() => {
-    setCollapsedBouquetTypes({ HD: false, SD: false });
-  }, [selectedOpId, planTab, catalogTypeFilter, catalogDurationFilter]);
-
   // Default view state: 6 Months default selection
   const [hdDuration, setHdDuration] = useState<1 | 3 | 6 | 12>(6);
   const [sdDuration, setSdDuration] = useState<1 | 3 | 6 | 12>(6);
@@ -191,13 +134,6 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
       });
   };
 
-  const handleLoadOfflineCatalog = () => {
-    const offline = PlanCatalogService.getOfflineSeedCatalog();
-    setCatalogPlans(offline);
-    setCatalogError(null);
-    setIsCatalogLoading(false);
-  };
-
   // Live subscription to PlanCatalogService
   useEffect(() => {
     let isMounted = true;
@@ -259,7 +195,6 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
     if (plan) {
       restoredPlan.current = key;
       setSelectedPackType(plan.pack_type);
-      setCatalogTypeFilter(plan.pack_type); setCatalogDurationFilter(plan.duration_months);
       if (plan.pack_type === 'HD') setHdDuration(plan.duration_months); else setSdDuration(plan.duration_months);
     } else {
       setValidationError(currentLang === 'ta' ? 'இந்த பேக் இப்போது கிடைக்கவில்லை. வேறு பேக்கைத் தேர்ந்தெடுக்கவும்.' : 'That pack is no longer available. Please choose another pack.');
@@ -269,17 +204,6 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
   useEffect(() => {
     if (noCatalog) { setCustomSelectedPlan(null); setPlanTab('recommended'); setSelectedPackType('CUSTOM'); }
   }, [noCatalog]);
-  const visibleBouquets = operatorCatalog
-    .filter((plan) =>
-      (catalogTypeFilter === 'all' || plan.pack_type === catalogTypeFilter) &&
-      (catalogDurationFilter === 'all' || plan.duration_months === catalogDurationFilter)
-    )
-    .sort((left, right) =>
-      left.pack_type.localeCompare(right.pack_type) ||
-      left.duration_months - right.duration_months ||
-      left.plan_name.localeCompare(right.plan_name)
-    );
-
   // Recommended Plans for selected operator from catalog
   const recHDPlan = PlanCatalogService.getRecommendedPlan(catalogPlans, selectedOpId, 'HD', hdDuration) ||
     operatorCatalog.find((p) => p.pack_type === 'HD' && p.duration_months === hdDuration);
@@ -290,7 +214,24 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
     operatorCatalog.some((plan) => plan.pack_type === type && plan.duration_months === duration);
   const hasHDOptions = ([1, 3, 6, 12] as const).some((duration) => hasDurationPlan('HD', duration));
   const hasSDOptions = ([1, 3, 6, 12] as const).some((duration) => hasDurationPlan('SD', duration));
-  const chooseDurationLabel = translations[currentLang].uiChooseAnAvailableDuration;
+  const selectedDuration = effectivePackType === 'SD' ? sdDuration : hdDuration;
+  const matchingPlans = operatorCatalog.filter(plan => plan.pack_type === effectivePackType && plan.duration_months === selectedDuration);
+  function selectType(type: 'HD' | 'SD' | 'CUSTOM') {
+    setPlanTab('recommended'); setCustomSelectedPlan(null); setSelectedPackType(type);
+    if (type !== 'CUSTOM') {
+      const current = type === 'HD' ? hdDuration : sdDuration;
+      const duration = hasDurationPlan(type, current) ? current : ([1, 3, 6, 12] as const).find(value => hasDurationPlan(type, value));
+      if (duration) { if (type === 'HD') setHdDuration(duration); else setSdDuration(duration); }
+    }
+  }
+  useEffect(() => {
+    if (isCatalogLoading || initialPlanId || requestCustomTopUp) return;
+    if (selectedPackType === 'HD' && !hasHDOptions && hasSDOptions) { selectType('SD'); return; }
+    if (selectedPackType === 'HD' || selectedPackType === 'SD') {
+      const duration = selectedPackType === 'HD' ? hdDuration : sdDuration;
+      if (!hasDurationPlan(selectedPackType, duration)) selectType(selectedPackType);
+    }
+  }, [catalogPlans, selectedOpId, isCatalogLoading]);
 
   // Active chosen plan calculation
   const activePlan = planTab === 'recommended'
@@ -375,8 +316,6 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
     }
   };
 
-  const isLight = currentTheme.isLightMode;
-
   return (
     <div className="recharge-page">
       <RechargeDiscountOffers lang={currentLang} />
@@ -388,7 +327,7 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
             {onLanguageChange && <div className="task-language" role="group" aria-label={t.uiTaskLanguage}>
               {(['en', 'ta'] as const).map(lang => <button key={lang} type="button" lang={lang} aria-pressed={currentLang === lang} onClick={() => onLanguageChange(lang)}>{lang === 'en' ? 'English' : 'தமிழ்'}</button>)}
             </div>}
-        <div className="relative z-10 max-w-3xl space-y-3.5">
+        <div className="recharge-heading-copy relative z-10 max-w-3xl space-y-3.5">
           <div className="recharge-title-row">
           <h1 className={`text-2xl font-bold tracking-tight leading-tight ${currentTheme.fontHeadingClass} ${currentTheme.heroTitleColor}`}>
             {t.heroHeading}
@@ -548,523 +487,69 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
           </div>
         )}
 
-        {/* Step 3: Select Plan or Enter Amount */}
-        <div ref={plansRef} className={`recharge-plans`}>
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <h2 className={`text-base font-bold flex items-center gap-2 ${currentTheme.headingText}`}>
-              <span
-                className="recharge-step-number"
-              >
-                3
-              </span>
-              <span>{t.selectPlan.replace(/^\d+\.\s*/, '')}</span>
-            </h2>
-
-            {/* Pack view toggle */}
-            <div className="pack-view-toggle" role="group" aria-label={translations[currentLang].uiPackView}>
-              <button
-                type="button"
-                id="recommended-packs-tab"
-                aria-pressed={planTab === 'recommended'}
-                onClick={() => setPlanTab('recommended')}
-              >
-                {t.recommendedPacks}
-              </button>
-              <button
-                type="button"
-                id="change-plan-tab"
-                aria-pressed={planTab === 'change_plan'}
-                onClick={() => {
-                  setPlanTab('change_plan');
-                  if (effectivePackType === 'CUSTOM') setSelectedPackType('HD');
-                }}
-              >
-                {t.changePacks.replace('{brand}', currentLang === 'ta' ? currentOp?.tamilName || '' : currentOp?.shortName || currentOp?.name || '')}
-                <span className="pack-view-count">{operatorCatalog.length}</span>
-              </button>
+        <section className="recharge-plans recharge-simple-box" aria-labelledby="choose-recharge-title">
+          <h2 id="choose-recharge-title" className="text-base font-bold flex items-center gap-2">
+            <span className="recharge-step-number">3</span>
+            <span>{currentLang === 'ta' ? 'ரீசார்ஜைத் தேர்ந்தெடுக்கவும்' : 'Choose recharge'}</span>
+          </h2>
+          <div className="recharge-simple-types" role="group" aria-label={currentLang === 'ta' ? 'பேக் வகை' : 'Pack type'}>
+            {(['HD', 'SD', 'CUSTOM'] as const).map(type => <button key={type} type="button" aria-pressed={effectivePackType === type}
+              disabled={type !== 'CUSTOM' && (isCatalogLoading || (type === 'HD' ? !hasHDOptions : !hasSDOptions))}
+              onClick={() => selectType(type)}>
+              {type === 'CUSTOM' ? (currentLang === 'ta' ? 'தொகையை உள்ளிடவும்' : 'Enter amount') : type}
+            </button>)}
+          </div>
+          {catalogError && <div role="alert" className="text-sm text-error">{localizeCustomerError(catalogError, currentLang)} <button type="button" className="underline" onClick={fetchCatalog}>{t.retryFetch}</button></div>}
+          {isCatalogLoading && effectivePackType !== 'CUSTOM' && <p role="status" className="text-sm text-muted">{currentLang === 'ta' ? 'பேக்குகள் ஏற்றப்படுகின்றன…' : 'Loading packs…'}</p>}
+          <div className="recharge-simple-fields">
+          {effectivePackType === 'CUSTOM' ? <div id="custom-recharge-card" className="recharge-simple-field">
+            <label htmlFor="custom-amount-input">{t.enterAmount}</label>
+            <input id="custom-amount-input" type="text" inputMode="decimal" placeholder="₹"
+              value={customAmount} aria-invalid={showAmountError || undefined}
+              aria-describedby={showAmountError ? 'custom-amount-help custom-amount-error' : 'custom-amount-help'}
+              onChange={event => { setCustomAmount(event.target.value); setAmountTouched(true); }}
+              onBlur={() => setAmountTouched(true)}
+              onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); handlePayClick(); } }} />
+            <small id="custom-amount-help">{formatMessage(t.uiAmountHelp, { min: TOP_UP_LIMITS.min, max: TOP_UP_LIMITS.max.toLocaleString('en-IN'), decimals: TOP_UP_LIMITS.decimalPlaces })}</small>
+            {showAmountError && <p id="custom-amount-error" role="alert" className="text-error text-sm">{amountError}</p>}
+          </div> : !isCatalogLoading && <>
+            <div className="recharge-simple-field">
+              <label htmlFor="recharge-validity">{currentLang === 'ta' ? 'செல்லுபடிக் காலம்' : 'Validity'}</label>
+              <select id="recharge-validity" value={hasDurationPlan(effectivePackType, selectedDuration) ? selectedDuration : ''}
+                onChange={event => {
+                  const duration = Number(event.target.value) as 1 | 3 | 6 | 12;
+                  setPlanTab('recommended'); setCustomSelectedPlan(null);
+                  if (effectivePackType === 'HD') setHdDuration(duration); else setSdDuration(duration);
+                }}>
+                <option value="" disabled>{translations[currentLang].uiChooseAnAvailableDuration}</option>
+                {([1, 3, 6, 12] as const).filter(duration => hasDurationPlan(effectivePackType, duration)).map(duration =>
+                  <option key={duration} value={duration}>{formatDuration(duration, currentLang)}</option>)}
+              </select>
             </div>
+            {matchingPlans.length > 1 && <div className="recharge-simple-field">
+              <label htmlFor="recharge-pack">{currentLang === 'ta' ? 'பேக்' : 'Pack'}</label>
+              <select id="recharge-pack" value={activePlan?.id || ''} onChange={event => {
+                setCustomSelectedPlan(matchingPlans.find(plan => plan.id === event.target.value) || null); setPlanTab('change_plan');
+              }}>
+                <option value="" disabled>{t.uiNoPackSelected}</option>
+                {matchingPlans.map(plan => <option key={plan.id} value={plan.id}>{plan.plan_name} · {formatPrice(plan.amount, currentLang)}</option>)}
+              </select>
+            </div>}
+            {activePlan && matchingPlans.length <= 1 && <p className="recharge-simple-plan-name">{activePlan.plan_name}</p>}
+          </>}
           </div>
 
-          {/* Catalog Fetch Error Banner */}
-          {catalogError && (
-            <div role="alert" className="p-4 rounded-2xl bg-error-soft border border-rule text-error flex flex-wrap items-center justify-between gap-3 text-xs">
-              <div className="flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 text-error shrink-0" />
-                <span className="font-medium">{localizeCustomerError(catalogError, currentLang)}</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={fetchCatalog}
-                  className="px-3 py-1.5 rounded-lg bg-error text-accent-ink font-bold text-xs flex items-center gap-1 shrink-0 hover:bg-error transition-colors"
-                >
-                  <RefreshCw className="w-3.5 h-3.5" />
-                  <span>{t.retryFetch}</span>
-                </button>
-                {catalogPlans.length === 0 && (
-                  <button
-                    type="button"
-                    onClick={handleLoadOfflineCatalog}
-                    className="px-3 py-1.5 rounded-lg border border-rule-strong text-accent-ink text-xs font-medium hover:bg-paper transition-colors"
-                  >
-                    <span>{t.useOfflineCatalog}</span>
-                  </button>
-                )}
-              </div>
-            </div>
-          )}
-
-          {!isCatalogLoading && !catalogError && operatorCatalog.length === 0 && (
-            <OperatorCatalogNotice operator={selectedOpId} currentLang={currentLang} onChoose={() => {
-              setPlanTab('recommended'); setSelectedPackType('CUSTOM');
-              requestAnimationFrame(() => { document.getElementById('custom-recharge-card')?.scrollIntoView({ block: 'start' }); document.getElementById('custom-amount-input')?.focus({ preventScroll: true }); });
-            }} />
-          )}
-
-          {/* Loading Skeleton */}
-          {isCatalogLoading ? (
-            <div className="recharge-pack-options">
-              {[1, 2, 3].map((idx) => (
-                <div
-                  key={idx}
-                  className={`p-6 rounded-3xl border animate-pulse space-y-4 ${
-                    isLight ? 'bg-paper-2 border-rule' : 'bg-paper border-rule-strong'
-                  }`}
-                >
-                  <div className="flex justify-between items-center">
-                    <div className="h-4 bg-paper-3  rounded w-28" />
-                    <div className="h-4 bg-paper-3  rounded w-12" />
-                  </div>
-                  <div className="h-6 bg-paper-3  rounded w-3/4" />
-                  <div className="h-16 bg-paper-3  rounded-2xl" />
-                  <div className="h-9 bg-paper-3  rounded-xl" />
-                </div>
-              ))}
-            </div>
-          ) : planTab === 'recommended' ? (
-            /* VIEW 1: RECOMMENDED 3-CARD BALANCED GRID */
-            <div className="space-y-4">
-              <div className={`recharge-pack-options ${noCatalog ? 'is-top-up-only' : ''}`}>
-
-                {/* 1. RECOMMENDED HD PACK CARD */}
-                {!noCatalog && <PackCard
-                  currentLang={currentLang}
-                  id="recommended-hd-card"
-                  type="HD"
-                  operatorTheme={currentTheme}
-                  isSelected={Boolean(recHDPlan) && effectivePackType === 'HD'}
-                  isUnavailable={!hasHDOptions}
-                  onClick={() => {
-                    if (!recHDPlan) return;
-                    setSelectedPackType('HD');
-                    setCustomAmount('');
-                  }}
-                >
-                  <div>
-                    {/* Card Title */}
-                    <div className="space-y-1 mb-3">
-                      <h3 className={`text-xl sm:text-2xl font-bold flex items-center gap-2 ${effectivePackType === 'HD' ? currentTheme.cardActiveText : currentTheme.cardInactiveText}`}>
-                        <span>
-                          {recHDPlan?.plan_name || (hasHDOptions ? chooseDurationLabel :
-                            (translations[currentLang].uiHDPackUnavailable))}
-                        </span>
-                      </h3>
-                      {recHDPlan && validateCatalogPack(recHDPlan).length > 0 && <p className="text-error text-xs">{translations[currentLang].uiCatalogReview}: {formatCatalogIssues(recHDPlan, currentLang)}</p>}
-                    </div>
-
-                    {/* Duration Toggle */}
-                    <div className="my-3 space-y-2" onClick={(e) => e.stopPropagation()}>
-                      <div
-                        className="duration-selector"
-                        role="group"
-                        aria-label={translations[currentLang].uiSelectHDDuration}
-                      >
-                        {([1, 3, 6, 12] as const).map((dur) => (
-                          <button
-                            key={dur}
-                            type="button"
-                            disabled={!hasDurationPlan('HD', dur)}
-                            aria-pressed={hdDuration === dur && hasDurationPlan('HD', dur)}
-                            title={hasDurationPlan('HD', dur) ? `${dur} ${dur === 1 ? t.month : t.months}` : `${dur} ${t.months}: ${currentLang === 'ta' ? t.noPlansMatch : 'Unavailable'}`}
-                            onClick={() => {
-                              if (!hasDurationPlan('HD', dur)) return;
-                              setHdDuration(dur);
-                              setSelectedPackType('HD');
-                              setCustomAmount('');
-                            }}
-                            className={`py-1.5 px-1 text-xs font-bold rounded-lg transition-colors ${
-                              !hasDurationPlan('HD', dur)
-                                ? 'opacity-45 cursor-not-allowed'
-                                : hdDuration === dur
-                                ? `${currentTheme.durationPillActive} shadow-md`
-                                : `${currentTheme.durationPillInactive}`
-                            }`}
-                          >
-                            <span className="duration-value">{dur}</span>
-                            <span className="duration-unit">{dur === 1 ? t.month : t.months}</span>
-                            <CheckCircle2 className="duration-tick w-3 h-3" aria-hidden="true" />
-                          </button>
-                        ))}
-                      </div>
-                      <div className={`px-2.5 py-1.5 rounded-xl border text-xs flex items-center justify-between ${currentTheme.inputBg} ${currentTheme.inputBorder}`}>
-                        <span className={`font-medium ${currentTheme.subText}`}>
-                          {recHDPlan ? formatDuration(recHDPlan.duration_months, currentLang) : `${t.uiUnavailable}: ${formatDuration(hdDuration, currentLang)}`}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Price and Dynamic Savings */}
-                  <div>
-                    <div className={`pt-3 border-t ${currentTheme.surfaceBorder}`}>
-                      {recHDPlan ? <RechargePlanPrice months={recHDPlan.duration_months} amount={recHDPlan.amount} lang={currentLang} /> : <span>?</span>}
-                    </div>
-
-                    {/* Card Select Button */}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (!recHDPlan) {
-                          document.querySelector<HTMLButtonElement>('#recommended-hd-card .duration-selector button:not(:disabled)')?.focus();
-                          return;
-                        }
-                        setSelectedPackType('HD');
-                        setCustomAmount('');
-                      }}
-                      disabled={!hasHDOptions}
-                      aria-pressed={Boolean(recHDPlan) && effectivePackType === 'HD'}
-                      className="mt-3 w-full py-2.5 rounded-xl font-bold text-sm transition-colors shadow-md flex items-center justify-center"
-                      style={{
-                        backgroundColor: currentTheme.packHdBandBg,
-                        color: currentTheme.packHdBandText,
-                      }}
-                    >
-                      <span>
-                        {recHDPlan
-                          ? (effectivePackType === 'HD' ? t.selectedAction : t.selectThisPack)
-                          : hasHDOptions ? chooseDurationLabel : (translations[currentLang].uiUnavailable)}
-                      </span>
-                    </button>
-                  </div>
-                </PackCard>}
-
-                {/* 2. RECOMMENDED SD PACK CARD */}
-                {!noCatalog && <PackCard
-                  currentLang={currentLang}
-                  id="recommended-sd-card"
-                  type="SD"
-                  operatorTheme={currentTheme}
-                  isSelected={Boolean(recSDPlan) && effectivePackType === 'SD'}
-                  isUnavailable={!hasSDOptions}
-                  onClick={() => {
-                    if (!recSDPlan) return;
-                    setSelectedPackType('SD');
-                    setCustomAmount('');
-                  }}
-                >
-                  <div>
-                    {/* Card Title */}
-                    <div className="space-y-1 mb-3">
-                      <h3 className={`text-xl sm:text-2xl font-bold flex items-center gap-2 ${effectivePackType === 'SD' ? currentTheme.cardActiveText : currentTheme.cardInactiveText}`}>
-                        <span>
-                          {recSDPlan?.plan_name || (hasSDOptions ? chooseDurationLabel :
-                            (translations[currentLang].uiSDPackUnavailable))}
-                        </span>
-                      </h3>
-                      {recSDPlan && validateCatalogPack(recSDPlan).length > 0 && <p className="text-error text-xs">{translations[currentLang].uiCatalogReview}: {formatCatalogIssues(recSDPlan, currentLang)}</p>}
-                    </div>
-
-                    {/* Duration Toggle */}
-                    <div className="my-3 space-y-2" onClick={(e) => e.stopPropagation()}>
-                      <div
-                        className="duration-selector"
-                        role="group"
-                        aria-label={translations[currentLang].uiSelectSDDuration}
-                      >
-                        {([1, 3, 6, 12] as const).map((dur) => (
-                          <button
-                            key={dur}
-                            type="button"
-                            disabled={!hasDurationPlan('SD', dur)}
-                            aria-pressed={sdDuration === dur && hasDurationPlan('SD', dur)}
-                            title={hasDurationPlan('SD', dur) ? `${dur} ${dur === 1 ? t.month : t.months}` : `${dur} ${t.months}: ${currentLang === 'ta' ? t.noPlansMatch : 'Unavailable'}`}
-                            onClick={() => {
-                              if (!hasDurationPlan('SD', dur)) return;
-                              setSdDuration(dur);
-                              setSelectedPackType('SD');
-                              setCustomAmount('');
-                            }}
-                            className={`py-1.5 px-1 text-xs font-bold rounded-lg transition-colors ${
-                              !hasDurationPlan('SD', dur)
-                                ? 'opacity-45 cursor-not-allowed'
-                                : sdDuration === dur
-                                ? 'text-accent-ink shadow-md'
-                                : `${currentTheme.durationPillInactive}`
-                            }`}
-                            style={{
-                              backgroundColor: sdDuration === dur ? currentTheme.packSdBandBg : undefined,
-                            }}
-                          >
-                            <span className="duration-value">{dur}</span>
-                            <span className="duration-unit">{dur === 1 ? t.month : t.months}</span>
-                            <CheckCircle2 className="duration-tick w-3 h-3" aria-hidden="true" />
-                          </button>
-                        ))}
-                      </div>
-                      <div className={`px-2.5 py-1.5 rounded-xl border text-xs flex items-center justify-between ${currentTheme.inputBg} ${currentTheme.inputBorder}`}>
-                        <span className={`font-medium ${currentTheme.subText}`}>
-                          {recSDPlan ? formatDuration(recSDPlan.duration_months, currentLang) : `${t.uiUnavailable}: ${formatDuration(sdDuration, currentLang)}`}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Price and Dynamic Savings */}
-                  <div>
-                    <div className={`pt-3 border-t ${currentTheme.surfaceBorder}`}>
-                      {recSDPlan ? <RechargePlanPrice months={recSDPlan.duration_months} amount={recSDPlan.amount} lang={currentLang} /> : <span>?</span>}
-                    </div>
-
-                    {/* Card Select Button */}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (!recSDPlan) {
-                          document.querySelector<HTMLButtonElement>('#recommended-sd-card .duration-selector button:not(:disabled)')?.focus();
-                          return;
-                        }
-                        setSelectedPackType('SD');
-                        setCustomAmount('');
-                      }}
-                      disabled={!hasSDOptions}
-                      aria-pressed={Boolean(recSDPlan) && effectivePackType === 'SD'}
-                      className="mt-3 w-full py-2.5 rounded-xl font-bold text-sm transition-colors shadow-md flex items-center justify-center"
-                      style={{
-                        backgroundColor: currentTheme.packSdBandBg,
-                        color: currentTheme.packSdBandText,
-                      }}
-                    >
-                      <span>
-                        {recSDPlan
-                          ? (effectivePackType === 'SD' ? t.selectedAction : t.selectThisPack)
-                          : hasSDOptions ? chooseDurationLabel : (translations[currentLang].uiUnavailable)}
-                      </span>
-                    </button>
-                  </div>
-                </PackCard>}
-
-                {/* 3. FLEXIBLE TOP-UP CARD */}
-                <PackCard
-                  currentLang={currentLang}
-                  id="custom-recharge-card"
-                  type="FLEXIBLE"
-                  operatorTheme={currentTheme}
-                  isSelected={effectivePackType === 'CUSTOM'}
-                  onClick={() => {
-                    setSelectedPackType('CUSTOM');
-                  }}
-                >
-                  <div>
-                    {/* Card Title & Description */}
-                    <div className="space-y-1 mb-3">
-                      <h3 className={`text-xl sm:text-2xl font-bold flex items-center gap-2 ${effectivePackType === 'CUSTOM' ? currentTheme.cardActiveText : currentTheme.cardInactiveText}`}>
-                        <span>{t.customPack}</span>
-                      </h3>
-                      <p className={`text-xs sm:text-sm font-medium ${currentTheme.subText}`}>
-                        {t.customDescription}
-                      </p>
-                    </div>
-
-                    {/* Custom Amount Input & Quick Pills */}
-                    <div className="my-3 space-y-2" onClick={(e) => e.stopPropagation()}>
-                      <div className="relative">
-                        <span className="absolute left-3.5 top-2.5 font-bold text-base" style={{ color: currentTheme.packFlexibleBandBg }}>Rs. </span>
-                        <input
-                          id="custom-amount-input"
-                          type="text"
-                          inputMode="decimal"
-                          placeholder={t.enterAmount}
-                          aria-label={t.enterAmount}
-                          aria-invalid={showAmountError || undefined}
-                          aria-describedby={showAmountError ? "custom-amount-help custom-amount-error" : "custom-amount-help"}
-                          value={customAmount}
-                          onChange={(e) => {
-                            setCustomAmount(e.target.value);
-                            setAmountTouched(true);
-                            setSelectedPackType('CUSTOM');
-                          }}
-                          onFocus={() => setSelectedPackType('CUSTOM')}
-                          onBlur={() => setAmountTouched(true)}
-                          onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); handlePayClick(); } }}
-                          className={`w-full ${currentTheme.inputBg} ${currentTheme.inputText} ${currentTheme.inputPlaceholder} rounded-xl pl-14 pr-3 py-2 font-mono text-base font-bold border-2 focus:outline-none transition-colors shadow-inner`}
-                          style={{
-                            borderColor: effectivePackType === 'CUSTOM' ? currentTheme.packFlexibleBandBg : undefined,
-                          }}
-                        />
-                      </div>
-
-                      <p id="custom-amount-help" className="text-xs">{formatMessage(t.uiAmountHelp, { min: TOP_UP_LIMITS.min, max: TOP_UP_LIMITS.max.toLocaleString('en-IN'), decimals: TOP_UP_LIMITS.decimalPlaces })}</p>
-                      {showAmountError && <p id="custom-amount-error" role="alert" className="text-error text-sm">{amountError}</p>}
-                      {/* Quick select pills */}
-                      <div className="grid grid-cols-5 gap-1.5" aria-label={translations[currentLang].uiQuickAmountChoices}>
-                        {[50, 100, 200, 350, 500, 1000].map((quick) => (
-                          <button
-                            key={quick}
-                            type="button"
-                            aria-pressed={customAmount === String(quick) && effectivePackType === 'CUSTOM'}
-                            onClick={() => {
-                              setCustomAmount(String(quick));
-                              setAmountTouched(true);
-                              setSelectedPackType('CUSTOM');
-                            }}
-                            className={`py-1.5 px-1 rounded-lg text-xs font-mono font-bold transition-colors border ${
-                              customAmount === String(quick) && effectivePackType === 'CUSTOM'
-                                ? 'text-accent-ink shadow-sm font-bold'
-                                : `${currentTheme.durationPillInactive} ${currentTheme.inputBorder}`
-                            }`}
-                            style={{
-                              backgroundColor: customAmount === String(quick) && effectivePackType === 'CUSTOM' ? currentTheme.packFlexibleBandBg : undefined,
-                              borderColor: customAmount === String(quick) && effectivePackType === 'CUSTOM' ? currentTheme.packFlexibleBandBg : undefined,
-                            }}
-                          >
-                            Rs. {quick}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Summary & Direct Action Button */}
-                  <div>
-                    <div className={`pt-3 border-t ${currentTheme.surfaceBorder} flex items-center justify-between`}>
-                      <div>
-                        <div className="flex items-baseline gap-1.5">
-                          <span
-                            className="text-2xl sm:text-3xl font-bold tabular-nums tracking-tight"
-                            style={{ color: currentTheme.packFlexibleBandBg }}
-                          >
-                            {validCustomAmount !== null ? formatPrice(validCustomAmount, currentLang) : '-'}
-                          </span>
-                          <span className={`text-xs font-medium ${currentTheme.subText}`}>
-                            / {t.uiCustomTopUp}
-                          </span>
-                        </div>
-                      </div>
-
-                      <span
-                        className="text-xs font-bold px-2.5 py-1 rounded-md border"
-                        style={{
-                          backgroundColor: `color-mix(in oklab, ${currentTheme.packFlexibleBandBg} 9%, transparent)`,
-                          borderColor: `color-mix(in oklab, ${currentTheme.packFlexibleBandBg} 21%, transparent)`,
-                          color: currentTheme.packFlexibleBandBg
-                        }}
-                      >
-                        {t.uiFlexible}
-                      </span>
-                    </div>
-
-                    {/* Card Select Button */}
-                    <button
-                      type="button"
-                      onClick={() => setSelectedPackType('CUSTOM')}
-                      className="mt-3 w-full py-2.5 rounded-xl font-bold text-sm transition-colors shadow-md flex items-center justify-center"
-                      style={{
-                        backgroundColor: currentTheme.packFlexibleBandBg,
-                        color: currentTheme.packFlexibleBandText,
-                      }}
-                    >
-                      <span>{effectivePackType === 'CUSTOM' ? t.selectedAction : t.customPack}</span>
-                    </button>
-                  </div>
-                </PackCard>
-
-              </div>
-            </div>
-          ) : (
-            /* All packs for the selected operator. */
-            <div className="bouquet-explore recharge-catalog">
-              <div className="all-packs-results" role="status">
-                {catalogTypeFilter === 'all' && catalogDurationFilter === 'all'
-                  ? `${visibleBouquets.length} ${currentLang === 'ta' ? t.browsePacksTitle : 'packs'}`
-                  : currentLang === 'ta'
-                    ? `${visibleBouquets.length} / ${operatorCatalog.length} ${t.browsePacksTitle}`
-                    : `${formatMessage(t.uiPackCount, { shown: visibleBouquets.length, total: operatorCatalog.length })}`}
-              </div>
-              <div className="bouquet-filters" aria-label={translations[currentLang].uiPackFilters}>
-                <div className="all-packs-filter-field">
-                  <span className="all-packs-filter-label">{currentLang === 'ta' ? t.allQuality : 'Picture quality'}</span>
-                  <div className="bouquet-filter-group" role="group" aria-label={translations[currentLang].uiPictureQuality}>
-                    {([['all', translations[currentLang].uiAll], ['HD', 'HD'], ['SD', 'SD']] as const).map(([value, label]) => (
-                      <button key={value} type="button" aria-pressed={catalogTypeFilter === value} onClick={() => setCatalogTypeFilter(value)} className="bouquet-filter-button">{label}</button>
-                    ))}
-                  </div>
-                </div>
-                <div className="all-packs-filter-field">
-                  <span className="all-packs-filter-label">{t.filterByDuration}</span>
-                  <div className="bouquet-filter-group" role="group" aria-label={t.filterByDuration}>
-                    {([['all', t.allDurations], [1, `1 ${t.month}`], [3, `3 ${t.months}`], [6, `6 ${t.months}`], [12, `12 ${t.months}`]] as const).map(([value, label]) => (
-                      <button key={value} type="button" aria-pressed={catalogDurationFilter === value} onClick={() => setCatalogDurationFilter(value)} className="bouquet-filter-button">{label}</button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-              {visibleBouquets.length === 0 ? (
-                <div className="all-packs-empty">
-                  <Tv className="w-6 h-6" />
-                  <p>{t.noPlansMatch}</p>
-                  <button type="button" onClick={() => { setCatalogTypeFilter('all'); setCatalogDurationFilter('all'); }}>{currentLang === 'ta' ? t.allDurations : 'Clear filters'}</button>
-                </div>
-              ) : (
-                <div className="bouquet-category-list">
-                  {(['HD', 'SD'] as const).map(type => {
-                    const plans = visibleBouquets.filter(plan => plan.pack_type === type);
-                    if (!plans.length) return null;
-                    return <section key={type} className="recharge-catalog-group">
-                      <button type="button" className="bouquet-category-heading" aria-expanded={!collapsedBouquetTypes[type]}
-                        onClick={() => setCollapsedBouquetTypes(current => ({ ...current, [type]: !current[type] }))}>
-                        <span className="compact-plan-pill compact-plan-quality" data-quality={type}>{type}</span>
-                        <strong>{type === 'HD' ? t.uiHighDefinitionPacks : t.uiStandardDefinitionPacks}</strong>
-                        <span className="all-packs-category-count">{plans.length}</span>
-                        {collapsedBouquetTypes[type] ? <ChevronDown className="bouquet-category-chevron" /> : <ChevronUp className="bouquet-category-chevron" />}
-                      </button>
-                      {!collapsedBouquetTypes[type] && <div className="catalog-plans">
-                        <CatalogColumnHeadings currentLang={currentLang} />
-                        {plans.map(plan => {
-                          const isSelected = activePlan?.id === plan.id && effectivePackType !== 'CUSTOM';
-                          return <PlanCard key={plan.id} plan={catalogItemToBrowsePlan(plan)} currentLang={currentLang} currentTheme={currentTheme}
-                            showCompare={false} isSelected={isSelected}
-                            onSelectPlan={() => { setCustomSelectedPlan(plan); setSelectedPackType(plan.pack_type); setCustomAmount(''); }}>
-                            {plan.is_recommended && <span className="bouquet-recommended">{t.recommendedBadge}</span>}
-                          </PlanCard>;
-                        })}
-                      </div>}
-                    </section>;
-                  })}
-                </div>
-              )}
-            </div>
-          )}
-
-        </div>
-
         {/* Primary Checkout CTA */}
-        <div ref={checkoutRef} className={`recharge-checkout ${packsReached ? 'is-sticky' : ''} ${checkoutCompact ? 'is-compact' : ''}`}>
+        <div className="recharge-checkout recharge-simple-total">
           <div>
-            <h2 className={`mb-2 flex items-center gap-2 text-base font-bold ${currentTheme.headingText}`}>
-              <span className="recharge-step-number">4</span>
-              <span>{t.step4ReviewPay}</span>
-            </h2>
             {canProceed && instantDiscount > 0 && <dl className="recharge-checkout-breakdown">
               <div><dt>{currentLang === 'ta' ? 'பேக் விலை' : 'Pack price'}</dt><dd>{formatPrice(activePlan!.amount, currentLang)}</dd></div>
               <div className="recharge-checkout-discount"><dt>{currentLang === 'ta' ? 'DTH Tamizhan தள்ளுபடி' : 'DTH Tamizhan Discount'}</dt><dd>−{formatPrice(instantDiscount, currentLang)}</dd></div>
             </dl>}
-            <span className={`text-xs block font-medium ${currentTheme.subText}`}>{t.totalPayable}</span>
-            <div className="flex items-baseline gap-2">
+            <div className="recharge-simple-amount-row">
+              <span className="text-sm text-muted">{t.totalPayable}</span>
               <span id="total-payable" aria-live="polite" className="text-3xl font-bold tabular-nums tracking-tight" style={{ color: currentTheme.primaryColor }}>
                 <span key={`${payablePrice}-${canProceed}`}>{canProceed && Number.isFinite(payablePrice) && payablePrice > 0 ? formatPrice(payablePrice, currentLang) : '-'}</span>
-              </span>
-              <span className={`text-xs font-medium ${currentTheme.headingText}`}>
-                ({effectivePackType === 'CUSTOM' ? (canProceed ? t.customPack : t.uiNoPackSelected) : activePlan ? `${activePlan.pack_type} ${t.pack} \u00b7 ${formatDuration(activePlan.duration_months, currentLang)}` : t.uiNoPackSelected})
               </span>
             </div>
         {/* Save Connection Checkbox for Logged In User */}
@@ -1108,12 +593,13 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
             ) : (
               <>
                 <CreditCard className="w-4 h-4" />
-                <span>{t.proceedToPay}</span>
+                <span>{currentLang === 'ta' ? 'ரீசார்ஜைச் சரிபார்க்கவும்' : 'Review recharge'}</span>
 
               </>
             )}
           </button>
         </div>
+        </section>
       </div>
       <p className="payment-facts">{t.uiPaymentFacts}</p>
     </div>

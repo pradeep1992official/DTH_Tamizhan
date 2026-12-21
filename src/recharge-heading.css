@@ -1,7 +1,46 @@
 .recharge-page .recharge-heading h1 {
   font-family: 'Oswald', 'Noto Sans Tamil', sans-serif;
-  font-size: clamp(2rem, 4vw, 3.5rem);
+  font-size: clamp(1.5rem, 2.5vw, 2rem);
   font-weight: 700;
   letter-spacing: normal;
   line-height: 1.2;
+}
+
+.recharge-page .recharge-heading {
+  width: 100%;
+  max-width: 760px;
+  min-height: 0;
+  margin: 0 auto 20px;
+  padding: 0;
+  grid-template-columns: minmax(0, 1fr) 120px;
+  column-gap: 20px;
+  row-gap: 8px;
+}
+.recharge-page .recharge-heading:has(> .task-language) { row-gap: 8px; }
+.recharge-page .recharge-heading h1 { max-width: none; margin: 0; }
+.recharge-page .recharge-heading p { font-size: 14px; line-height: 1.5; max-width: 56ch; }
+.recharge-page .recharge-heading-copy > * + * { margin-top: 8px; }
+.recharge-page .recharge-product { height: 100px; }
+.recharge-page .recharge-offers {
+  max-width: 760px;
+  margin: 0 auto 16px;
+  padding: 12px 16px;
+  gap: 12px;
+  border-radius: 10px;
+}
+.recharge-page .recharge-offers-icon { width: 36px; height: 36px; border-radius: 9px; }
+.recharge-page .recharge-offers-icon svg { width: 20px; height: 20px; }
+.recharge-page .recharge-offers-copy > strong { font-size: 14px; }
+.recharge-page .recharge-offers-copy > p { font-size: 12px; margin-top: 2px; }
+.recharge-page .recharge-offers-terms { gap: 8px; }
+.recharge-page .recharge-offer-term { min-width: 0; padding: 6px 10px; gap: 2px; border-radius: 7px; }
+.recharge-page .recharge-offer-term > strong { font-size: 15px; }
+.recharge-page .recharge-offer-term > span { font-size: 11px; }
+@media (max-width: 640px) {
+  .recharge-page .recharge-heading { grid-template-columns: minmax(0, 1fr); gap: 8px; margin-bottom: 16px; }
+  .recharge-page .recharge-product { display: none; }
+  .recharge-page .recharge-heading p { font-size: 13px; }
+  .recharge-page .recharge-offers { padding: 12px; gap: 10px; }
+  .recharge-page .recharge-offers-terms { width: 100%; }
+  .recharge-page .recharge-offer-term { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 }
