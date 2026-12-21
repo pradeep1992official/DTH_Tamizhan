@@ -457,6 +457,7 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
 
             <div className="space-y-2">
               <div className="relative">
+                <CustomerDthLookup operator={selectedOpId} subscriberId={smartCardNumber} user={user} currentLang={currentLang} onOpenAuth={onOpenAuth} onOperatorChange={operator => { onSelectOpId(operator); setValidationError(null); }} input={
                 <input
                   id="smart-card-input"
                   type="text"
@@ -473,6 +474,7 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
                   aria-label={`${currentOp.name} ${subscriberLabel(selectedOpId, false, currentLang)}`}
                   className={`w-full ${currentTheme.inputBg} ${currentTheme.inputBorder} ${currentTheme.inputFocusBorder} ${currentTheme.inputText} ${currentTheme.inputPlaceholder} ${currentTheme.inputStyleClass} font-mono text-base focus:outline-none transition-colors`}
                 />
+                } />
               </div>
 
               {validationError && (
@@ -482,7 +484,6 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
                 </div>
               )}
             </div>
-            {user && <CustomerDthLookup operator={selectedOpId} subscriberId={smartCardNumber} user={user} currentLang={currentLang} onOpenAuth={onOpenAuth} onOperatorChange={operator => { onSelectOpId(operator); setValidationError(null); }} />}
             <RechargeHelp currentLang={currentLang} fieldLabel={subscriberLabel(selectedOpId, false, currentLang)} />
           </div>
         )}

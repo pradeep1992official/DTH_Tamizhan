@@ -1,0 +1,16 @@
+/* shadcn/ui tokens mapped to the existing DTH Tamizhan palette. */
+@theme inline {
+  --color-background: var(--color-paper);
+  --color-foreground: var(--color-ink);
+  --color-primary: var(--color-brand);
+  --color-primary-foreground: var(--color-ivory);
+  --color-secondary: var(--color-paper-2);
+  --color-secondary-foreground: var(--color-ink);
+  --color-muted-foreground: var(--color-muted);
+  --color-accent-foreground: var(--color-ivory);
+  --color-destructive: var(--color-error);
+  --color-destructive-foreground: var(--color-ivory);
+  --color-border: var(--color-rule);
+  --color-input: var(--color-rule);
+  --color-ring: var(--color-brand);
+}

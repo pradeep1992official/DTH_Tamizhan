@@ -9,7 +9,7 @@ import { CustomerDthLookup } from '../src/components/CustomerDthLookup';
 const change = vi.fn();
 function render() { state.index = 0; return CustomerDthLookup({ operator: 'tata_play', subscriberId: '3012012012', user: { uid: 'customer' } as any, currentLang: 'en', onOperatorChange: change }); }
 function nodes(tree: any): any[] { return React.isValidElement(tree) ? [tree, ...React.Children.toArray((tree.props as any).children).flatMap(nodes)] : []; }
-beforeEach(() => { state.values = [true, false, false, 'Account check failed', null, '']; change.mockReset(); });
+beforeEach(() => { state.values = [true, false, 'Account check failed', null, '']; change.mockReset(); });
 it('waits for confirmation before switching the operator and never changes the entered ID', () => {
   nodes(render()).find(node => node.type === 'select').props.onChange({ target: { value: 'airtel_dth' } });
   expect(change).not.toHaveBeenCalled();
@@ -18,7 +18,7 @@ it('waits for confirmation before switching the operator and never changes the e
   confirm.props.onClick(); expect(change).toHaveBeenCalledExactlyOnceWith('airtel_dth');
 });
 it('shows a single detected match with one action and no duplicate selector or error', () => {
-  state.values[4] = { success: false, details: null, operatorMatches: [{ operator: 'airtel_dth', name: 'Airtel DTH' }], operatorCheckComplete: false };
+  state.values[3] = { success: false, details: null, operatorMatches: [{ operator: 'airtel_dth', name: 'Airtel DTH' }], operatorCheckComplete: false };
   const tree = nodes(render());
   expect(tree.some(node => node.type === 'select')).toBe(false);
   expect(tree.some(node => node.props.role === 'alert')).toBe(false);

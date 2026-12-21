@@ -13,6 +13,7 @@
 @import "tailwindcss";
 @import "./fonts.css";
 @import "./tokens.css";
+@import "./shadcn.css";
 @import "./base.css" layer(base);
 @import "./workspace.css";
 @import "./admin.css";

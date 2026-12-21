@@ -11,13 +11,13 @@ const labels: Record<string, [string, string]> = {
   last_recharge_date: ['Last recharge date', 'கடைசி ரீசார்ஜ் தேதி'], last_recharge_amount: ['Last recharge amount (INR)', 'கடைசி ரீசார்ஜ் தொகை'],
   switch_off_date: ['Switch-off date', 'சேவை முடியும் தேதி'], status: ['Account status (provider value)', 'கணக்கு நிலை'],
 };
-export function CustomerDthLookup({ operator, subscriberId, user, currentLang, onOpenAuth, onUseName, onOperatorChange }: {
+export function CustomerDthLookup({ operator, subscriberId, user, currentLang, onOpenAuth, onUseName, onOperatorChange, input }: {
+  input?: React.ReactNode;
   operator: string; subscriberId: string; user: UserProfile | null; currentLang: Language;
   onOpenAuth?: () => void; onUseName?: (name: string) => void; onOperatorChange?: (operator: DthOperatorId) => void;
 }) {
   const say = (en: string, ta: string) => currentLang === 'ta' ? ta : en;
   const [enabled, setEnabled] = useState(false);
-  const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [result, setResult] = useState<CustomerDthLookupResponse | null>(null);
@@ -34,15 +34,15 @@ export function CustomerDthLookup({ operator, subscriberId, user, currentLang, o
   }, []);
   useEffect(() => {
     request.current?.abort(); request.current = null; locked.current = false;
-    setBusy(false); setConsent(false); setResult(null); setError(''); setSuggestedOperator('');
+    setBusy(false); setResult(null); setError(''); setSuggestedOperator('');
     return () => { request.current?.abort(); request.current = null; };
   }, [operator, subscriberId, user?.uid]);
-  if (!enabled || !provider) return null;
+  if ((!enabled || !provider) && !input) return null;
   const valid = /^\d{9,13}$/.test(subscriberId);
   return <section className="customer-dth-lookup" aria-label={say('Check DTH details', 'DTH விவரங்களைச் சரிபார்க்கவும்')}>
-    {!user ? <p className="text-sm">{onOpenAuth ? <button type="button" className="account-text-link" onClick={onOpenAuth}>{say('Sign in to check account details', 'கணக்கு விவரங்களைச் சரிபார்க்க உள்நுழையவும்')}</button> : <Link to="/account" className="underline">{say('Sign in to check account details', 'கணக்கு விவரங்களைச் சரிபார்க்க உள்நுழையவும்')}</Link>}</p> : <>
-      <label className="customer-lookup-consent"><input type="checkbox" checked={consent} disabled={busy} onChange={event => setConsent(event.target.checked)} />{onOperatorChange ? say('I have permission to check this ID with the selected operator and, if needed, other DTH operators.', 'தேர்ந்தெடுத்த நிறுவனம் மற்றும் தேவைப்பட்டால் மற்ற DTH நிறுவனங்களில் இந்த எண்ணைச் சரிபார்க்க எனக்கு அனுமதி உள்ளது.') : say('I have permission to check this DTH account.', 'இந்த DTH கணக்கைச் சரிபார்க்க எனக்கு அனுமதி உள்ளது.')}</label>
-      <button type="button" className="customer-lookup-button" disabled={!valid || !consent || busy} onClick={async () => {
+    <div className={input ? "customer-lookup-input-row" : undefined}>{input}
+    {!user && !input ? <p className="text-sm">{onOpenAuth ? <button type="button" className="account-text-link" onClick={onOpenAuth}>{say('Sign in to check account details', 'கணக்கு விவரங்களைச் சரிபார்க்க உள்நுழையவும்')}</button> : <Link to="/account" className="underline">{say('Sign in to check account details', 'கணக்கு விவரங்களைச் சரிபார்க்க உள்நுழையவும்')}</Link>}</p> : user && enabled && provider ? <>
+      <button type="button" className="customer-lookup-button" disabled={!valid || busy} onClick={async () => {
         if (locked.current || !provider) return;
         const uid = user.uid; const controller = new AbortController(); request.current = controller; locked.current = true;
         setBusy(true); setError(''); setResult(null);
@@ -63,7 +63,8 @@ export function CustomerDthLookup({ operator, subscriberId, user, currentLang, o
           if (request.current === controller && !controller.signal.aborted) { locked.current = false; setBusy(false); }
         }
       }}>{busy ? say(onOperatorChange ? 'Checking account and operators…' : 'Checking…', 'கணக்கு மற்றும் நிறுவனங்களைச் சரிபார்க்கிறது…') : say('Check account details', 'விவரங்களைச் சரிபார்க்கவும்')}</button>
-    </>}
+    </> : null}
+    </div>
     {error && !result?.operatorMatches?.length && <p role="alert" className="text-sm text-error">{error}</p>}
     {error && onOperatorChange && <div className="customer-lookup-operator-correction" role="status">
       {result?.operatorMatches?.length === 1 ? <>
