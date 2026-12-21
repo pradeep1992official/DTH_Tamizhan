@@ -1,11 +1,12 @@
 import { AdminRefreshButton } from '../AdminRefreshButton';
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Search, Phone, RefreshCw, Eye } from '../../../lib/icons';
 import { useSearchParams } from 'react-router-dom';
 import { CustomerDetailsPage } from '../CustomerDetailsPage';
 import { CustomerRecord, DthOperatorId, Language, isSameDthOperatorGroup } from '../../../types';
 import { OperatorTheme } from '../../../lib/theme';
 import { translations } from '../../../lib/translations';
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from '../../ui/dialog';
 
 interface CustomersTabProps {
   customers: CustomerRecord[];
@@ -26,10 +27,32 @@ export const CustomersTab: React.FC<CustomersTabProps> = ({
   currentTheme,
   currentLang,
   getAuthHeaders,
+  showToast,
 }) => {
   const t = translations[currentLang];
   const isLight = currentTheme.isLightMode;
   const [custSearch, setCustSearch] = useState('');
+  const [deleteTarget, setDeleteTarget] = useState<CustomerRecord | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
+  const [removedIds, setRemovedIds] = useState<Set<string>>(new Set());
+  const deleteInFlight = useRef(false);
+  const deleteCustomer = async () => {
+    if (!deleteTarget || deleteInFlight.current) return;
+    deleteInFlight.current = true;
+    setDeleting(true); setDeleteError('');
+    try {
+      const response = await fetch('/api/admin/customers/delete', {
+        method: 'POST', headers: { ...await getAuthHeaders(), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ customerId: deleteTarget.id }),
+      });
+      const result = await response.json().catch(() => { throw new Error(`Could not delete customer (HTTP ${response.status}). Please retry.`); });
+      if (!response.ok || !result.success) throw new Error(result.error || 'Could not delete customer.');
+      setRemovedIds(previous => new Set([...previous, deleteTarget.id]));
+      setDeleteTarget(null); showToast('Customer deleted from directory.'); onRefresh();
+    } catch (error) { setDeleteError(error instanceof Error ? error.message : 'Could not delete customer. Please retry.'); }
+    finally { deleteInFlight.current = false; setDeleting(false); }
+  };
   const [searchParams, setSearchParams] = useSearchParams();
   const customerId = searchParams.get('customer');
   const [custOpFilter, setCustOpFilter] = useState<string>('all');
@@ -43,7 +66,7 @@ export const CustomersTab: React.FC<CustomersTabProps> = ({
       c.smartCardNumber.includes(custSearch) ||
       c.registeredMobile.includes(custSearch);
     const matchOp = custOpFilter === 'all' || isSameDthOperatorGroup(c.operator, custOpFilter as DthOperatorId);
-    return matchSearch && matchOp;
+    return matchSearch && matchOp && !removedIds.has(c.id);
   }).sort((a, b) => {
     const key = sort.key;
     const value = (c: CustomerRecord) => key === 'operator' ? operatorNames[c.operator] || c.operator : String(c[key] ?? '');
@@ -155,7 +178,7 @@ export const CustomersTab: React.FC<CustomersTabProps> = ({
                       {cust.latestRechargeStatus !== 'completed' && <span className="text-xs text-muted">{cust.latestRechargeStatus === 'failed' ? 'Recharge failed' : 'Paid · Recharge pending'}</span>}
 
                     </td>
-                    <td data-label="Actions" className="customer-actions-cell p-3.5"><button type="button" className="history-view-action inline-flex items-center gap-2 rounded-lg px-3 py-2 border border-rule" aria-label={`View details for ${cust.customerName}, ${cust.smartCardNumber}`} onClick={() => { const next = new URLSearchParams(searchParams); next.set('customer', cust.id); setSearchParams(next); }}><Eye size={16} />View</button></td>
+                    <td data-label="Actions" className="customer-actions-cell p-3.5"><div className="flex flex-wrap gap-2"><button type="button" className="history-view-action inline-flex items-center gap-2 rounded-lg px-3 py-2 border border-rule" aria-label={`View details for ${cust.customerName}, ${cust.smartCardNumber}`} onClick={() => { const next = new URLSearchParams(searchParams); next.set('customer', cust.id); setSearchParams(next); }}><Eye size={16} />View</button><button type="button" className="rounded-lg border border-red-300 px-3 py-2 text-red-700 hover:bg-red-50" aria-label={`Delete customer ${cust.customerName}, ${cust.smartCardNumber}`} onClick={() => { setDeleteError(''); setDeleteTarget(cust); }}>Delete</button></div></td>
                   </tr>
                 ))
               )}
@@ -164,6 +187,17 @@ export const CustomersTab: React.FC<CustomersTabProps> = ({
         </div>
       </div>
 
+      <Dialog open={Boolean(deleteTarget)} onOpenChange={open => { if (!open && !deleting) setDeleteTarget(null); }}>
+        <DialogContent className="max-w-sm bg-white text-ink" closeDisabled={deleting}>
+          <DialogTitle className="text-lg font-semibold">Delete customer?</DialogTitle>
+          <DialogDescription>This removes {deleteTarget?.customerName} ({deleteTarget?.smartCardNumber}) from the customer directory. Their login and transaction history are retained.</DialogDescription>
+          {deleteError && <p role="alert" className="text-sm text-red-700">{deleteError}</p>}
+          <div className="flex justify-end gap-3">
+            <button type="button" className="rounded-lg border border-rule px-4 py-2" disabled={deleting} onClick={() => setDeleteTarget(null)}>Cancel</button>
+            <button type="button" className="rounded-lg bg-red-600 px-4 py-2 text-white hover:bg-red-700 disabled:opacity-60" disabled={deleting} onClick={deleteCustomer}>{deleting ? 'Deleting...' : 'Delete customer'}</button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

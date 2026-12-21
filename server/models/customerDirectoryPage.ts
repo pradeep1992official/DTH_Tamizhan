@@ -6,10 +6,11 @@ import { getAdminFirestore } from '../middleware/auth';
 import { collections, usesFirestore } from '../persistence';
 import { getRechargeOrders } from './paidRechargeOrders';
 import { ordersForPayments, parsePage } from './paymentPages';
+import { visibleCustomers } from './deletedCustomers';
 
 export async function customerDirectoryPage(page: ReturnType<typeof parsePage>) {
   if (!usesFirestore()) {
-    const all = customersFromPaidRecharges(await getRechargeOrders()).sort((a, b) => (b.lastRechargeDate || '').localeCompare(a.lastRechargeDate || '') || b.id.localeCompare(a.id));
+    const all = (await visibleCustomers(customersFromPaidRecharges(await getRechargeOrders()))).sort((a, b) => (b.lastRechargeDate || '').localeCompare(a.lastRechargeDate || '') || b.id.localeCompare(a.id));
     const rows = all.filter(item => !page.cursor || (item.lastRechargeDate || '') < page.cursor.time || ((item.lastRechargeDate || '') === page.cursor.time && item.id < page.cursor.id)).slice(0, page.limit + 1);
     const customers = rows.slice(0, page.limit); const last = customers.at(-1);
     return { customers, nextCursor: rows.length > page.limit && last ? encode(last.lastRechargeDate || '', last.id) : null };
@@ -42,6 +43,6 @@ export async function customerDirectoryPage(page: ReturnType<typeof parsePage>) 
     customer.boxCount = counts.get(key) || 1;
   }
   const last = payments.at(-1);
-  return { customers, nextCursor: rows.length > page.limit && last ? encode(last.createdAt, last.id) : null };
+  return { customers: await visibleCustomers(customers), nextCursor: rows.length > page.limit && last ? encode(last.createdAt, last.id) : null };
 }
 function encode(time: string, id: string) { return Buffer.from(JSON.stringify({ time, id })).toString('base64url'); }

@@ -66,6 +66,7 @@ export const PlanCard: React.FC<PlanCardProps> = ({
   return (
     <article
       data-selected={isSelected}
+      data-duration={plan.duration_months}
       className={`catalog-plan compact-plan border ${isLight ? 'bg-paper border-rule text-ink' : `${currentTheme.mainContainerBg} ${currentTheme.mainContainerBorder} text-accent-ink`}`}
       style={{ borderColor: isSelectedForCompare ? currentTheme.primaryColor : undefined }}
     >

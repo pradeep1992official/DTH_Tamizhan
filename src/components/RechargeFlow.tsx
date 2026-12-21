@@ -1,3 +1,4 @@
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 import { PaymentEnvironmentBanner } from './PaymentEnvironmentBanner';
 import { RechargeDiscountOffers } from './RechargeDiscount';
 import { useRewardsSettings } from '../lib/useRewards';
@@ -548,12 +549,18 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
             </div>
             {matchingPlans.length > 0 && <div className="recharge-simple-field">
               <div className="recharge-pack-label-row"><label htmlFor="recharge-pack">{currentLang === 'ta' ? 'பேக்' : 'Pack'}</label>{activePlan?.is_recommended && <span className="recharge-recommended-pill">{t.recommendedBadge}</span>}</div>
-              <select id="recharge-pack" className={matchingPlans.length === 1 ? 'recharge-pack-fixed' : undefined} disabled={matchingPlans.length === 1} value={activePlan?.id || ''} onChange={event => {
-                setCustomSelectedPlan(matchingPlans.find(plan => plan.id === event.target.value) || null); setPlanTab('change_plan');
+              <Select disabled={matchingPlans.length === 1} value={activePlan?.id || ''} onValueChange={value => {
+                setCustomSelectedPlan(matchingPlans.find(plan => plan.id === value) || null); setPlanTab('change_plan');
               }}>
-                <option value="" disabled>{t.uiNoPackSelected}</option>
-                {matchingPlans.map(plan => <option key={plan.id} value={plan.id}>{plan.plan_name} · {formatPrice(plan.amount, currentLang)}{plan.is_recommended ? ` · ${t.recommendedBadge}` : ''}</option>)}
-              </select>
+                <SelectTrigger id="recharge-pack" className="recharge-pack-trigger">
+                  <SelectValue placeholder={t.uiNoPackSelected}>{activePlan ? `${activePlan.plan_name} \u00b7 ${formatPrice(activePlan.amount, currentLang)}` : undefined}</SelectValue>
+                </SelectTrigger>
+                <SelectContent className="recharge-pack-menu" position="popper" align="start" sideOffset={4} collisionPadding={12}>
+                  {matchingPlans.map(plan => <SelectItem key={plan.id} value={plan.id} className="recharge-pack-option">
+                    <span>{plan.plan_name}{' \u00b7 '}{formatPrice(plan.amount, currentLang)}{plan.is_recommended ? ` \u00b7 ${t.recommendedBadge}` : ''}</span>
+                  </SelectItem>)}
+                </SelectContent>
+              </Select>
             </div>}
           </>}
           </div>

@@ -6,6 +6,7 @@ vi.mock('react',async original=>({...await original<any>(),useState:(initial:any
 vi.mock('../src/lib/planCatalogService',async original=>({...await original<any>(),PlanCatalogService:{subscribeToPlans:(callback:any)=>{f.catalog=callback;return()=>{}},getRecommendedPlan:(plans:any[],operator:string,type:string,duration:number)=>plans.find(p=>p.operator===operator&&p.pack_type===type&&p.duration_months===duration)}}));
 import {RechargeFlow} from '../src/components/RechargeFlow';
 import { CustomerDthLookup } from '../src/components/CustomerDthLookup';
+import { Select, SelectContent } from '../src/components/ui/select';
 import {getOperatorTheme} from '../src/lib/theme';
 const prefillFixture = { operator: 'tata_play', smartCardNumber: '1234567890' } as any;
 const base={operator:'tata_play',amount:300,plan_name:'Test pack',channel_list:[],genre_tags:['tamil'],channel_count:50,hd_channel_count:10};
@@ -90,4 +91,15 @@ it('shows four validity boxes, disables unavailable durations, and changes the s
   choices.find(node => node.props['data-duration'] === 3).props.onClick();
   tree = settle(''); tree.find(node => node.props.id === 'proceed-to-pay-btn').props.onClick();
   expect(f.pay.mock.calls[0][0]).toMatchObject({ id: 'chosen-hd', duration_months: 3 });
+});
+it('uses a viewport-constrained dropdown and preserves the selected pack at checkout', async () => {
+  settle('default'); await new Promise(resolve => setTimeout(resolve, 0));
+  f.catalog([...plans, { ...plans[0], id: 'alternate-hd', plan_name: 'Another HD pack with a long name', amount: 350 }]);
+  let tree = settle('default');
+  const menu = tree.find(node => node.type === SelectContent);
+  expect(menu.props.position).toBe('popper'); expect(menu.props.collisionPadding).toBe(12);
+  expect(nodes(menu).some(node => node.type === 'span' && React.Children.toArray(node.props.children).some(value => typeof value === 'string' && value.trim() === '?'))).toBe(false);
+  tree.find(node => node.type === Select).props.onValueChange('alternate-hd');
+  tree = settle('default'); tree.find(node => node.props.id === 'proceed-to-pay-btn').props.onClick();
+  expect(f.pay.mock.calls[0][0]).toMatchObject({ id: 'alternate-hd', price: 350 });
 });

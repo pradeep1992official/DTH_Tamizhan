@@ -1,7 +1,7 @@
 import { planModel } from '../models/planModel';
 import { rechargeReport } from '../../src/lib/rechargeReport';
 import { readReportOrders } from '../models/reportReads';
-import { readLookupCustomers, saveLookupCustomer, deleteLookupCustomer, readOperators, saveOperator, readAdminRequests, saveAdminRequest } from '../models/sharedStore';
+import { readLookupCustomers, saveLookupCustomer, readOperators, saveOperator, readAdminRequests, saveAdminRequest } from '../models/sharedStore';
 import { usesFirestore } from '../persistence';
 import { parsePage, paymentPage } from '../models/paymentPages';
 import { customerDirectoryPage } from '../models/customerDirectoryPage';
@@ -29,6 +29,7 @@ import { readPaymentLedger, recordProviderPayment } from '../models/paymentLedge
 import { razorpayClient } from '../razorpay';
 import { enrichCustomerContacts, missingCustomerName } from '../customerContacts';
 import { customerDetails } from '../models/customerDetails';
+import { customerIdParts, removeCustomerFromDirectory, visibleCustomers } from '../models/deletedCustomers';
 import { receiptEmailStatus, retryRejectedEmails } from '../emailDelivery';
 
 function forbidden(res: Response): void {
@@ -55,13 +56,13 @@ export const adminController = {
     res.setHeader('Cache-Control', 'no-store');
     try {
       const id = String(req.params.id);
-      const parts = id.match(/^(sun_direct|airtel_dth|tata_play|dish_tv|d2h)_(\d{8,11})(_test)?$/);
+      const parts = customerIdParts(id);
       if (!parts) { res.status(404).json({ success: false, error: 'Customer not found.' }); return; }
       const ledger = usesFirestore() ? await queryRecords<Awaited<ReturnType<typeof readPaymentLedger>>[number]>('server_payments', [
         { field: 'operator', op: 'eq', value: parts[1] }, { field: 'smartCardNumber', op: 'eq', value: parts[2] }, { field: 'testMode', op: 'eq', value: Boolean(parts[3]) },
       ]) : await readPaymentLedger();
       const details = customerDetails(id, await ordersForPayments(ledger), ledger);
-      if (!details) { res.status(404).json({ success: false, error: 'Customer not found.' }); return; }
+      if (!details || !(await visibleCustomers([details.customer])).length) { res.status(404).json({ success: false, error: 'Customer not found.' }); return; }
       await enrichCustomerContacts([details.customer]);
       res.json({ success: true, ...details });
     } catch { res.status(503).json({ success: false, error: 'Unable to load customer details. Please retry.' }); }
@@ -159,9 +160,20 @@ export const adminController = {
   async deleteCustomer(req: Request, res: Response): Promise<void> {
     const auth = await isCallerAdminAuthorized(req, APPROVED_ADMIN_EMAILS);
     if (!auth.authorized) return forbidden(res);
-    const { customerId } = req.body;
-    await deleteLookupCustomer(customerId);
-    res.json({ success: true, deletedId: customerId });
+    const customerId = req.body?.customerId;
+    const parts = typeof customerId === 'string' ? customerIdParts(customerId) : null;
+    if (!parts) { res.status(400).json({ success: false, error: 'Invalid customer ID.' }); return; }
+    try {
+      const ledger = usesFirestore() ? await queryRecords<Awaited<ReturnType<typeof readPaymentLedger>>[number]>('server_payments', [
+        { field: 'operator', op: 'eq', value: parts[1] }, { field: 'smartCardNumber', op: 'eq', value: parts[2] },
+        { field: 'testMode', op: 'eq', value: Boolean(parts[3]) },
+      ]) : await readPaymentLedger();
+      if (!customerDetails(customerId, await ordersForPayments(ledger), ledger)) {
+        res.status(404).json({ success: false, error: 'Customer not found.' }); return;
+      }
+      await removeCustomerFromDirectory(customerId, auth.email!);
+      res.json({ success: true, deletedId: customerId });
+    } catch { res.status(503).json({ success: false, error: 'Could not delete customer. Please retry.' }); }
   },
 
   async syncCustomers(req: Request, res: Response): Promise<void> {
