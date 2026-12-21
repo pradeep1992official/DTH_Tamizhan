@@ -346,7 +346,7 @@ export function MainApp() {
     smartCard: string,
     saveBox: boolean
   ) => {
-    if (!user || !auth?.currentUser || auth.currentUser.uid !== user.uid) {
+    if (user && (!auth?.currentUser || auth.currentUser.uid !== user.uid)) {
       setIsAuthOpen(true);
       return;
     }

@@ -12,7 +12,7 @@ import { calculatePayment } from '../payments';
 import { subscriberError } from '../../src/lib/subscriberValidation';
 import { randomUUID } from 'node:crypto';
 import { razorpayClient, verifyPaymentSignature } from '../razorpay';
-import { verifyAuthToken } from '../middleware/auth';
+import { rechargeCustomer } from '../middleware/rechargeCustomer';
 import { readOperators } from '../models/sharedStore';
 import { readRewardsSettings } from '../models/rewards';
 import { defaultRewardsSettings } from '../../src/lib/rewards';
@@ -33,14 +33,7 @@ let sandboxPlans: Awaited<ReturnType<typeof planModel.getAll>> = [];
 let sandboxRewards = defaultRewardsSettings;
 const service = createPaymentService(() => sandboxPlans, paymentMode, Date.now, () => sandboxRewards);
 const sessionOwners = new Map<string, { uid: string; expiresAt: number }>();
-paymentsRouter.use(['/api/payments/youpi', '/api/create-order', '/api/verify-payment', '/api/payments/session', '/api/recharge/create'], async (req, res, next) => {
-  try {
-    const customer = await verifyAuthToken(req);
-    if (!customer) { res.status(401).json({ success: false, error: 'Please sign in to continue with payment.' }); return; }
-    res.locals.customer = customer;
-    next();
-  } catch { res.status(401).json({ success: false, error: 'Your session could not be verified. Please sign in again.' }); }
-});
+paymentsRouter.use(['/api/payments/youpi', '/api/create-order', '/api/verify-payment', '/api/payments/session', '/api/recharge/create'], rechargeCustomer);
 const prepareSchema = z.object({
   idempotencyKey: z.string().uuid(),
   packId: z.string().min(1),

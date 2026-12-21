@@ -543,7 +543,7 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
                 </div>
               )}
             </div>
-            <CustomerDthLookup operator={selectedOpId} subscriberId={smartCardNumber} user={user} currentLang={currentLang} onOpenAuth={onOpenAuth} onOperatorChange={operator => { onSelectOpId(operator); setValidationError(null); }} />
+            {user && <CustomerDthLookup operator={selectedOpId} subscriberId={smartCardNumber} user={user} currentLang={currentLang} onOpenAuth={onOpenAuth} onOperatorChange={operator => { onSelectOpId(operator); setValidationError(null); }} />}
             <RechargeHelp currentLang={currentLang} fieldLabel={subscriberLabel(selectedOpId, false, currentLang)} />
           </div>
         )}

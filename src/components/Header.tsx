@@ -1,7 +1,6 @@
-import { InstallApp } from './InstallApp';
 import { clientRechargeEnabled } from '../lib/rechargeFeature';
 import { Link } from 'react-router-dom';
-import { WhatsappLogo, House, Lightning, SquaresFour, Television, Lifebuoy, Translate } from '@phosphor-icons/react';
+import { WhatsappLogo, House, Lightning, SquaresFour, Television, Lifebuoy, Translate, Wrench } from '@phosphor-icons/react';
 import { BUSINESS_DETAILS } from '../lib/trustContent';
 import React, { useState, useRef, useEffect } from 'react';
 import {
@@ -170,6 +169,7 @@ export const Header: React.FC<HeaderProps> = ({
               </div>
               <p className="header-support-hours"><Clock size={15} aria-hidden="true" /><span>{currentLang === 'ta' ? 'திங்கள்–வெள்ளி · காலை 10:00–மாலை 6:00 (IST)' : 'Mon–Fri · 10:00 am–6:00 pm IST'}</span></p>
               <Link className="header-support-contact" to="/contact">{currentLang === 'ta' ? 'தொடர்பு விவரங்கள்' : 'Contact details'}<ChevronRight size={15} aria-hidden="true" /></Link>
+              <Link className="header-technician-link" to="/technician/signup" onClick={() => { if (supportRef.current) supportRef.current.open = false; }}><Wrench size={18} aria-hidden="true" /><span>{currentLang === 'ta' ? 'தொழில்நுட்ப நிபுணராக இணையவும்' : 'Join as a technician'}</span><ChevronRight size={15} aria-hidden="true" /></Link>
             </div>
           </details>
           <div className="header-language" role="group" aria-label={t.uiLanguage}>
@@ -177,7 +177,6 @@ export const Header: React.FC<HeaderProps> = ({
             <span aria-hidden="true">|</span>
             <button type="button" lang="en" aria-pressed={currentLang === 'en'} onClick={() => onLanguageChange('en')}>EN</button>
           </div>
-          <InstallApp lang={currentLang} />
           <div className="relative">
             <button
               id="profile-dropdown-trigger-btn"
@@ -339,6 +338,7 @@ export const Header: React.FC<HeaderProps> = ({
         {recharge && <Link to="/plans" onClick={() => setIsMobileMenuOpen(false)} aria-current={activeTab === 'plans' ? 'page' : undefined}><SquaresFour size={20} aria-hidden="true" />{t.navPlans}</Link>}
         <Link to="/new-connection" onClick={() => setIsMobileMenuOpen(false)} aria-current={activeTab === 'new-connection' ? 'page' : undefined}><Television size={20} aria-hidden="true" />{t.ncNav}</Link>
         <Link to="/service-request" onClick={() => setIsMobileMenuOpen(false)} aria-current={activeTab === 'help' ? 'page' : undefined}><Lifebuoy size={20} aria-hidden="true" />{currentLang === 'ta' ? '\u0b89\u0ba4\u0bb5\u0bbf \u0baa\u0bc6\u0bb1' : 'Get Help'}</Link>
+        <Link className="mobile-technician-link" to="/technician/signup" onClick={() => setIsMobileMenuOpen(false)}><Wrench size={20} aria-hidden="true" />{currentLang === 'ta' ? 'தொழில்நுட்ப நிபுணராக இணையவும்' : 'Join as a technician'}</Link>
         <div className="mobile-language-footer"><span><Translate size={18} aria-hidden="true" />{t.uiLanguage}</span>
         <div className="header-language mobile-language" role="group" aria-label={t.uiLanguage}>
           <button type="button" lang="ta" aria-pressed={currentLang === 'ta'} onClick={() => onLanguageChange('ta')}>தமிழ்</button>

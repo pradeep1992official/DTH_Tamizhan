@@ -766,6 +766,10 @@ html[lang="ta"] :is(.task-language,.tabular-nums) { unicode-bidi: isolate; }
 .app-header .header-support-actions a:hover{background:var(--color-accent-soft);border-color:var(--color-brand)}
 .header-support-panel .header-support-hours{display:flex;align-items:flex-start;gap:7px;font-size:12px;line-height:1.6;color:var(--color-ink-2);margin:0 0 8px}
 .header-support-hours svg{flex-shrink:0;margin-top:2px}
+.app-header .header-support-panel .header-technician-link{gap:8px;margin-top:8px;padding-top:8px;border-top:1px solid var(--color-rule);text-decoration:none;font-size:13px}
+.header-technician-link > svg{flex-shrink:0}
+.header-technician-link > span{flex:1}
+.app-header .header-mobile-menu > .mobile-technician-link{margin-top:6px;border-top:1px solid var(--color-rule);border-radius:0;font-size:13px}
 .app-header .header-support-panel .header-support-contact{justify-content:space-between;min-height:40px;padding-top:8px;border-top:1px solid var(--color-rule);text-decoration:none;font-size:13px}
 .app-header .header-language{display:flex;align-items:center;gap:4px;padding:0;min-height:44px;border:1px solid #ffffff66;font-size:14px;border-radius:6px}
 .header-language button{min-height:44px;padding:8px;font-size:14px;border-radius:4px;color:var(--color-ivory)}
@@ -1086,16 +1090,4 @@ html[lang="ta"] .home-welcome-hero .home-hero-heading h1{max-width:800px;font-si
   .mobile-language-footer .header-language button { min-height: 36px; padding: 6px 10px; color: var(--color-ink); font-size: 12px; }
   .mobile-language-footer .header-language button[aria-pressed='true'] { background: var(--color-brand); color: var(--color-ivory); }
   .app-header .header-mobile-menu :is(a,button):focus-visible { outline: 2px solid var(--color-brand); outline-offset: 1px; box-shadow: none; }
-}
-
-/* Keep app installation within reach alongside the header account controls. */
-.header-actions .pwa-install { position: relative; flex-shrink: 0; }
-.app-header .header-actions .pwa-install > button { padding: 8px 12px; border: 1px solid #ffffff66; border-radius: 6px; background: transparent; color: var(--color-ivory); font-size: 14px; font-weight: 600; white-space: nowrap; }
-.app-header .header-actions .pwa-install > button:hover { background: #ffffff26; }
-.app-header .header-actions .pwa-install > button:focus-visible { outline: 2px solid var(--color-ivory); outline-offset: 3px; }
-.app-header .header-actions .pwa-install > button:disabled { opacity: .75; }
-.header-actions .pwa-install > p { position: absolute; top: calc(100% + 8px); right: 0; width: min(256px, calc(100vw - 32px)); padding: 12px; border: 1px solid var(--color-rule); border-radius: 12px; background: var(--color-paper); color: var(--color-ink); box-shadow: var(--shadow-lift); z-index: 60; }
-@media (max-width: 1100px) {
-  .header-actions .pwa-install-label { display: none; }
-  .header-actions .pwa-install > button { justify-content: center; width: 44px; padding: 8px; }
 }

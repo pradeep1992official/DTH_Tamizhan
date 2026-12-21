@@ -1,8 +1,8 @@
 import express from 'express';
 vi.mock('../server/models/rewards', async () => { const { defaultRewardsSettings } = await import('../src/lib/rewards'); return { readRewardsSettings: async () => defaultRewardsSettings }; });
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-const f = vi.hoisted(() => ({ enabled: true, getById: vi.fn(), readOperators: vi.fn(), create: vi.fn() }));
-vi.mock('../server/middleware/auth', () => ({ getSuperAdminEmail: () => 'root@example.com', verifyAuthToken: async () => ({ uid: 'owner', emailVerified: false }) }));
+const f = vi.hoisted(() => ({ enabled: true, guest: false, getById: vi.fn(), readOperators: vi.fn(), create: vi.fn() }));
+vi.mock('../server/middleware/auth', () => ({ getSuperAdminEmail: () => 'root@example.com', verifyAuthToken: async () => f.guest ? null : ({ uid: 'owner', emailVerified: false }) }));
 vi.mock('../server/models/planModel', () => ({ planModel: { getById: f.getById, getAll: () => { throw new Error('Must not scan the catalog at payment creation'); } } }));
 vi.mock('../server/models/sharedStore', () => ({ readOperators: f.readOperators }));
 vi.mock('../server/razorpay', () => ({ razorpayClient: () => ({ orders: { create: f.create } }), verifyPaymentSignature: vi.fn() }));
@@ -10,7 +10,7 @@ vi.mock('../server/models/paymentLedger', () => ({ recordProviderPayment: vi.fn(
 vi.mock('../server/models/rechargeRecovery', () => ({ rememberRechargeOrder: vi.fn(), reconcileRechargePayment: vi.fn() }));
 import { paymentsRouter } from '../server/routes/payments';
 beforeEach(() => {
-  vi.clearAllMocks(); f.enabled = true;
+  vi.clearAllMocks(); f.enabled = true; f.guest = false;
   f.getById.mockResolvedValue({ id: 'hd', operator: 'airtel_dth', pack_type: 'HD', duration_months: 1, plan_name: 'HD', amount: 309, channel_list: [], is_recommended: false, channel_counts_unavailable: true });
   f.readOperators.mockImplementation(async () => [{ id: 'airtel_dth', isEnabled: f.enabled }, { id: 'sun_direct', isEnabled: true }]);
   f.create.mockImplementation(async ({ amount }: { amount: number }) => ({ id: 'order_fixture', amount, currency: 'INR' }));
@@ -28,6 +28,16 @@ it('uses a fresh selected-plan price and bypasses operator caches', async () => 
   const result = await request({ packId: 'hd', operator: 'airtel_dth', smartCardNumber: '3012345678' });
   expect(result.status).toBe(200); expect(result.body.amount).toBe(30900);
   expect(f.readOperators).toHaveBeenCalledWith(true); expect(f.getById).toHaveBeenCalledWith('hd');
+});
+it('creates a provider order for a guest with isolated ownership and contact details', async () => {
+  f.guest = true;
+  const result = await request({ packId: 'hd', operator: 'airtel_dth', smartCardNumber: '3012345678', customerName: 'Guest customer', customerPhone: '9876543210' });
+  expect(result.status).toBe(200);
+  expect(f.create.mock.calls[0][0].notes).toMatchObject({
+    dth_customer_uid: expect.stringMatching(/^guest_[a-f0-9]{64}$/),
+    dth_customer_name: 'Guest customer', dth_customer_phone: '9876543210',
+  });
+  expect(f.create.mock.calls[0][0].notes.dth_customer_email).toBeUndefined();
 });
 it('rejects a newly disabled operator without creating a provider order', async () => {
   f.enabled = false;

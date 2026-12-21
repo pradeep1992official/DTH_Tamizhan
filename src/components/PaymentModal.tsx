@@ -62,7 +62,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({ isOpen, onClose, pla
     const timeout = setTimeout(() => abort.abort(), 15_000);
     try {
       const response = await fetch(url, { method: body ? 'POST' : 'GET', signal: abort.signal,
-        headers: body ? await paymentAuthHeaders() : undefined,
+        headers: body ? await paymentAuthHeaders(true) : undefined,
         body: body ? JSON.stringify(body) : undefined });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || translations[currentLang].uiCheckoutIsUnavailablePleaseRetry);

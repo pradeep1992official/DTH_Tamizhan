@@ -36,7 +36,7 @@ export function loadCheckout() {
 }
 
 async function post(url: string, body: unknown) {
-  const response = await fetch(url, { method: 'POST', headers: await paymentAuthHeaders(),
+  const response = await fetch(url, { method: 'POST', headers: await paymentAuthHeaders(true),
     body: JSON.stringify(body), signal: AbortSignal.timeout(30000) });
   const data = await response.json();
   if (!response.ok) throw new Error(data.error || 'Payment request failed.');
@@ -81,7 +81,7 @@ export function RazorpayCheckout({ onClose, plan, operator, smartCard, currentLa
       if (!customerName.trim() || customerName.trim().length > 100) throw new Error(label('Enter your name to continue.', 'தொடர உங்கள் பெயரை உள்ளிடவும்.'));
       const phone = customerPhone.replace(/[\s()-]/g, '');
       if (!/^(?:\+91)?[6-9]\d{9}$/.test(phone)) throw new Error(label('Enter a valid 10-digit Indian mobile number.', 'சரியான 10 இலக்க இந்திய மொபைல் எண்ணை உள்ளிடவும்.'));
-      await paymentAuthHeaders();
+      await paymentAuthHeaders(true);
       await loadCheckout();
       const packId = (plan as DthPlan).id || 'custom';
       order.current ||= await post('/api/create-order', { packId, operator: operator.id, smartCardNumber: smartCard,
@@ -117,6 +117,7 @@ export function RazorpayCheckout({ onClose, plan, operator, smartCard, currentLa
       </header>
       <div className="rzp-body">
         <PaymentEnvironmentBanner currentLang={currentLang} />
+        {!user && <p className="text-sm text-muted">{label('Guest checkout. No account required. Keep your payment reference and download your receipt after payment.', 'கணக்கு இல்லாமல் கட்டணம் செலுத்தலாம். கட்டண எண்ணைச் சேமித்து ரசீதைப் பதிவிறக்கவும்.')}</p>}
         <section className="rzp-summary" aria-label={label('Recharge summary', 'ரீசார்ஜ் விவரம்')}>
           <div className="rzp-connection"><div className="rzp-operator-logo" aria-hidden="true">{operator.id === 'd2h' ? <span className="rzp-d2h-name">d2h</span> : <OperatorCardLogo key={operator.id} operatorId={operator.id} className="rzp-operator-image" />}</div><div><strong>{operator.name}</strong><span>{label('Subscriber ID', 'சந்தாதாரர் எண்')} <b>{smartCard}</b></span></div></div>
           <div className="rzp-plan"><span className="rzp-label">{label('Selected plan', 'தேர்ந்தெடுத்த திட்டம்')}</span><p>{planTitle}</p>
@@ -157,7 +158,7 @@ export function RazorpayCheckout({ onClose, plan, operator, smartCard, currentLa
         </>}
         <div className="rzp-provider"><span><ShieldCheck size={15} />{label('Secure payments by', 'பாதுகாப்பான கட்டணம்')}</span><img src="/assets/razorpay-logo.png" width="100" height="22" alt="Razorpay" /></div>
         <button type="button" className="rzp-back" disabled={cannotClose} onClick={onClose}>{verified ? label('Done', 'முடிந்தது') : label('Go back and edit', 'திரும்பிச் சென்று திருத்தவும்')}</button>
-        {verified && <Link className="rzp-back text-center" to="/history" onClick={onClose}>{label('View recharge history', 'ரீசார்ஜ் வரலாற்றைப் பார்க்கவும்')}</Link>}
+        {verified && user && <Link className="rzp-back text-center" to="/history" onClick={onClose}>{label('View recharge history', 'ரீசார்ஜ் வரலாற்றைப் பார்க்கவும்')}</Link>}
       </div>
     </div>
   </div>;
