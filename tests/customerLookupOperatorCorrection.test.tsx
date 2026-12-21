@@ -27,3 +27,18 @@ it('shows a single detected match with one action and no duplicate selector or e
   expect(change).not.toHaveBeenCalled();
   switchButtons[0].props.onClick(); expect(change).toHaveBeenCalledExactlyOnceWith('airtel_dth');
 });
+it('places the lookup action beside the supplied input without a checkbox row', () => {
+  state.index = 0;
+  const tree = nodes(CustomerDthLookup({ operator: 'tata_play', subscriberId: '3012012012', user: { uid: 'customer' } as any, currentLang: 'en', input: <input id="subscriber-fixture" /> }));
+  const row = tree.find(node => node.props.className === 'customer-lookup-input-row');
+  const controls = nodes(row);
+  expect(controls.some(node => node.props.id === 'subscriber-fixture')).toBe(true);
+  expect(controls.find(node => node.type === 'button').props.disabled).toBe(false);
+  expect(tree.some(node => node.type === 'input' && node.props.type === 'checkbox')).toBe(false);
+});
+it('preserves the subscriber input for guests when lookup is unavailable', () => {
+  state.values[0] = false; state.index = 0;
+  const tree = nodes(CustomerDthLookup({ operator: 'tata_play', subscriberId: '3012012012', user: null, currentLang: 'en', input: <input id="subscriber-fixture" /> }));
+  expect(tree.some(node => node.props.id === 'subscriber-fixture')).toBe(true);
+  expect(tree.some(node => node.type === 'button')).toBe(false);
+});

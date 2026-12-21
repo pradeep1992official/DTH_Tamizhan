@@ -7,7 +7,7 @@ import { deduplicateBrowsePlans, catalogItemToBrowsePlan } from '../lib/browsePl
 import { formatMessage, localizeCustomerError } from '../lib/customerMessages';
 import { TOP_UP_LIMITS, parseTopUpAmount, validateTopUpAmount } from '../lib/topUpAmount';
 import { RechargeHelp } from './RechargeHelp';
-import { CustomerDthLookup } from './CustomerDthLookup';
+import { CustomerDthLookup, type CustomerDthLookupState } from './CustomerDthLookup';
 import { formatPrice, formatDuration } from '../lib/catalog';
 import { subscriberError, subscriberHelp, subscriberRule, subscriberLabel, subscriberPlaceholder, normalizeSubscriberId } from '../lib/subscriberValidation';
 import React, { useState, useEffect, useRef } from 'react';
@@ -63,6 +63,20 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
   const t = translations[currentLang];
   const [operators, setOperators] = useState<DthOperator[]>([]);
   const [smartCardNumber, setSmartCardNumber] = useState('');
+  type LookupGuard = CustomerDthLookupState & { blocked: boolean; mismatch: boolean };
+  const [lookupGuard, setLookupGuard] = useState<LookupGuard | null>(null);
+  const lookupGuardRef = useRef<LookupGuard | null>(null);
+  function updateLookupGuard(state: CustomerDthLookupState) {
+    const previous = lookupGuardRef.current;
+    const unresolvedMismatch = previous?.subscriberId === state.subscriberId && previous.uid === state.uid && previous.mismatch;
+    const mismatch = state.status === 'verified' ? false : state.status === 'mismatch' || !!unresolvedMismatch;
+    const next = { ...state, mismatch, blocked: state.status === 'checking' || mismatch };
+    lookupGuardRef.current = next; setLookupGuard(next);
+  }
+  function isLookupBlocked(guard: LookupGuard | null) {
+    return !!guard?.blocked && guard.subscriberId === smartCardNumber && guard.uid === user?.uid;
+  }
+  const lookupBlocked = isLookupBlocked(lookupGuard);
   const [validationError, setValidationError] = useState<string | null>(null);
 
   // Plan Catalog state with loading & error handling
@@ -249,6 +263,7 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
   const canProceed = effectivePackType === 'CUSTOM' ? validCustomAmount !== null : activePlan !== null;
 
   const handlePayClick = () => {
+    if (isLookupBlocked(lookupGuardRef.current)) return;
     if (effectivePackType === 'CUSTOM' && amountError) {
       setAmountTouched(true);
       document.getElementById('custom-amount-input')?.focus();
@@ -457,7 +472,7 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
 
             <div className="space-y-2">
               <div className="relative">
-                <CustomerDthLookup operator={selectedOpId} subscriberId={smartCardNumber} user={user} currentLang={currentLang} onOpenAuth={onOpenAuth} onOperatorChange={operator => { onSelectOpId(operator); setValidationError(null); }} input={
+                <CustomerDthLookup onLookupStateChange={updateLookupGuard} operator={selectedOpId} subscriberId={smartCardNumber} user={user} currentLang={currentLang} onOpenAuth={onOpenAuth} onOperatorChange={operator => { onSelectOpId(operator); setValidationError(null); }} input={
                 <input
                   id="smart-card-input"
                   type="text"
@@ -494,7 +509,7 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
             <span>{currentLang === 'ta' ? 'ரீசார்ஜைத் தேர்ந்தெடுக்கவும்' : 'Choose recharge'}</span>
           </h2>
           <div className="recharge-simple-types" role="group" aria-label={currentLang === 'ta' ? 'பேக் வகை' : 'Pack type'}>
-            {(['HD', 'SD', 'CUSTOM'] as const).map(type => <button key={type} type="button" aria-pressed={effectivePackType === type}
+            {(['HD', 'SD', 'CUSTOM'] as const).map(type => <button key={type} type="button" data-pack-type={type} aria-pressed={effectivePackType === type}
               disabled={type !== 'CUSTOM' && (isCatalogLoading || (type === 'HD' ? !hasHDOptions : !hasSDOptions))}
               onClick={() => selectType(type)}>
               {type === 'CUSTOM' ? (currentLang === 'ta' ? 'தொகையை உள்ளிடவும்' : 'Enter amount') : type}
@@ -505,7 +520,7 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
           <div className="recharge-simple-fields">
           {effectivePackType === 'CUSTOM' ? <div id="custom-recharge-card" className="recharge-simple-field">
             <label htmlFor="custom-amount-input">{t.enterAmount}</label>
-            <input id="custom-amount-input" type="text" inputMode="decimal" placeholder="₹"
+            <input id="custom-amount-input" type="text" inputMode="numeric" pattern="[0-9]*" placeholder="₹"
               value={customAmount} aria-invalid={showAmountError || undefined}
               aria-describedby={showAmountError ? 'custom-amount-help custom-amount-error' : 'custom-amount-help'}
               onChange={event => { setCustomAmount(event.target.value); setAmountTouched(true); }}
@@ -515,28 +530,31 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
             {showAmountError && <p id="custom-amount-error" role="alert" className="text-error text-sm">{amountError}</p>}
           </div> : !isCatalogLoading && <>
             <div className="recharge-simple-field">
-              <label htmlFor="recharge-validity">{currentLang === 'ta' ? 'செல்லுபடிக் காலம்' : 'Validity'}</label>
-              <select id="recharge-validity" value={hasDurationPlan(effectivePackType, selectedDuration) ? selectedDuration : ''}
-                onChange={event => {
-                  const duration = Number(event.target.value) as 1 | 3 | 6 | 12;
-                  setPlanTab('recommended'); setCustomSelectedPlan(null);
-                  if (effectivePackType === 'HD') setHdDuration(duration); else setSdDuration(duration);
-                }}>
-                <option value="" disabled>{translations[currentLang].uiChooseAnAvailableDuration}</option>
-                {([1, 3, 6, 12] as const).filter(duration => hasDurationPlan(effectivePackType, duration)).map(duration =>
-                  <option key={duration} value={duration}>{formatDuration(duration, currentLang)}</option>)}
-              </select>
+              <span id="recharge-validity-label" className="recharge-validity-label">{currentLang === 'ta' ? '\u0b9a\u0bc6\u0bb2\u0bcd\u0bb2\u0bc1\u0baa\u0b9f\u0bbf\u0b95\u0bcd \u0b95\u0bbe\u0bb2\u0bae\u0bcd' : 'Validity'}</span>
+              <div id="recharge-validity" className="recharge-validity-options" role="group" aria-labelledby="recharge-validity-label">
+                {([1, 3, 6, 12] as const).map(duration => {
+                  const available = hasDurationPlan(effectivePackType, duration);
+                  return <button key={duration} type="button" data-duration={duration}
+                    aria-label={formatDuration(duration, currentLang)}
+                    aria-pressed={available && selectedDuration === duration} disabled={!available}
+                    onClick={() => {
+                      setPlanTab('recommended'); setCustomSelectedPlan(null);
+                      if (effectivePackType === 'HD') setHdDuration(duration); else setSdDuration(duration);
+                    }}>
+                    <strong>{duration}</strong><span>{duration === 1 ? t.month : t.months}</span>
+                  </button>;
+                })}
+              </div>
             </div>
-            {matchingPlans.length > 1 && <div className="recharge-simple-field">
-              <label htmlFor="recharge-pack">{currentLang === 'ta' ? 'பேக்' : 'Pack'}</label>
-              <select id="recharge-pack" value={activePlan?.id || ''} onChange={event => {
+            {matchingPlans.length > 0 && <div className="recharge-simple-field">
+              <div className="recharge-pack-label-row"><label htmlFor="recharge-pack">{currentLang === 'ta' ? 'பேக்' : 'Pack'}</label>{activePlan?.is_recommended && <span className="recharge-recommended-pill">{t.recommendedBadge}</span>}</div>
+              <select id="recharge-pack" className={matchingPlans.length === 1 ? 'recharge-pack-fixed' : undefined} disabled={matchingPlans.length === 1} value={activePlan?.id || ''} onChange={event => {
                 setCustomSelectedPlan(matchingPlans.find(plan => plan.id === event.target.value) || null); setPlanTab('change_plan');
               }}>
                 <option value="" disabled>{t.uiNoPackSelected}</option>
-                {matchingPlans.map(plan => <option key={plan.id} value={plan.id}>{plan.plan_name} · {formatPrice(plan.amount, currentLang)}</option>)}
+                {matchingPlans.map(plan => <option key={plan.id} value={plan.id}>{plan.plan_name} · {formatPrice(plan.amount, currentLang)}{plan.is_recommended ? ` · ${t.recommendedBadge}` : ''}</option>)}
               </select>
             </div>}
-            {activePlan && matchingPlans.length <= 1 && <p className="recharge-simple-plan-name">{activePlan.plan_name}</p>}
           </>}
           </div>
 
@@ -573,15 +591,18 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
 
           </div>
 
+          {lookupBlocked && <p role="status" className="text-sm text-error">{lookupGuard?.mismatch
+            ? (currentLang === 'ta' ? '\u0ba4\u0bca\u0b9f\u0bb0\u0bc1\u0bae\u0bcd \u0bae\u0bc1\u0ba9\u0bcd \u0baa\u0bca\u0bb0\u0bc1\u0ba8\u0bcd\u0ba4\u0bc1\u0bae\u0bcd \u0ba8\u0bbf\u0bb1\u0bc1\u0bb5\u0ba9\u0ba4\u0bcd\u0ba4\u0bbf\u0bb1\u0bcd\u0b95\u0bc1 \u0bae\u0bbe\u0bb1\u0bbf \u0b95\u0ba3\u0b95\u0bcd\u0b95\u0bc8\u0b9a\u0bcd \u0b9a\u0bb0\u0bbf\u0baa\u0bbe\u0bb0\u0bcd\u0b95\u0bcd\u0b95\u0bb5\u0bc1\u0bae\u0bcd.' : 'Switch to the matching operator and confirm the account details before continuing.')
+            : (currentLang === 'ta' ? '\u0b95\u0ba3\u0b95\u0bcd\u0b95\u0bc1 \u0bb5\u0bbf\u0bb5\u0bb0\u0b99\u0bcd\u0b95\u0bb3\u0bcd \u0b9a\u0bb0\u0bbf\u0baa\u0bbe\u0bb0\u0bcd\u0b95\u0bcd\u0b95\u0baa\u0bcd\u0baa\u0b9f\u0bc1\u0b95\u0bbf\u0ba9\u0bcd\u0bb1\u0ba9...' : 'Checking account details...')}</p>}
           <button
             id="proceed-to-pay-btn"
             type="button"
             onClick={handlePayClick}
-            disabled={currentOp?.isEnabled === false || !canProceed}
+            disabled={currentOp?.isEnabled === false || !canProceed || lookupBlocked}
             className={`w-full sm:w-auto px-10 py-3.5 font-bold text-sm transition-colors flex items-center justify-center gap-2 ${
               currentOp?.isEnabled === false
                 ? 'bg-error-soft text-error  border border-rule cursor-not-allowed'
-                : !canProceed
+                : !canProceed || lookupBlocked
                   ? 'bg-ink text-muted border border-rule-strong cursor-not-allowed'
                 : ` active:scale-[0.99] ${currentTheme.ctaButtonClass}`
             }`}

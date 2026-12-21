@@ -175,8 +175,8 @@ const pairs = {
   uiIdPrefix: ['; starts with {prefixes}', '; {prefixes} என்று தொடங்க வேண்டும்'], // Native Tamil review required.
   uiUpdateId: ['Please update this ID. {help}.', 'இந்த எண்ணைத் திருத்தவும். {help}.'], // Native Tamil review required.
   uiSupportedOperator: ['Select a supported operator', 'ஆதரிக்கப்படும் ஆபரேட்டரைத் தேர்ந்தெடுக்கவும்'], // Native Tamil review required.
-  uiAmountBounds: ['Enter an amount from Rs. {min} to Rs. {max} with no more than {decimals} decimal places.', 'Rs. {min} முதல் Rs. {max} வரை, அதிகபட்சம் {decimals} தசம இடங்களுடன் தொகையை உள்ளிடவும்.'], // Native Tamil review required.
-  uiAmountHelp: ['Rs. {min}–Rs. {max}; up to {decimals} decimal places.', 'Rs. {min} முதல் Rs. {max} வரை; அதிகபட்சம் {decimals} தசம இடங்கள்.'], // Native Tamil review required.
+  uiAmountBounds: ['Enter a whole-rupee amount from Rs. {min} to Rs. {max}.', 'Rs. {min} முதல் Rs. {max} வரை முழு ரூபாய் தொகையை உள்ளிடவும்.'], // Native Tamil review required.
+  uiAmountHelp: ['Rs. {min}–Rs. {max}; whole rupees only.', 'Rs. {min} முதல் Rs. {max} வரை; முழு ரூபாய் மட்டும்.'], // Native Tamil review required.
   uiPolicyDraft: ['Effective date: {date}.', 'நடைமுறைக்கு வரும் தேதி: {date}.'], // Native Tamil review required.
   uiSetTopBox: ['Set-top box', 'செட்-டாப் பாக்ஸ்'], // Native Tamil review required.
   uiNoCatalogPacks: ['{operator} packs aren’t listed yet. You can still recharge a custom amount.', '{operator} பேக்குகள் இன்னும் பட்டியலிடப்படவில்லை. உங்கள் விருப்பத் தொகையில் ரீசார்ஜ் செய்யலாம்.'], // Native Tamil review required.

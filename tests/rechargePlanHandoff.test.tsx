@@ -5,11 +5,13 @@ const f=vi.hoisted(()=>({states:[] as any[],refs:[] as any[],effects:[] as any[]
 vi.mock('react',async original=>({...await original<any>(),useState:(initial:any)=>{const i=f.i++;if(!(i in f.states))f.states[i]=typeof initial==='function'?initial():initial;return[f.states[i],(v:any)=>f.states[i]=typeof v==='function'?v(f.states[i]):v]},useRef:(initial:any)=>f.refs[f.r++]||={current:initial},useEffect:(fn:any,deps:any[])=>{const i=f.e++;if(!f.effects[i]||deps.some((d,j)=>!Object.is(d,f.effects[i][j]))){f.effects[i]=deps;f.pending.push(fn)}}}));
 vi.mock('../src/lib/planCatalogService',async original=>({...await original<any>(),PlanCatalogService:{subscribeToPlans:(callback:any)=>{f.catalog=callback;return()=>{}},getRecommendedPlan:(plans:any[],operator:string,type:string,duration:number)=>plans.find(p=>p.operator===operator&&p.pack_type===type&&p.duration_months===duration)}}));
 import {RechargeFlow} from '../src/components/RechargeFlow';
+import { CustomerDthLookup } from '../src/components/CustomerDthLookup';
 import {getOperatorTheme} from '../src/lib/theme';
+const prefillFixture = { operator: 'tata_play', smartCardNumber: '1234567890' } as any;
 const base={operator:'tata_play',amount:300,plan_name:'Test pack',channel_list:[],genre_tags:['tamil'],channel_count:50,hd_channel_count:10};
 const plans=[{...base,id:'default',pack_type:'HD',duration_months:6},{...base,id:'chosen-sd',plan_name:'Chosen SD pack',pack_type:'SD',duration_months:1},{...base,id:'chosen-hd',plan_name:'Chosen HD pack',pack_type:'HD',duration_months:3}];
 const nodes=(t:any):any[]=>Array.isArray(t)?t.flatMap(nodes):React.isValidElement(t)?[t,...nodes((t.props as any).children)]:[];
-function draw(id:string){f.i=0;f.r=0;f.e=0;return nodes(RechargeFlow({currentLang:'en',user:{uid:'owner'} as any,initialPlanId:id,prefillConnection:{operator:'tata_play',smartCardNumber:'1234567890'} as any,selectedOpId:'tata_play',onSelectOpId:()=>{},onInitiatePayment:f.pay,currentTheme:getOperatorTheme('tata_play')}))}
+function draw(id:string){f.i=0;f.r=0;f.e=0;return nodes(RechargeFlow({currentLang:'en',user:{uid:'owner'} as any,initialPlanId:id,prefillConnection:prefillFixture,selectedOpId:'tata_play',onSelectOpId:()=>{},onInitiatePayment:f.pay,currentTheme:getOperatorTheme('tata_play')}))}
 function settle(id:string){let tree=draw(id);for(let n=0;n<6&&f.pending.length;n++){for(const fn of f.pending.splice(0))fn();tree=draw(id)}return tree}
 beforeEach(()=>{f.states=[];f.refs=[];f.effects=[];f.pending=[];vi.clearAllMocks();vi.stubGlobal('window',{addEventListener:()=>{},removeEventListener:()=>{}});vi.stubGlobal('fetch',vi.fn(async()=>({json:async()=>({success:true,operators:[{id:'tata_play',name:'Tata Play',isEnabled:true}]})})));});
 afterEach(()=>vi.unstubAllGlobals());
@@ -29,7 +31,7 @@ it('switches from HD to SD in the compact selector and uses an available duratio
   const types = tree.find(node => node.props.className === 'recharge-simple-types');
   nodes(types).find(node => node.type === 'button' && node.props.children === 'SD').props.onClick();
   tree = settle('');
-  expect(tree.find(node => node.props.id === 'recharge-validity').props.value).toBe(1);
+  expect(nodes(tree.find(node => node.props.id === 'recharge-validity')).find(node => node.props['data-duration'] === 1).props['aria-pressed']).toBe(true);
   tree.find(node => node.props.id === 'proceed-to-pay-btn').props.onClick();
   expect(f.pay.mock.calls[0][0]).toMatchObject({ id: 'chosen-sd', duration_months: 1 });
 });
@@ -45,4 +47,47 @@ it('replaces validity with an amount input and sends the custom recharge amount'
   tree = settle('');
   tree.find(node => node.props.id === 'proceed-to-pay-btn').props.onClick();
   expect(f.pay.mock.calls[0][0]).toMatchObject({ price: 350 });
+});
+it('blocks checkout until a detected operator mismatch is verified, including failed retries', async () => {
+  settle('default'); await new Promise(resolve => setTimeout(resolve, 0)); f.catalog(plans);
+  let tree = settle('default');
+  const report = tree.find(node => node.type === CustomerDthLookup).props.onLookupStateChange;
+  const context = { operator: 'tata_play', subscriberId: '1234567890', uid: 'owner' };
+  for (const status of ['checking', 'mismatch', 'checking', 'failed']) {
+    report({ ...context, status }); tree = settle('default');
+    const button = tree.find(node => node.props.id === 'proceed-to-pay-btn');
+    expect(button.props.disabled).toBe(true); button.props.onClick();
+    expect(f.pay).not.toHaveBeenCalled();
+  }
+  report({ ...context, status: 'verified' }); tree = settle('default');
+  expect(tree.find(node => node.props.id === 'proceed-to-pay-btn').props.disabled).toBe(false);
+  tree.find(node => node.props.id === 'proceed-to-pay-btn').props.onClick();
+  expect(f.pay).toHaveBeenCalledOnce();
+});
+it('blocks the custom-amount Enter shortcut for a mismatch without affecting a different subscriber', async () => {
+  settle(''); await new Promise(resolve => setTimeout(resolve, 0)); f.catalog(plans);
+  let tree = settle('');
+  const types = tree.find(node => node.props.className === 'recharge-simple-types');
+  nodes(types).find(node => node.type === 'button' && node.props.children === 'Enter amount').props.onClick();
+  tree = settle(''); tree.find(node => node.props.id === 'custom-amount-input').props.onChange({ target: { value: '350' } });
+  tree = settle('');
+  tree.find(node => node.type === CustomerDthLookup).props.onLookupStateChange({ operator: 'tata_play', subscriberId: '1234567890', uid: 'owner', status: 'mismatch' });
+  tree = settle('');
+  tree.find(node => node.props.id === 'custom-amount-input').props.onKeyDown({ key: 'Enter', preventDefault() {} });
+  expect(f.pay).not.toHaveBeenCalled();
+  tree.find(node => node.type === CustomerDthLookup).props.input.props.onChange({ target: { value: '1234567891' } });
+  tree = settle('');
+  expect(tree.find(node => node.props.id === 'proceed-to-pay-btn').props.disabled).toBe(false);
+});
+
+it('shows four validity boxes, disables unavailable durations, and changes the selected plan', async () => {
+  settle(''); await new Promise(resolve => setTimeout(resolve, 0)); f.catalog(plans);
+  let tree = settle('');
+  const choices = nodes(tree.find(node => node.props.id === 'recharge-validity')).filter(node => node.type === 'button');
+  expect(choices.map(node => node.props['data-duration'])).toEqual([1, 3, 6, 12]);
+  expect(choices.find(node => node.props['data-duration'] === 12).props.disabled).toBe(true);
+  expect(choices.find(node => node.props['data-duration'] === 6).props['aria-pressed']).toBe(true);
+  choices.find(node => node.props['data-duration'] === 3).props.onClick();
+  tree = settle(''); tree.find(node => node.props.id === 'proceed-to-pay-btn').props.onClick();
+  expect(f.pay.mock.calls[0][0]).toMatchObject({ id: 'chosen-hd', duration_months: 3 });
 });

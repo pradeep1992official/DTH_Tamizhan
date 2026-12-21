@@ -43,10 +43,9 @@ describe('server price calculation', () => {
     expect(() => calculatePayment({ packId: 'd2h-1', operator: 'dish_tv' }, plans)).toThrow('unavailable');
     expect(calculatePayment({ packId: 'd2h-1', operator: 'd2h' }, plans).amountPaise).toBe(30000);
   });
-  it('validates explicit custom face value and handles decimal paise', () => {
-    expect(calculatePayment({ ...input, packId: 'custom', customAmount: 50.01 }, plans).amountPaise).toBe(5001);
+  it('accepts whole-rupee custom amounts and rejects decimal amounts', () => {
     expect(calculatePayment({ ...input, packId: 'custom', customAmount: 50 }, plans).amountPaise).toBe(5000);
-    for (const customAmount of [undefined, NaN, Infinity, -10, 0, 10, 49.99, 50.001, Number.MAX_SAFE_INTEGER]) {
+    for (const customAmount of [undefined, NaN, Infinity, -10, 0, 10, 49.99, 50.01, 50.001, Number.MAX_SAFE_INTEGER]) {
       expect(() => calculatePayment({ ...input, packId: 'custom', customAmount }, plans)).toThrow();
     }
   });
