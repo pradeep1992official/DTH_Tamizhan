@@ -122,3 +122,6 @@
 .connection-gateway-check p{margin:0}
 .connection-gateway-check button{justify-self:start;min-height:44px}
 .connection-action-form fieldset:disabled{opacity:.6}
+
+.connection-gateway-reference{overflow-wrap:anywhere}
+.connection-gateway-check>a{justify-self:start;min-height:44px;display:inline-flex;align-items:center;text-decoration:underline;text-underline-offset:3px}
