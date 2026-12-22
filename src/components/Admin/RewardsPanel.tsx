@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowClockwise, Tag, Gift, Wallet, MagnifyingGlass, FloppyDisk, ShieldCheck, Clock, UsersThree, UserCircle, Plus, Minus, ClockCounterClockwise } from '@phosphor-icons/react';
+import { ArrowClockwise, Tag, Gift, Wallet, MagnifyingGlass, FloppyDisk, ShieldCheck, Clock, UsersThree, UserCircle, Plus, Minus, ClockCounterClockwise } from '../../lib/icons';
 import { defaultRewardsSettings, type RewardsSettings } from '../../lib/rewards';
 import { notifyRewardsSettingsChanged } from '../../lib/useRewards';
 

@@ -6,7 +6,6 @@ import {
   Search,
   SlidersHorizontal,
   Tv,
-  ArrowUpDown,
   RotateCcw,
   AlertCircle,
   RefreshCw,
@@ -197,7 +196,6 @@ export const BrowsePlansView: React.FC<BrowsePlansViewProps> = ({
           <p className={`text-sm leading-relaxed ${isLight ? 'text-ink-2' : 'text-muted'}`}>
             {t.browsePacksSubtitle}
           </p>
-          {!user && <p className="text-sm text-muted">{currentLang === 'ta' ? 'பேக்குகளைப் பார்க்க உள்நுழைவு தேவையில்லை. ஒரு பேக்கைத் தேர்ந்தெடுத்து ரீசார்ஜைத் தொடருங்கள்.' : 'No sign-in needed to browse. Choose a pack to continue to Recharge.'}</p>}
         </div>
       </div>
 
@@ -214,7 +212,7 @@ export const BrowsePlansView: React.FC<BrowsePlansViewProps> = ({
         }`}
       >
         {/* Search input */}
-        <div className="relative flex-1 min-w-0">
+        <div className="catalog-search relative flex-1 min-w-0">
           <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" />
           <input
             type="search"
@@ -231,12 +229,12 @@ export const BrowsePlansView: React.FC<BrowsePlansViewProps> = ({
         </div>
 
         {/* Sort & Mobile Filter Toggle */}
-        <div className="flex items-center gap-3 flex-wrap">
+        <div className="catalog-actions flex items-center gap-3 flex-wrap">
           {/* Sort Selector */}
-          <div className="flex items-center gap-2 text-xs">
-            <ArrowUpDown className="w-3.5 h-3.5 text-muted shrink-0" />
-            <span className={`font-bold hidden sm:inline ${isLight ? 'text-ink' : 'text-muted'}`}>{t.sortBy}:</span>
+          <div className="catalog-sort flex items-center gap-2 text-xs">
+            <label htmlFor="catalog-sort" className={`font-bold ${isLight ? 'text-ink' : 'text-muted'}`}>{t.sortBy}</label>
             <select
+              id="catalog-sort"
               aria-label={t.sortBy}
               value={filters.sortBy}
               onChange={(e) => setFilters((prev) => ({ ...prev, sortBy: e.target.value as PlanFilters['sortBy'] }))}
@@ -261,7 +259,7 @@ export const BrowsePlansView: React.FC<BrowsePlansViewProps> = ({
             onClick={() => setIsMobileFilterOpen(!isMobileFilterOpen)}
             aria-expanded={isMobileFilterOpen}
             aria-controls="catalog-mobile-filters"
-            className={`xl:hidden py-2 px-3 rounded-xl border text-xs font-bold flex items-center gap-1.5 ${
+            className={`catalog-filter-toggle xl:hidden py-2 px-3 rounded-xl border text-xs font-bold flex items-center gap-1.5 ${
               isLight ? 'bg-paper-2 border-rule text-ink' : 'bg-paper border-rule-strong text-accent-ink'
             }`}
           >

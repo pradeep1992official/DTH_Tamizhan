@@ -85,7 +85,7 @@ it('rejects cash refunds for a wallet payment', async () => {
 async function call(path: string, uid?: string, body?: unknown) { return fetch(base + path, { method: body === undefined ? 'GET' : 'POST', headers: { 'Content-Type': 'application/json', ...(uid ? { Authorization: 'Bearer ' + uid } : {}) }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) }); }
 
 it('rejects guest, customer, unapproved and revoked identities on EVERY new admin endpoint', async () => {
-  const endpoints: [string, unknown?][] = [['', undefined], ['/options', undefined], ['/counters', undefined], ['/export', undefined], ['/' + id, undefined], ['/' + id + '/status', {}], ['/' + id + '/collections', {}], ['/' + id + '/refunds', {}], ['/' + id + '/retry-notification', {}]];
+  const endpoints: [string, unknown?][] = [['', undefined], ['/options', undefined], ['/counters', undefined], ['/export', undefined], ['/' + id, undefined], ['/' + id + '/status', {}], ['/' + id + '/collections', {}], ['/' + id + '/refunds', {}], ['/' + id + '/retry-notification', {}], ['/' + id + '/check-payment', {}]];
   for (const uid of [undefined, 'buyer', 'unapproved-admin', 'revoked-admin', 'revoked-token']) for (const [path, body] of endpoints) expect((await call('/api/admin/new-connection/orders' + path, uid, body)).status).toBe(403);
 });
 it('serves an approved admin private details and only owner public data to customers', async () => {
@@ -260,4 +260,17 @@ it('sends booking and payment admin alerts to the orders mailbox while retaining
   expect(jobs.filter(job => job.audience === 'customer').every(job => job.recipient === booking.customer.email)).toBe(true);
   await deliverConnectionNotifications(booking.id);
   expect(f.send.mock.calls.filter(call => call[0] === 'orders@dthtamizhan.in')).toHaveLength(3);
+});
+
+it('formats English booking emails with contact, address, equipment and validity details', () => {
+  const order = fixture(id, { customer: { name: 'Customer <script>', phone: '9876543210', email: 'customer@example.com', address: '12 Main Street', addressLine2: 'Flat 2', city: 'Chennai', state: 'Tamil Nadu', district: 'Chennai', pincode: '600001', preferredDate: '2026-11-18', preferredSlot: 'Morning' }, snapshot: { brand: 'Tata Play', pack: 'Tamil Pack', offer: 'Full set', boxType: 'HD' }, selectedValidityDays: 90, selectedValidityMonths: 3 });
+  const email = connectionEmail(order, 'booking_received');
+  for (const value of ['Customer details', 'Mobile number', '9876543210', '12 Main Street, Flat 2', 'PIN code', '600001', 'Tata Play', 'Tamil Pack', 'Box type', 'HD', 'Validity', '3 months', 'Payment summary']) expect(email.htmlContent).toContain(value);
+  expect(email.htmlContent).toContain('Customer &lt;script&gt;'); expect(email.htmlContent).not.toContain('Customer <script>');
+  expect(email.text).toContain('Mobile number: 9876543210'); expect(email.text).toContain('Validity: 3 months');
+  for (const removed of ['Email:', 'State:', 'Connections:', 'Booking status:', 'INSTALLATION', 'Not confirmed yet', 'Our team will contact you']) expect(email.text).not.toContain(removed);
+  expect(email.htmlContent).not.toContain('customer@example.com');
+  expect(email.htmlContent).not.toContain('Not confirmed yet');
+  expect(email.text).not.toMatch(/[\u0b80-\u0bff]/); expect(email.htmlContent).not.toMatch(/[\u0b80-\u0bff]/);
+  expect(email.htmlContent).not.toContain('PRIVATE');
 });

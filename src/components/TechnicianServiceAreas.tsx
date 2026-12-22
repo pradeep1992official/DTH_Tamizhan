@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { MapPin, WarningCircle } from '@phosphor-icons/react';
+import { MapPin, WarningCircle } from '../lib/icons';
 import { technicianApi } from '../lib/technicianApi';
 import { serviceAreaIssue, type TechnicianServiceArea } from '../lib/technicianServiceAreas';
 

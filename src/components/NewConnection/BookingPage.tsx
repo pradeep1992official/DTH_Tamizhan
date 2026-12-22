@@ -127,7 +127,7 @@ export function BookingPage({ data, items, lang, user, onOpenAuth }: { data: Cat
   }
   async function openPayment(checkout: Checkout | null, current: NewConnectionOrder) {
     if (!checkout || !current.amountDueNow || current.paymentStatus === 'paid') return;
-    if (checkout.provider !== 'razorpay' || !checkout.keyId?.startsWith('rzp_test_')) { setNotice(t.nbUnavailable); return; }
+    if (checkout.provider !== 'razorpay' || !/^rzp_(test|live)_/.test(checkout.keyId || '') || checkout.testMode !== current.testMode || checkout.keyId!.startsWith('rzp_test_') !== checkout.testMode) { setNotice(t.nbUnavailable); return; }
     await loadCheckout();
     await new Promise<void>(resolve => {
       const instance = new window.Razorpay!({ key: checkout.keyId, order_id: checkout.providerOrderId, amount: checkout.amount, currency: 'INR', name: 'DTH Tamizhan', description: current.bookingId, prefill: { name: current.customer.name, contact: current.customer.phone, email: current.customer.email || undefined }, handler: async (confirmation: Record<string, unknown>) => { try { const result = await request(`/${current.id}/verify`, confirmation); setOrder(result.order); } catch { setNotice(t.nbPendingHint); } finally { resolve(); } }, modal: { ondismiss: () => { setNotice(t.nbPendingHint); resolve(); } } });
@@ -158,7 +158,7 @@ export function BookingPage({ data, items, lang, user, onOpenAuth }: { data: Cat
       if (result.needsReview) setNotice(t.nbExisting); else { if (result.pending) setNotice(t.nbPendingHint); await openPayment(result.checkout, result.order); }
     } catch (e) { setNotice(e instanceof Error ? e.message : t.nbGenericError); } finally { locked.current = false; setBusy(false); }
   }
-  async function retry() { if (!order || locked.current) return; locked.current = true; setBusy(true); try { const result = await request(`/${order.id}/checkout`, {}); setOrder(result.order); if (result.pending) setNotice(t.nbPendingHint); await openPayment(result.checkout, result.order); } catch (e) { setNotice(e instanceof Error ? e.message : t.nbGenericError); } finally { locked.current = false; setBusy(false); } }
+  async function retry() { if (!order || locked.current) return; locked.current = true; setBusy(true); setNotice(''); try { const result = await request(`/${order.id}/checkout`, {}); setOrder(result.order); if (result.pending) setNotice(t.nbPendingHint); await openPayment(result.checkout, result.order); } catch (e) { setNotice(e instanceof Error ? e.message : t.nbGenericError); } finally { locked.current = false; setBusy(false); } }
   const slotText = (slot: string) => ({ Morning: t.nbMorning, Afternoon: t.nbAfternoon, Evening: t.nbEvening, Any: t.nbAny }[slot] || slot);
   function breakdown(current: BookingQuote) {
     const count = order?.connectionCount ?? draft.count;

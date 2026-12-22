@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowClockwise, MapPin, Clock, LockKey, CheckCircle, Phone, Wrench, UserCircle } from '@phosphor-icons/react';
+import { ArrowClockwise, MapPin, Clock, LockKey, CheckCircle, Phone, Wrench, UserCircle } from '../lib/icons';
 import type { UserProfile, Language } from '../types';
 import { technicianApi } from '../lib/technicianApi';
 import { helpProblems } from '../lib/help';
@@ -51,7 +51,7 @@ export function TechnicianJobs({ user, lang, onOpenAuth }: { user: UserProfile |
         <div className="technician-job-customer-heading"><UserCircle size={24} aria-hidden="true" /><div><span className="service-job-label">{say('Customer', 'வாடிக்கையாளர்')}</span><strong>{job.customer.name}</strong></div></div>
         <div className="technician-job-contact-field"><span className="service-job-label"><Phone size={14} aria-hidden="true" />{say('Phone number', 'தொலைபேசி எண்')}</span><strong>{job.customer.phone}</strong></div>
         <div className="technician-job-contact-field"><span className="service-job-label"><MapPin size={14} aria-hidden="true" />{say('Service address', 'சேவை முகவரி')}</span><p>{job.fullAddress || say('Address unavailable. Confirm the location with the customer.', 'முகவரி கிடைக்கவில்லை. வாடிக்கையாளரிடம் இருப்பிடத்தை உறுதிப்படுத்தவும்.')}</p></div>
-        <a className="technician-call-customer" href={`tel:+91${job.customer.phone}`}><Phone size={18} weight="fill" aria-hidden="true" />{say('Call customer', 'வாடிக்கையாளரை அழைக்கவும்')}</a>
+        <a className="technician-call-customer" href={`tel:+91${job.customer.phone}`}><Phone size={18} weight="duotone" aria-hidden="true" />{say('Call customer', 'வாடிக்கையாளரை அழைக்கவும்')}</a>
         {job.description && <div className="technician-job-contact-field"><span className="service-job-label">{say('Issue details', 'பிரச்சனை விவரங்கள்')}</span><p>{job.description}</p></div>}
       </div> : job.status === 'requested' ? <><p className="technician-job-private"><LockKey size={16} aria-hidden="true" />{say('Customer contact and address unlock after you accept.', 'ஏற்ற பிறகு வாடிக்கையாளர் தொடர்பு மற்றும் முகவரி காட்டப்படும்.')}</p><button type="button" className="technician-primary" disabled={!!accepting || busy} onClick={async () => {
         if (accepting) return; setAccepting(job.id); setError('');

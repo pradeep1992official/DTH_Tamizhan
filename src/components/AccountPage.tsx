@@ -1,7 +1,7 @@
 import { clientRechargeEnabled } from '../lib/rechargeFeature';
 import { WalletCard } from './WalletCard';
 import { ReferralCard } from './ReferralCard';
-import { CalendarCheck, Lifebuoy, ClockCounterClockwise, Television, CaretRight, Wallet, Wrench } from '@phosphor-icons/react';
+import { CalendarCheck, Lifebuoy, ClockCounterClockwise, Television, CaretRight, Wallet, Wrench } from '../lib/icons';
 import { translations } from '../lib/translations';
 import React, { useEffect, useState } from 'react';
 import { paymentAuthHeaders } from '../lib/paymentAuth';

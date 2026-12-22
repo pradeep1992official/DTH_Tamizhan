@@ -1,5 +1,6 @@
+import { Monitor, X as CloseIcon } from '../lib/icons';
 import { formatMessage } from '../lib/customerMessages';
-import { subscriberError, subscriberHelp, subscriberRule, subscriberLabel, subscriberPlaceholder, normalizeSubscriberId } from '../lib/subscriberValidation';
+import { subscriberError, subscriberRule, subscriberLabel, subscriberPlaceholder, normalizeSubscriberId } from '../lib/subscriberValidation';
 import { getConnectionExpiry } from '../lib/connectionExpiry';
 import React, { useRef, useState } from 'react';
 import {
@@ -132,6 +133,7 @@ export const SavedConnections: React.FC<SavedConnectionsProps> = ({
               onOpenAuth();
             } else {
               setEditing(null);
+              setNickname(''); setCustomerName('');
               setSmartCard('');
               setLookupNextRechargeDate('');
               setIdError(null);
@@ -198,6 +200,10 @@ export const SavedConnections: React.FC<SavedConnectionsProps> = ({
 
                   {/* Saved expiry details */}
                   <div className="connection-meta text-sm">
+                    {conn.customerName?.trim() && <div className="connection-detail-row connection-customer-name">
+                      <span className={`text-xs font-medium ${currentTheme.mutedText}`}>{currentLang === 'ta' ? '\u0bb5\u0bbe\u0b9f\u0bbf\u0b95\u0bcd\u0b95\u0bc8\u0baf\u0bbe\u0bb3\u0bb0\u0bcd \u0baa\u0bc6\u0baf\u0bb0\u0bcd' : 'Customer name'}</span>
+                      <span className="font-medium" title={conn.customerName}>{conn.customerName}</span>
+                    </div>}
                     {validExpiry && (
                       <div className="connection-detail-row">
                         <span className={`text-xs font-medium block ${currentTheme.mutedText}`}>{translations[currentLang].uiExpiry}</span>
@@ -211,7 +217,7 @@ export const SavedConnections: React.FC<SavedConnectionsProps> = ({
 
                   {connectionError && <p role="alert" className="connection-validation text-error">{connectionError}</p>}
                   {conn.packName && (
-                    <div className="connection-pack connection-detail-row text-sm">
+                    <div className="saved-box-pack connection-detail-row text-sm">
                       <span className={currentTheme.mutedText}>{translations[currentLang].uiCurrentPack}</span>
                       <span className="font-medium block break-words">
                         {conn.packName}
@@ -261,6 +267,7 @@ export const SavedConnections: React.FC<SavedConnectionsProps> = ({
                 onOpenAuth();
               } else {
                 setEditing(null);
+              setNickname(''); setCustomerName('');
               setSmartCard('');
               setIdError(null);
               setIsAddOpen(true);
@@ -277,7 +284,7 @@ export const SavedConnections: React.FC<SavedConnectionsProps> = ({
       {/* Add Connection Modal Themed */}
       {isAddOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-scrim/70 backdrop-blur-sm   duration-200"
+          className="saved-box-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 bg-scrim/70 backdrop-blur-sm   duration-200"
           onPointerDown={(e) => { backdropPointerDown.current = e.target === e.currentTarget; }}
           onPointerCancel={() => { backdropPointerDown.current = false; }}
           onClick={(e) => {
@@ -291,11 +298,11 @@ export const SavedConnections: React.FC<SavedConnectionsProps> = ({
             aria-modal="true"
             aria-labelledby="add-box-modal-title"
             tabIndex={-1}
-            className={`${currentTheme.mainContainerBg} ${currentTheme.mainContainerBorder} border rounded-3xl w-full max-w-md overflow-hidden shadow-2xl p-6 relative space-y-5`}
+            className={`saved-box-dialog ${currentTheme.mainContainerBg} ${currentTheme.mainContainerBorder} border rounded-3xl w-full max-w-md shadow-2xl p-6 relative space-y-5`}
           >
-            <div className={`flex items-center justify-between border-b ${currentTheme.surfaceBorder} pb-3.5`}>
+            <div className={`saved-box-header flex items-center justify-between border-b ${currentTheme.surfaceBorder} pb-3.5`}>
               <h3 id="add-box-modal-title" className={`font-bold text-base flex items-center gap-2 ${currentTheme.headingText}`}>
-                <Plus className="w-4 h-4" style={{ color: currentTheme.primaryColor }} />
+                <Monitor className="w-5 h-5" aria-hidden="true" style={{ color: currentTheme.primaryColor }} />
                 <span>{editing ? "Edit Box" : t.addSetTopBox}</span>
               </h3>
               <button
@@ -304,11 +311,11 @@ export const SavedConnections: React.FC<SavedConnectionsProps> = ({
                 aria-label={t.close}
                 className={`p-1.5 rounded-lg hover:bg-ink ${currentTheme.subText}`}
               >
-                <X className="w-5 h-5" />
+                <CloseIcon className="w-5 h-5" aria-hidden="true" />
               </button>
             </div>
 
-            <form noValidate onSubmit={handleSubmitNew} className="space-y-4 text-xs">
+            <form id="saved-box-form" noValidate onSubmit={handleSubmitNew} className="saved-box-fields space-y-4 text-xs">
               <div>
                 <label className={`block font-medium mb-1.5 ${currentTheme.subText}`}>
                   {t.dthOperatorLabel}
@@ -327,25 +334,34 @@ export const SavedConnections: React.FC<SavedConnectionsProps> = ({
               </div>
 
               <div>
-                <label className={`block font-medium mb-1.5 ${currentTheme.subText}`}>
-                  {subscriberLabel(operator, false, currentLang)}
+                <label htmlFor="saved-box-id" className={`block font-medium mb-1.5 ${currentTheme.subText}`}>
+                  {subscriberLabel(operator, false, currentLang)} ({subscriberRule(operator).lengths.join(' / ')} {currentLang === 'ta' ? '\u0b87\u0bb2\u0b95\u0bcd\u0b95\u0b99\u0bcd\u0b95\u0bb3\u0bcd' : 'digits'})
                 </label>
-                <input
+                <CustomerDthLookup input={<input
                   type="text"
                   id="saved-box-id"
+                  inputMode="numeric"
                   aria-invalid={!!idError}
-                  aria-describedby="saved-box-help"
+                  aria-describedby={idError ? 'saved-box-help' : undefined}
                   value={smartCard}
                   onChange={(e) => setSmartCard(e.target.value.replace(/[^0-9]/g, ''))}
                   placeholder={subscriberPlaceholder(operator, false, currentLang)}
                   className={`w-full ${currentTheme.inputBg} ${currentTheme.inputBorder} ${currentTheme.inputFocusBorder} ${currentTheme.inputText} ${currentTheme.inputPlaceholder} rounded-xl px-3.5 py-2.5 font-mono font-bold focus:outline-none border transition-colors`}
-                />
-              </div>
-
-              <p id="saved-box-help" role={idError ? "alert" : undefined} className={idError ? "text-error" : ""}>{(idError && subscriberError(operator, smartCard, false, currentLang)) || subscriberHelp(operator, false, currentLang)}</p>
-              <CustomerDthLookup operator={operator} subscriberId={smartCard} user={user} currentLang={currentLang} onOpenAuth={onOpenAuth} onUseName={setCustomerName} onLookupDetails={details => {
+                />} operator={operator} subscriberId={smartCard} user={user} currentLang={currentLang} onOpenAuth={onOpenAuth} onUseName={name => { setCustomerName(name.trim()); document.getElementById('saved-box-customer-name')?.focus(); }} onLookupDetails={details => {
                 setLookupNextRechargeDate(normalizeLookupDate(details.next_recharge_date) || '');
               }} />
+              </div>
+
+              {idError && <p id="saved-box-help" role="alert" className="text-error">{subscriberError(operator, smartCard, false, currentLang)}</p>}
+
+              <div>
+                <label htmlFor="saved-box-customer-name" className={`block font-medium mb-1.5 ${currentTheme.subText}`}>
+                  {currentLang === 'ta' ? '\u0bb5\u0bbe\u0b9f\u0bbf\u0b95\u0bcd\u0b95\u0bc8\u0baf\u0bbe\u0bb3\u0bb0\u0bcd \u0baa\u0bc6\u0baf\u0bb0\u0bcd' : 'Customer name'}
+                </label>
+                <input id="saved-box-customer-name" type="text" value={customerName} maxLength={100}
+                  onChange={event => setCustomerName(event.target.value)}
+                  className={`w-full ${currentTheme.inputBg} ${currentTheme.inputBorder} ${currentTheme.inputFocusBorder} ${currentTheme.inputText} rounded-xl px-3.5 py-2.5 font-medium focus:outline-none border transition-colors`} />
+              </div>
               <div>
                 <label className={`block font-medium mb-1.5 ${currentTheme.subText}`}>
                   {t.boxNickname}
@@ -360,16 +376,17 @@ export const SavedConnections: React.FC<SavedConnectionsProps> = ({
               </div>
 
               {saveError && <p role="alert" className="text-error">{saveError}</p>}
-              <div className="pt-2">
+            </form>
+              <div className="saved-box-save pt-2">
                 <button
                   type="submit"
+                  form="saved-box-form"
                   disabled={saving}
                   className={`w-full py-3 rounded-xl font-bold text-xs transition-colors shadow-md ${currentTheme.ctaButtonClass}`}
                 >
                   {t.saveBoxBtn}
                 </button>
               </div>
-            </form>
           </div>
         </div>
       )}

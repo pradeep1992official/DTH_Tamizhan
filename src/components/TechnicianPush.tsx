@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Bell, BellSlash, CheckCircle } from '@phosphor-icons/react';
+import { Bell, BellSlash, CheckCircle } from '../lib/icons';
 import { enableTechnicianPush, disableTechnicianPush, pushDevice } from '../lib/technicianPush';
 import type { Language } from '../types';
 export function TechnicianPush({ uid, lang }: { uid: string; lang: Language }) {

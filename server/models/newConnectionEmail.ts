@@ -1,0 +1,30 @@
+import type { NewConnectionOrder } from '../../src/lib/newConnectionOrders';
+import { validityLabel } from '../../src/lib/newConnectionDisplay';
+import { BUSINESS_DETAILS } from '../../src/lib/trustContent';
+
+const escapeHtml = (value: string) => value.replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]!);
+const label = (value: string) => { const text = value.replaceAll('_', ' '); return text.charAt(0).toUpperCase() + text.slice(1); };
+const money = (value: number) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 2 }).format(value);
+const titles: Record<string, string> = { booking_received: 'Booking received', payment_recorded: 'Payment received', payment_needs_confirmation: 'Payment awaiting confirmation', contacted: 'Booking update', scheduled: 'Installation scheduled', installed: 'Installation completed', cancelled: 'Booking cancelled', refund_recorded: 'Refund recorded', cancellation_declined: 'Cancellation request update' };
+export function connectionEmail(order: NewConnectionOrder, event: string) {
+  const title = titles[event] || label(event);
+  const publicNote = event === 'refund_recorded' || event === 'payment_recorded' ? order.ledger.at(-1)?.note || '' : order.statusHistory.at(-1)?.note || '';
+  const customer = [['Name', order.customer.name], ['Mobile number', order.customer.phone],
+    ...(order.customer.altPhone ? [['Alternate mobile', order.customer.altPhone]] : []),
+    ['Address', [order.customer.address, order.customer.addressLine2].filter(Boolean).join(', ')],
+    ...(order.customer.landmark ? [['Landmark', order.customer.landmark]] : []),
+    ['Area / city', [...new Set([order.customer.city, order.customer.district].filter(Boolean))].join(', ')],
+    ['PIN code', order.customer.pincode]];
+  const booking = [['Booking number', order.bookingId], ['Brand', order.snapshot.brand], ['Pack', order.snapshot.pack],
+    ['Box type', order.snapshot.boxType || 'Not recorded'],
+    ['Validity', validityLabel(order.selectedValidityDays, 'en', order.selectedValidityMonths)]];
+  const payment = [['Total', money(order.priceBreakdown.total)], ['Paid (net)', money(order.amountPaid)], ['Balance', money(order.balance)], ...(order.amountRefunded > 0 ? [['Refunded', money(order.amountRefunded)]] : [])];
+  const testNote = order.testMode ? 'TEST BOOKING - No real money was collected.' : '';
+  const subject = `${order.testMode ? '[TEST] ' : ''}${title} | ${order.bookingId} | DTH Tamizhan`;
+  const text = ['DTH TAMIZHAN', title, testNote, '', 'CUSTOMER DETAILS', ...customer.map(([key, value]) => `${key}: ${value}`), '', 'BOOKING DETAILS', ...booking.map(([key, value]) => `${key}: ${value}`), '', 'PAYMENT SUMMARY', ...payment.map(([key, value]) => `${key}: ${value}`), ...(publicNote ? ['', 'UPDATE', publicNote] : []), '', 'View your booking: https://dthtamizhan.in/account/bookings', `Need help? ${BUSINESS_DETAILS.email} | ${BUSINESS_DETAILS.phone}`, 'DTH Tamizhan'].filter(value => value !== undefined).join('\n');
+  const rows = (entries: string[][]) => entries.map(([key, value]) => `<tr><th scope="row" style="width:40%;padding:12px 8px 12px 0;border-bottom:1px solid #e9ded2;text-align:left;vertical-align:top;font-size:14px;font-weight:400;color:#6e625c">${escapeHtml(key)}</th><td style="padding:12px 0 12px 8px;border-bottom:1px solid #e9ded2;text-align:right;vertical-align:top;font-size:15px;font-weight:600;word-break:break-word">${escapeHtml(value)}</td></tr>`).join('');
+  const section = (heading: string, body: string) => `<h2 style="margin:28px 0 10px;font-size:18px;line-height:1.4;color:#302723">${heading}</h2>${body}`;
+  const table = (entries: string[][]) => `<table role="table" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;table-layout:fixed">${rows(entries)}</table>`;
+  const htmlContent = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;padding:0;background:#f6f1e9;color:#302723;font-family:Arial,Helvetica,sans-serif;line-height:1.6"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:20px 12px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#fffdf8;border:1px solid #e5d5c5;border-radius:12px"><tr><td style="padding:22px 24px;background:#68162f;color:#fff9f0;border-radius:12px 12px 0 0"><table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="padding-right:12px"><img src="https://dthtamizhan.in/dth-tamizhan-logo-128.webp" width="44" height="44" alt="" style="display:block;background:#fff;border-radius:6px"></td><td style="font-size:20px;font-weight:700;color:#fff9f0">DTH Tamizhan</td></tr></table></td></tr><tr><td style="padding:24px"><h1 style="margin:0 0 8px;font-size:26px;line-height:1.3;color:#68162f">${escapeHtml(title)}</h1><p style="margin:0;font-size:16px;font-weight:600;word-break:break-word">${escapeHtml(order.bookingId)}</p>${testNote ? `<p style="padding:12px;background:#fff0c7;color:#72500a;font-weight:600">${testNote}</p>` : ''}${section('Customer details', table(customer))}${section('Pack details', table(booking.slice(1)))}${section('Payment summary', table(payment))}${publicNote ? section('Update', `<p style="margin:0;font-size:15px;white-space:pre-line">${escapeHtml(publicNote)}</p>`) : ''}<p style="margin:28px 0"><a href="https://dthtamizhan.in/account/bookings" style="display:inline-block;padding:12px 20px;border-radius:7px;background:#68162f;color:#fff9f0;text-decoration:none;font-size:15px;font-weight:600">View my bookings</a></p><p style="margin:0;padding-top:18px;border-top:1px solid #e9ded2;font-size:13px;color:#6e625c">Need help? <a href="mailto:${BUSINESS_DETAILS.email}" style="color:#68162f">${BUSINESS_DETAILS.email}</a><br>${BUSINESS_DETAILS.phone}<br>Keep this email for your records.</p></td></tr></table></td></tr></table></body></html>`;
+  return { subject, text, htmlContent };
+}

@@ -15,6 +15,7 @@ vi.mock('../server/models/serviceSchedule', () => ({ expireUnpaidServiceRequests
 vi.mock('../server/models/serviceReceipts', () => ({ ensureServiceReceipt: f.receipt }));
 vi.mock('../server/models/serviceRefunds', () => ({ processOverdueServiceRefunds: f.refunds }));
 vi.mock('../server/models/ticketNotifications', () => ({ processTicketNotifications: f.emails }));
+vi.mock('../server/models/ticketAutoClose', () => ({ closeInactiveTickets: vi.fn().mockResolvedValue(0) }));
 import { processTicketMaintenance } from '../server/models/ticketMaintenance';
 
 beforeEach(() => {

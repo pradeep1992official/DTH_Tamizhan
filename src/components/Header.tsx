@@ -1,6 +1,6 @@
 import { clientRechargeEnabled } from '../lib/rechargeFeature';
 import { Link } from 'react-router-dom';
-import { WhatsappLogo, House, Lightning, SquaresFour, Television, Lifebuoy, Translate, Wrench } from '@phosphor-icons/react';
+import { WhatsappLogo, House, Lightning, SquaresFour, Television, Lifebuoy, Translate, Wrench } from '../lib/icons';
 import { BUSINESS_DETAILS } from '../lib/trustContent';
 import React, { useState, useRef, useEffect } from 'react';
 import {
@@ -15,7 +15,9 @@ import {
   Phone,
   Ticket,
   Calendar,
-  Layers
+  Layers,
+  Menu,
+  X
 } from '../lib/icons';
 import { Language, UserProfile } from '../types';
 import { AdminNavigationError, verifyAdminNavigationAccess } from '../lib/adminNavigationAccess';
@@ -182,10 +184,11 @@ export const Header: React.FC<HeaderProps> = ({
               id="profile-dropdown-trigger-btn"
               type="button"
               aria-label={[t.uiAccount, user?.displayName || user?.email].filter(Boolean).join(': ')}
-              onClick={() => { if (supportRef.current) supportRef.current.open = false; setIsProfileDropdownOpen(!isProfileDropdownOpen); }}
+              onClick={() => { if (supportRef.current) supportRef.current.open = false; setIsMobileMenuOpen(false); setIsProfileDropdownOpen(!isProfileDropdownOpen); }}
               onKeyDown={event => {
                 if (event.key === 'ArrowDown') {
                   event.preventDefault();
+                  setIsMobileMenuOpen(false);
                   setIsProfileDropdownOpen(true);
                   dropdownRef.current?.querySelector<HTMLButtonElement>('#profile-settings-panel button')?.focus();
                 }
@@ -327,7 +330,7 @@ export const Header: React.FC<HeaderProps> = ({
               </div>
             )}
           </div>
-          <button id="header-menu-trigger" type="button" className="header-menu-trigger" aria-expanded={isMobileMenuOpen} aria-controls="header-mobile-navigation" aria-label={currentLang === 'ta' ? 'Navigation menu' : 'Navigation menu'} onClick={() => setIsMobileMenuOpen(open => !open)}><span aria-hidden="true">{isMobileMenuOpen ? '\u2715' : '\u2630'}</span></button>
+          <button id="header-menu-trigger" type="button" className="header-menu-trigger" aria-expanded={isMobileMenuOpen} aria-controls="header-mobile-navigation" aria-label={currentLang === 'ta' ? 'Navigation menu' : 'Navigation menu'} onClick={() => { setIsProfileDropdownOpen(false); if (supportRef.current) supportRef.current.open = false; setIsMobileMenuOpen(open => !open); }}><span aria-hidden="true">{isMobileMenuOpen ? <X size={22} /> : <Menu size={22} />}</span></button>
         </div>
       </div>
 

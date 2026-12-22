@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowClockwise, Wallet, ClockCounterClockwise } from '@phosphor-icons/react';
+import { ArrowClockwise, Wallet, ClockCounterClockwise } from '../lib/icons';
 import { paymentAuthHeaders } from '../lib/paymentAuth';
 import type { WalletPage } from '../lib/wallet';
 import type { Language } from '../types';

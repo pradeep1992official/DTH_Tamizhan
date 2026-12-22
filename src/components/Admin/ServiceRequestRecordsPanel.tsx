@@ -1,6 +1,6 @@
 import { MatchingTechnicians } from './MatchingTechnicians';
 import { useEffect, useRef, useState } from 'react';
-import { ArrowClockwise, Plus, MapPin, Clock, UserCircle, Phone, Wrench, CheckCircle, XCircle } from '@phosphor-icons/react';
+import { ArrowClockwise, Plus, MapPin, Clock, UserCircle, Phone, Wrench, CheckCircle, XCircle } from '../../lib/icons';
 import type { ServiceRequestRecord } from '../../lib/serviceRequestRecords';
 import { helpProblems } from '../../lib/help';
 import type { ServiceBrand } from '../../lib/serviceBrands';

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowsOut, ArrowClockwise, DownloadSimple, FilePdf, X, UserCircle, Wrench, IdentificationCard } from '@phosphor-icons/react';
+import { ArrowsOut, ArrowClockwise, DownloadSimple, FilePdf, X, UserCircle, Wrench, IdentificationCard } from '../../lib/icons';
 
 export function TechnicianAssetPreview({ id, label, getAuthHeaders }: { id: string; label: string; getAuthHeaders: () => Promise<Record<string, string>> }) {
   const [asset, setAsset] = useState<{ url: string; pdf: boolean; extension: string } | null>(null);

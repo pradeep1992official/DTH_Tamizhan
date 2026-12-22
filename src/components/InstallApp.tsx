@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { DownloadSimple, CheckCircle } from '@phosphor-icons/react';
+import { DownloadSimple, CheckCircle } from '../lib/icons';
 import type { Language } from '../types';
 type InstallEvent = Event & { prompt(): Promise<void>; userChoice: Promise<{ outcome: string }> };
 export function InstallApp({ lang }: { lang: Language }) {

@@ -21,7 +21,8 @@ import {
   Ticket,
   MessageSquare,
   X,
-  Radio
+  Radio,
+  Menu
 } from '../lib/icons';
 import {
   Language,
@@ -60,7 +61,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
   onOpenAuth,
   onUpdateUserRole,
   onBackToCustomerFlow,
-  initialTab = 'customers',
+  initialTab = 'pending',
   currentTheme,
   onPathChange,
 }) => {
@@ -69,6 +70,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
 
   // Active Tab State
   const [activeTab, setActiveTab] = useState<AdminTabId>(initialTab === 'ai' ? 'tickets' : initialTab);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [aiOpen, setAiOpen] = useState(initialTab === 'ai');
   const [aiMounted, setAiMounted] = useState(initialTab === 'ai');
   const aiTrigger = useRef<HTMLButtonElement>(null);
@@ -105,6 +107,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
   }, [initialTab]);
 
   const handleTabChange = (tab: AdminTabId) => {
+    setMobileMenuOpen(false);
     setActiveTab(tab);
     onPathChange?.(tab);
   };
@@ -252,7 +255,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
         </div>
       )}
 
-      <aside className="admin-rail">
+      <aside className="admin-rail" data-menu-open={mobileMenuOpen} onKeyDown={event => { if (event.key === 'Escape' && mobileMenuOpen) { setMobileMenuOpen(false); document.getElementById('admin-mobile-menu-trigger')?.focus(); } }}>
         <div className="admin-rail-heading">
           {onBackToCustomerFlow && (
             <button type="button" onClick={onBackToCustomerFlow} className="admin-back" title={t.backToCustomerPortal} aria-label={t.backToCustomerPortal}>
@@ -262,7 +265,9 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
           <div>
             <h1 className="admin-title">{t.adminOperations}</h1>
           </div>
+          <button id="admin-mobile-menu-trigger" type="button" className="admin-mobile-menu-trigger" aria-expanded={mobileMenuOpen} aria-controls="admin-navigation-panel" onClick={() => setMobileMenuOpen(open => !open)}>{mobileMenuOpen ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}<span>{currentLang === 'ta' ? '\u0baa\u0b9f\u0bcd\u0b9f\u0bbf\u0baf\u0bb2\u0bcd' : 'Menu'}</span></button>
         </div>
+        <div id="admin-navigation-panel" className="admin-navigation-panel">
         <div className="admin-account">
           <p className="admin-identity">
             <span className="admin-identity-label">{t.loggedInAs}</span>
@@ -293,6 +298,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
             </div>
           </details>)}
         </nav>
+        </div>
       </aside>
 
       {/* Tab Contents */}

@@ -1,6 +1,36 @@
 import { forwardRef } from 'react';
 import type { Icon, IconProps } from '@phosphor-icons/react';
 import {
+  ArrowClockwiseIcon,
+  ArrowsOutIcon,
+  BellIcon,
+  BellSlashIcon,
+  BriefcaseIcon,
+  CalendarCheckIcon,
+  EyeSlashIcon,
+  FilePdfIcon,
+  FloppyDiskIcon,
+  GiftIcon,
+  HouseIcon,
+  IdentificationCardIcon,
+  LifebuoyIcon,
+  LinkSimpleIcon,
+  SpinnerGapIcon,
+  EnvelopeIcon,
+  ListIcon,
+  MinusIcon,
+  NotePencilIcon,
+  PauseCircleIcon,
+  PencilSimpleIcon,
+  ReceiptIcon,
+  SealCheckIcon,
+  SquaresFourIcon,
+  TagIcon,
+  TranslateIcon,
+  UserCircleIcon,
+  UsersThreeIcon,
+  WhatsappLogoIcon,
+  XCircleIcon,
   ArrowCounterClockwiseIcon,
   ArrowLeftIcon,
   ArrowRightIcon,
@@ -153,3 +183,46 @@ export const Wallet = /* @__PURE__ */ themedIcon(WalletIcon);
 export const Wrench = /* @__PURE__ */ themedIcon(WrenchIcon);
 export const X = /* @__PURE__ */ themedIcon(XIcon);
 export const Zap = /* @__PURE__ */ themedIcon(LightningIcon);
+
+export const ArrowClockwise = /* @__PURE__ */ themedIcon(ArrowClockwiseIcon);
+export const ArrowCounterClockwise = /* @__PURE__ */ themedIcon(ArrowCounterClockwiseIcon);
+export const ArrowsOut = /* @__PURE__ */ themedIcon(ArrowsOutIcon);
+export const Bell = /* @__PURE__ */ themedIcon(BellIcon);
+export const BellSlash = /* @__PURE__ */ themedIcon(BellSlashIcon);
+export const Briefcase = /* @__PURE__ */ themedIcon(BriefcaseIcon);
+export const CalendarCheck = /* @__PURE__ */ themedIcon(CalendarCheckIcon);
+export const CaretRight = /* @__PURE__ */ themedIcon(CaretRightIcon);
+export const ChatText = /* @__PURE__ */ themedIcon(ChatTextIcon);
+export const CheckCircle = /* @__PURE__ */ themedIcon(CheckCircleIcon);
+export const ClockCounterClockwise = /* @__PURE__ */ themedIcon(ClockCounterClockwiseIcon);
+export const DownloadSimple = /* @__PURE__ */ themedIcon(DownloadSimpleIcon);
+export const EyeOff = /* @__PURE__ */ themedIcon(EyeSlashIcon);
+export const FilePdf = /* @__PURE__ */ themedIcon(FilePdfIcon);
+export const FloppyDisk = /* @__PURE__ */ themedIcon(FloppyDiskIcon);
+export const Gift = /* @__PURE__ */ themedIcon(GiftIcon);
+export const House = /* @__PURE__ */ themedIcon(HouseIcon);
+export const IdentificationCard = /* @__PURE__ */ themedIcon(IdentificationCardIcon);
+export const Lifebuoy = /* @__PURE__ */ themedIcon(LifebuoyIcon);
+export const Lightning = /* @__PURE__ */ themedIcon(LightningIcon);
+export const LinkSimple = /* @__PURE__ */ themedIcon(LinkSimpleIcon);
+export const LoaderCircle = /* @__PURE__ */ themedIcon(SpinnerGapIcon);
+export const LockKey = /* @__PURE__ */ themedIcon(LockKeyIcon);
+export const MagnifyingGlass = /* @__PURE__ */ themedIcon(MagnifyingGlassIcon);
+export const Mail = /* @__PURE__ */ themedIcon(EnvelopeIcon);
+export const Menu = /* @__PURE__ */ themedIcon(ListIcon);
+export const Minus = /* @__PURE__ */ themedIcon(MinusIcon);
+export const NotePencil = /* @__PURE__ */ themedIcon(NotePencilIcon);
+export const PauseCircle = /* @__PURE__ */ themedIcon(PauseCircleIcon);
+export const PencilSimple = /* @__PURE__ */ themedIcon(PencilSimpleIcon);
+export const Receipt = /* @__PURE__ */ themedIcon(ReceiptIcon);
+export const SealCheck = /* @__PURE__ */ themedIcon(SealCheckIcon);
+export const SquaresFour = /* @__PURE__ */ themedIcon(SquaresFourIcon);
+export const Tag = /* @__PURE__ */ themedIcon(TagIcon);
+export const Television = /* @__PURE__ */ themedIcon(TelevisionIcon);
+export const Translate = /* @__PURE__ */ themedIcon(TranslateIcon);
+export const UploadSimple = /* @__PURE__ */ themedIcon(UploadSimpleIcon);
+export const UserCircle = /* @__PURE__ */ themedIcon(UserCircleIcon);
+export const UsersThree = /* @__PURE__ */ themedIcon(UsersThreeIcon);
+export const WarningCircle = /* @__PURE__ */ themedIcon(WarningCircleIcon);
+export const WhatsappLogo = /* @__PURE__ */ themedIcon(WhatsappLogoIcon);
+export const XCircle = /* @__PURE__ */ themedIcon(XCircleIcon);

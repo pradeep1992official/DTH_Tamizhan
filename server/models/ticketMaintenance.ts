@@ -1,3 +1,4 @@
+import { closeInactiveTickets } from './ticketAutoClose';
 import { getAdminFirestore } from '../middleware/auth';
 import { acquireStorageLease } from '../persistence';
 import { queryRecords } from '../queries';
@@ -46,11 +47,13 @@ export async function processTicketMaintenance(now = Date.now()) {
     await renew();
     const refunds = await processOverdueServiceRefunds();
     await renew();
+    const closed = await closeInactiveTickets(now, renew);
+    await renew();
     const emails = await processTicketNotifications(renew);
     await renew();
     // Failed stages remain eligible for a retry; only success advances the clock.
     await checkpoint.set({ nextRunAt: now + 55_000, nextRecoveryAt: now + 5 * 60_000 }, { merge: true });
-    return { dispatch, expired, receipts, refunds, emails };
+    return { dispatch, expired, receipts, refunds, closed, emails };
   } finally {
     clearInterval(heartbeat);
     try { await renewing; } finally { await lease.release(); }

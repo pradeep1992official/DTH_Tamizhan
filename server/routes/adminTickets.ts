@@ -145,7 +145,15 @@ adminTicketsRouter.post('/api/admin/tickets/:id/reply', async (req, res) => {
     if (!/^[\w-]{1,128}$/.test(req.params.id)) { res.sendStatus(404); return; }
     const { message } = replySchema.parse(req.body); const db = getAdminFirestore(); const ref = db.collection('tickets').doc(req.params.id);
     const snapshot = await ref.get(); if (!snapshot.exists) { res.sendStatus(404); return; }
-    const messageRef = ref.collection('messages').doc(); await messageRef.create({ id: messageRef.id, message, author: 'admin', createdAt: new Date().toISOString() }); res.json({ success: true });
+    const messageRef = ref.collection('messages').doc();
+    await db.runTransaction(async tx => {
+      const current = await tx.get(ref);
+      if (!current.exists) throw new Error('Ticket unavailable.');
+      const timestamp = new Date().toISOString();
+      tx.create(messageRef, { id: messageRef.id, message, author: 'admin', createdAt: timestamp });
+      tx.update(ref, { updatedAt: timestamp });
+    });
+    res.json({ success: true });
   } catch { res.status(400).json({ success: false, error: 'Reply could not be posted. Check its length and retry.' }); }
 });
 adminTicketsRouter.post('/api/admin/tickets/:id/refund', async (req, res) => {

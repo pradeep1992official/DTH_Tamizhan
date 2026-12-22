@@ -1,3 +1,4 @@
+import { emailIdempotencyKey } from './emailIdempotency';
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -139,10 +140,10 @@ export function emailDeliveryConfig() {
   return { enabled, configured, dailyLimit, testEmails: process.env.BREVO_SEND_TEST_EMAILS === 'true' };
 }
 /** Shared Brevo transport; callers own durable outboxes and retry policies. */
-export async function sendBrevoMessage(recipient: string, name: string, subject: string, textContent: string, idempotencyKey: string) {
+export async function sendBrevoMessage(recipient: string, name: string, subject: string, textContent: string, idempotencyKey: string, htmlContent?: string) {
   const config = emailDeliveryConfig();
   if (!config.enabled || !config.configured) throw new Error('EMAIL_NOT_CONFIGURED');
-  const response = await fetch('https://api.brevo.com/v3/smtp/email', { method: 'POST', signal: AbortSignal.timeout(15_000), headers: { 'api-key': process.env.BREVO_API_KEY!, 'Content-Type': 'application/json' }, body: JSON.stringify({ sender: { email: process.env.BREVO_SENDER_EMAIL, name: process.env.BREVO_SENDER_NAME || 'DTH Tamizhan' }, replyTo: { email: BUSINESS_DETAILS.email, name: 'DTH Tamizhan Support' }, to: [{ email: recipient, name }], subject, textContent, headers: { idempotencyKey } }) });
+  const response = await fetch('https://api.brevo.com/v3/smtp/email', { method: 'POST', signal: AbortSignal.timeout(15_000), headers: { 'api-key': process.env.BREVO_API_KEY!, 'Content-Type': 'application/json' }, body: JSON.stringify({ sender: { email: process.env.BREVO_SENDER_EMAIL, name: process.env.BREVO_SENDER_NAME || 'DTH Tamizhan' }, replyTo: { email: BUSINESS_DETAILS.email, name: 'DTH Tamizhan Support' }, to: [{ email: recipient, name }], subject, textContent, ...(htmlContent ? { htmlContent } : {}), headers: { idempotencyKey: emailIdempotencyKey(idempotencyKey) } }) });
   const data = await response.json().catch(() => null);
   if (!response.ok) {
     // Preserve only a bounded provider code, never response bodies or recipient details.

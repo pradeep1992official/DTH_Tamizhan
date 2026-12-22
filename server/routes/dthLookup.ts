@@ -22,13 +22,19 @@ function normalizeLookupDate(value?: string): string | undefined {
   const date = new Date(text);
   return Number.isFinite(date.getTime()) ? date.toISOString().slice(0, 10) : undefined;
 }
-async function persistLookupConnection(uid: string, operator: string, subscriberId: string, details: Record<string, string>) {
+export async function persistLookupConnection(uid: string, operator: string, subscriberId: string, details: Record<string, string>) {
   if (!usesFirestore()) return;
   const nextRechargeDate = normalizeLookupDate(details.next_recharge_date);
   if (!nextRechargeDate) return;
   const db = getAdminFirestore();
   const snapshot = await db.collection('dth_connections').where('user_id', '==', uid).get();
   const operatorId = operator === 'videocon_d2h' ? 'd2h' : operator;
+  const optionalDetails = Object.fromEntries(Object.entries({
+    balance: details.balance?.trim() && Number.isFinite(Number(details.balance)) ? Number(details.balance) : undefined,
+    customerName: details.name || undefined,
+    registeredMobile: details.registered_mobile || undefined,
+    packName: details.plan || undefined,
+  }).filter(([, value]) => value !== undefined));
   const matching = snapshot.docs.find(doc => {
     const connection = doc.data();
     return connection.operator === operatorId && String(connection.smartCardNumber || '') === subscriberId;
@@ -38,10 +44,7 @@ async function persistLookupConnection(uid: string, operator: string, subscriber
     await matching.ref.set({
       nextRechargeDate,
       expiryDate: nextRechargeDate,
-      balance: details.balance ? Number(details.balance) : undefined,
-      customerName: details.name || undefined,
-      registeredMobile: details.registered_mobile || undefined,
-      packName: details.plan || undefined,
+      ...optionalDetails,
     }, { merge: true });
     return;
   }
@@ -51,10 +54,7 @@ async function persistLookupConnection(uid: string, operator: string, subscriber
     operatorName: operatorNames[operatorId] || operatorId,
     smartCardNumber: subscriberId,
     nickname: `${operatorNames[operatorId] || 'DTH'} Box`,
-    customerName: details.name || undefined,
-    registeredMobile: details.registered_mobile || undefined,
-    balance: details.balance ? Number(details.balance) : undefined,
-    packName: details.plan || undefined,
+    ...optionalDetails,
     nextRechargeDate,
     expiryDate: nextRechargeDate,
     createdAt: new Date().toISOString(),
@@ -97,7 +97,8 @@ dthLookupRouter.post('/api/dth-lookup', async (req, res, next) => {
   try {
     const result = await customerDthLookup(res.locals.uid, parsed.data);
     if (result.success && result.details) {
-      await persistLookupConnection(res.locals.uid, parsed.data.operator, parsed.data.subscriberId, result.details);
+      try { await persistLookupConnection(res.locals.uid, parsed.data.operator, parsed.data.subscriberId, result.details); }
+      catch { console.warn('[dth-lookup] Verified details could not be saved to the connection.'); }
     }
     res.json(result);
   }

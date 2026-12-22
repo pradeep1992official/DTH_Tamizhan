@@ -4,7 +4,8 @@ import { ORDER_ALERT_EMAIL } from '../orderAlertConfig';
 import { sendBrevoMessage, emailDeliveryConfig } from '../emailDelivery';
 import { queryRecords } from '../queries';
 import type { NewConnectionOrder } from '../../src/lib/newConnectionOrders';
-import { connectionStatusLabel } from '../../src/lib/newConnectionTrackingCopy';
+import { connectionEmail } from './newConnectionEmail';
+export { connectionEmail } from './newConnectionEmail';
 
 const hash = (s: string) => createHash('sha256').update(s).digest('hex');
 export function connectionNotificationErrorCode(error: unknown): string {
@@ -12,13 +13,6 @@ export function connectionNotificationErrorCode(error: unknown): string {
   if (/^(EMAIL_NOT_CONFIGURED|EMAIL_NOT_CONFIRMED|TEST_EMAILS_DISABLED|EMAIL_PROVIDER_[1-5]\d{2}_[A-Z_]{1,40})$/.test(code)) return code;
   if (error instanceof Error && ['TimeoutError', 'AbortError'].includes(error.name)) return 'EMAIL_TIMEOUT';
   return 'EMAIL_DELIVERY_FAILED';
-}
-export function connectionEmail(order: NewConnectionOrder, event: string) {
-  // Explicit public projection: never accept private records or gateway payloads here.
-  const publicNote = event === 'refund_recorded' || event === 'payment_recorded' ? order.ledger.at(-1)?.note || '' : order.statusHistory.at(-1)?.note || '';
-  const schedule = order.schedule ? `${order.schedule.date}, ${order.schedule.slot}` : 'Not confirmed / இன்னும் உறுதிசெய்யப்படவில்லை';
-  const tamilEvent: Record<string, string> = { booking_received: 'பதிவு பெறப்பட்டது', payment_recorded: 'கட்டணம் பதிவு செய்யப்பட்டது', payment_needs_confirmation: 'கட்டணத்தைச் சரிபார்க்க வேண்டும்', refund_recorded: 'பணம் திருப்பியது பதிவு செய்யப்பட்டது' };
-  return { subject: `${order.bookingId}: ${event.replaceAll('_', ' ')}`, text: `${order.bookingId}\n${event.replaceAll('_', ' ')} / ${tamilEvent[event] || connectionStatusLabel(event, 'ta')}\nBooking status / பதிவு நிலை: ${order.status} / ${connectionStatusLabel(order.status, 'ta')}\nTotal / மொத்தம்: INR ${order.priceBreakdown.total.toFixed(2)}\nPaid (net) / செலுத்தியது: INR ${order.amountPaid.toFixed(2)}\nBalance / நிலுவை: INR ${order.balance.toFixed(2)}\nRefunded / திருப்பிய தொகை: INR ${order.amountRefunded.toFixed(2)}\nConfirmed slot / உறுதியான நேரம்: ${schedule}\n${publicNote}\nDTH Tamizhan` };
 }
 export function queueConnectionNotification(tx: FirebaseFirestore.Transaction, order: NewConnectionOrder, event: string, operation: string) {
   const admin = ['booking_received', 'payment_recorded', 'payment_needs_confirmation'].includes(event);
@@ -57,7 +51,13 @@ export async function deliverConnectionNotifications(orderId: string, retry = fa
         try {
           // Keep the same provider idempotency key for automatic/manual retry.
           if (job.testMode && !emailDeliveryConfig().testEmails) throw new Error('TEST_EMAILS_DISABLED');
-          const messageId = await sendBrevoMessage(job.recipient, job.name, job.subject, job.text, job.id);
+          // Upgrade older queued notifications when the admin retries them.
+          let content = { subject: job.subject, text: job.text, htmlContent: job.htmlContent };
+          if (!content.htmlContent) {
+            const snapshot = await db.doc(`newConnectionOrders/${orderId}`).get();
+            if (snapshot.exists) content = connectionEmail(snapshot.data() as NewConnectionOrder, job.event);
+          }
+          const messageId = await sendBrevoMessage(job.recipient, job.name, content.subject, content.text, job.id, content.htmlContent);
           await ref.update({ status: 'accepted', messageId, leaseUntil: 0, errorCode: '' }); break;
         } catch (error) { const errorCode = connectionNotificationErrorCode(error); console.warn('New connection notification failed', { orderId, event: job.event, errorCode }); await ref.update({ status: 'failed', leaseUntil: 0, errorCode }); }
       }

@@ -33,4 +33,57 @@
 .customer-history-table th { background: var(--color-paper-2); color: var(--color-muted); padding: 13px; font-weight: 550; white-space: nowrap; }
 .customer-history-table td { border-top: 1px solid var(--color-rule); padding: 16px 13px; vertical-align: middle; overflow-wrap: anywhere; }
 .customer-history-table small { display: block; margin-top: 5px; font-size: 11px; color: var(--color-muted); }
-@media(max-width:767px) { .customer-history-heading h1 { font-size: 25px; } .customer-history-heading { flex-wrap: wrap; } .customer-history-order summary { padding: 16px; gap: 12px; } .customer-history-order dl { grid-template-columns: repeat(2,minmax(0,1fr)); padding: 16px; } .customer-history-filters label { min-width: 0; flex: 1 1 180px; } .customer-history-order-total strong { font-size: 17px; } }
+@media(max-width:1023px) { .customer-history-heading h1 { font-size: 25px; } .customer-history-heading { flex-wrap: wrap; } .customer-history-order summary { padding: 16px; gap: 12px; } .customer-history-order dl { grid-template-columns: repeat(2,minmax(0,1fr)); padding: 16px; } .customer-history-filters label { min-width: 0; flex: 1 1 180px; } .customer-history-order-total strong { font-size: 17px; } }
+
+.customer-history-page,.customer-history-heading>div,.customer-history-orders,.customer-history-payment-section{min-width:0}
+.customer-history-page{box-sizing:border-box}
+.customer-history-order summary>span:first-child{min-width:0;overflow-wrap:anywhere}
+.customer-history-expand{justify-self:end;color:var(--color-muted)}
+.customer-history-order[open] .customer-history-expand{transform:rotate(180deg)}
+.customer-history-filters select{min-width:0;min-height:44px}
+.customer-history-order> a{display:inline-flex;align-items:center;min-height:44px;margin:0 16px 12px}
+@media(max-width:1023px){
+ .customer-history-page{padding:20px 0 32px;gap:20px}
+ .customer-history-heading{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:12px}
+ .customer-history-heading h1{font-size:24px;line-height:1.25;letter-spacing:-.025em;overflow-wrap:anywhere}
+ .customer-history-heading p{line-height:1.6}
+ .customer-history-page button{min-height:44px}
+ .customer-history-heading>button{padding:10px;font-size:12px;white-space:nowrap}
+ .customer-history-filters{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;padding:14px}
+ .customer-history-filters label{min-width:0;font-size:13px}
+ .customer-history-filters select{width:100%;font-size:16px;box-sizing:border-box}
+ .customer-history-order summary{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;padding:16px}
+ .customer-history-order-total{display:grid;grid-template-columns:auto minmax(0,1fr) 18px;justify-items:start;align-items:center;gap:10px;width:100%;min-width:0;padding-top:12px;border-top:1px solid var(--color-rule)}
+ .customer-history-order-total strong{font-size:20px}
+ .customer-history-status{justify-self:end;max-width:100%;box-sizing:border-box;white-space:normal;text-align:center;line-height:1.5}
+ .customer-history-order dl{grid-template-columns:minmax(0,1fr);gap:14px}
+ .customer-history-order dl>div{display:grid;grid-template-columns:100px minmax(0,1fr);gap:12px;align-items:baseline}
+ .customer-history-order dd{margin:0;text-align:right;line-height:1.6}
+ .customer-history-table{overflow:visible;border:0;border-radius:0}
+ .customer-history-table table,.customer-history-table tbody{display:block;width:100%}
+ .customer-history-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+ .customer-history-table tbody{display:grid;gap:14px}
+ .customer-history-table tr{display:block;min-width:0;padding:4px 14px;border:1px solid var(--color-rule);border-radius:10px;background:var(--color-paper)}
+ .customer-history-table td{display:block;position:relative;min-height:20px;border:0;padding:12px 0 12px 112px;text-align:right;font-size:13px;line-height:1.6;overflow-wrap:anywhere}
+ .customer-history-table td+td{border-top:1px solid var(--color-rule)}
+ .customer-history-table td::before{content:attr(data-label);position:absolute;left:0;top:12px;width:100px;text-align:left;font-size:12px;color:var(--color-muted)}
+ .customer-history-table td button{max-width:100%;white-space:nowrap;overflow-wrap:normal;word-break:normal;flex-shrink:0;min-width:76px}.customer-history-table td button>svg{flex-shrink:0}
+ .customer-history-empty{padding:28px 16px}
+}
+@media(max-width:360px){.customer-history-heading{grid-template-columns:minmax(0,1fr)}.customer-history-heading>button{justify-self:start}.customer-history-order dl>div{grid-template-columns:88px minmax(0,1fr);gap:8px}.customer-history-table td{padding-left:100px}.customer-history-table td::before{width:88px}}
+
+.customer-history-table td button{white-space:nowrap;overflow-wrap:normal;word-break:normal;min-width:76px;flex-shrink:0}
+.customer-history-table td button>svg{flex-shrink:0}
+.customer-history-payment-section{container-type:inline-size;container-name:history-payments}
+@container history-payments (max-width:760px){
+ .customer-history-table{overflow:visible;border:0;border-radius:0}
+ .customer-history-table table,.customer-history-table tbody{display:block;width:100%}
+ .customer-history-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+ .customer-history-table tbody{display:grid;gap:14px}
+ .customer-history-table tr{display:block;min-width:0;padding:4px 14px;border:1px solid var(--color-rule);border-radius:10px;background:var(--color-paper)}
+ .customer-history-table td{display:block;position:relative;min-height:20px;border:0;padding:12px 0 12px 112px;text-align:right;font-size:13px;line-height:1.6;overflow-wrap:anywhere}
+ .customer-history-table td+td{border-top:1px solid var(--color-rule)}
+ .customer-history-table td::before{content:attr(data-label);position:absolute;left:0;top:12px;width:100px;text-align:left;font-size:12px;color:var(--color-muted)}
+ .customer-history-table td button{max-width:100%;white-space:nowrap;overflow-wrap:normal;word-break:normal;flex-shrink:0;min-width:76px}.customer-history-table td button>svg{flex-shrink:0}
+
+}

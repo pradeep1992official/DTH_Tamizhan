@@ -85,7 +85,9 @@ ticketsRouter.post('/api/tickets/:id/messages', async (req, res) => {
     const added = await db.runTransaction(async tx => {
       const snapshot = await tx.get(ref); const ticket = snapshot.data();
       if (!ticket || ticket.uid !== res.locals.ticketUid || ['closed', 'resolved'].includes(ticket.status)) return false;
-      tx.create(messageRef, { id: messageRef.id, message: value.message, author: 'customer', createdAt: new Date().toISOString() }); return true;
+      const timestamp = new Date().toISOString();
+      tx.create(messageRef, { id: messageRef.id, message: value.message, author: 'customer', createdAt: timestamp });
+      tx.update(ref, { updatedAt: timestamp }); return true;
     });
     if (!added) { res.status(400).json({ success: false, error: 'This ticket is unavailable or closed.' }); return; }
     res.json({ success: true });

@@ -1,6 +1,6 @@
 import { HomeHowItWorks, homeRechargeFaqs } from './HomeHowItWorks';
 import React, { useState } from 'react';
-import { WhatsappLogo } from '@phosphor-icons/react';
+import { WhatsappLogo } from '../../lib/icons';
 import { Link } from 'react-router-dom';
 import type { Language } from '../../types';
 import type { CatalogData } from '../../lib/newConnectionCatalog';

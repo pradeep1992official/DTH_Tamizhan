@@ -265,15 +265,15 @@ it('hides a single payment option and defaults the multiple-option selector to t
 
 });
 
-it('keeps the existing confirmation route and renders the verified reference and next steps after payment', async () => {
+it.each([true, false])('opens checkout and renders verified confirmation with testMode=%s', async (testMode) => {
   const old = f.fetch.getMockImplementation()!;
   let created: any;
   f.fetch.mockImplementation(async (url, options) => {
     if (String(url).endsWith('/config')) return { ok: true, json: async () => ({ enabledProviders: ['razorpay'], settings: { ...data.settings, advanceMode: 'full', enabledProviders: ['razorpay'], defaultProvider: 'razorpay' } }) };
     if (String(url).endsWith('/verify')) return { ok: true, json: async () => ({ order: { ...created, paymentStatus: 'paid', amountPaid: created.amountDueNow, balance: 0 } }) };
     const response = await old(url, options); const value = await response.json();
-    created = { ...value.order, provider: 'razorpay', providerOrderId: 'order_test' };
-    return { ok: true, json: async () => ({ order: created, checkout: { provider: 'razorpay', providerOrderId: 'order_test', keyId: 'rzp_test_demo', amount: created.amountDueNow * 100, currency: 'INR', testMode: true } }) };
+    created = { ...value.order, provider: 'razorpay', providerOrderId: 'order_test', testMode };
+    return { ok: true, json: async () => ({ order: created, checkout: { provider: 'razorpay', providerOrderId: 'order_test', keyId: testMode ? 'rzp_test_demo' : 'rzp_live_demo', amount: created.amountDueNow * 100, currency: 'INR', testMode } }) };
   });
   vi.stubGlobal('window', { Razorpay: class { options: any; constructor(options: any) { this.options = options; } on() {} open() { void this.options.handler({ razorpay_order_id: 'order_test', razorpay_payment_id: 'pay_test', razorpay_signature: 'test' }); } } });
   await toReview(); accept(); await submit();
@@ -340,6 +340,12 @@ it('separates payment status, team confirmation and the gateway test banner', as
   const pending = BookingConfirmation({ ...props, order: { ...paid, paymentStatus: 'pending', amountPaid: 0 } });
   expect(nodes(pending).some(node => node.type === 'button' && text(node) === 'Check payment status')).toBe(true);
   expect(nodes(pending).some(node => node.type === 'button' && text(node) === 'Retry payment')).toBe(false);
+  expect(nodes(pending).some(node => node.type === 'button' && text(node) === 'Continue payment')).toBe(true);
+  for (const patch of [{ providerRaw: { status: 'authorized' } }, { status: 'cancelled' }, { paymentStatus: 'paid', amountPaid: 100 }]) {
+    const blocked = BookingConfirmation({ ...props, order: { ...paid, paymentStatus: 'pending', amountPaid: 0, ...patch } });
+    expect(nodes(blocked).some(node => node.type === 'button' && text(node) === 'Continue payment')).toBe(false);
+  }
+
   const duplicateNotice = BookingConfirmation({ ...props, notice: 'If your account was debited, do not pay again. Our team will check the payment.', order: { ...paid, paymentStatus: 'pending', amountPaid: 0 } });
   expect(text(duplicateNotice).match(/If your account was debited/g)).toHaveLength(1);
 

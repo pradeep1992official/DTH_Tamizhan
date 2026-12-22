@@ -2,7 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import type { DthConnection, DthOperator, DthOperatorId, Language, UserProfile } from '../../types';
 import { CreditCard, Tv, Wrench, ArrowRight, ChevronDown } from '../../lib/icons';
-import { WhatsappLogo } from '@phosphor-icons/react';
+import { WhatsappLogo } from '../../lib/icons';
 import { visibleCatalog } from '../../lib/newConnectionBrowse';
 import { packPackageType, type CatalogData } from '../../lib/newConnectionCatalog';
 import { validityLabel } from '../../lib/newConnectionDisplay';

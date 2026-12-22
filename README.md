@@ -222,7 +222,7 @@ New-connection payment settings are separate from recharge `PAYMENT_MODE` and Ra
 | `/support` | Redirect alias for `/help` |
 | `/my-tickets` | Customer tickets |
 | `/auth/email-link` | Passwordless email-link callback |
-| `/admin` | Redirect to `/admin/customers` |
+| `/admin` | Redirect to `/admin/pending` |
 | `/admin/:tab` | Administrator tabs |
 
 Policy route paths are generated from `POLICY_ROUTES`. Unknown application routes use the configured 404 response.

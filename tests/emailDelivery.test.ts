@@ -8,7 +8,7 @@ vi.mock('node:fs', () => ({ default: {
 vi.mock('../server/models/paymentLedger', () => ({ readPaymentLedger: () => fixture.payments }));
 vi.mock('../server/models/paidRechargeOrders', () => ({ getRechargeOrders: () => fixture.orders }));
 vi.mock('../server/receiptPdf', () => ({ receiptPdf: vi.fn(async () => Buffer.from('%PDF-1.7 fixture')), receiptDataFromText: () => ({ title: 'Payment receipt', rows: [], note: '' }) }));
-import { emailDeliveryConfig, processReceiptEmails, queueReceiptEmails, readEmailOutbox, retryRejectedEmails } from '../server/emailDelivery';
+import { sendBrevoMessage, emailDeliveryConfig, processReceiptEmails, queueReceiptEmails, readEmailOutbox, retryRejectedEmails } from '../server/emailDelivery';
 const payment = { id: 'pay_fixture', orderId: 'order_fixture', status: 'paid', providerStatus: 'captured', amount: 1396, currency: 'INR',
   customerUid: 'customer-1', customerEmail: 'customer@example.com', customerName: 'Customer <script>', customerPhone: '9876543210',
   smartCardNumber: '3015222222', operator: 'airtel_dth', packName: 'Tamil HD', packValidity: '6 months', createdAt: '2026-11-13T05:00:00Z', testMode: false } as any;
@@ -117,4 +117,25 @@ it('does not alert the admin for unconfirmed or test payments', async () => {
   const fetcher = vi.fn(); vi.stubGlobal('fetch', fetcher);
   await processReceiptEmails(now);
   expect(fetcher).not.toHaveBeenCalled();
+});
+
+it('sends UUID idempotency keys and keeps legacy notification retries stable', async () => {
+  const fetcher = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ messageId: 'message-1' }) });
+  vi.stubGlobal('fetch', fetcher);
+  const legacy = 'a'.repeat(64);
+  await sendBrevoMessage('customer@example.com', 'Customer', 'Booking received', 'Details', legacy);
+  await sendBrevoMessage('customer@example.com', 'Customer', 'Booking received', 'Details', legacy);
+  const keys = fetcher.mock.calls.map(([, options]) => JSON.parse(options.body).headers.idempotencyKey);
+  expect(keys[0]).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  expect(keys[1]).toBe(keys[0]);
+  const existing = 'a1b2c3d4-e5f6-4a1b-8c2d-3e4f5a6b7c8d';
+  await sendBrevoMessage('customer@example.com', 'Customer', 'Receipt', 'Details', existing);
+  expect(JSON.parse(fetcher.mock.calls[2][1].body).headers.idempotencyKey).toBe(existing);
+});
+
+it('includes the formatted HTML alongside the plain text email', async () => {
+  const fetcher = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ messageId: 'message-html' }) });
+  vi.stubGlobal('fetch', fetcher);
+  await sendBrevoMessage('customer@example.com', 'Customer', 'Booking received', 'Plain summary', 'booking-event', '<h1>Booking received</h1>');
+  expect(JSON.parse(fetcher.mock.calls[0][1].body)).toMatchObject({ textContent: 'Plain summary', htmlContent: '<h1>Booking received</h1>' });
 });

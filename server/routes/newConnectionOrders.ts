@@ -71,6 +71,13 @@ newConnectionOrdersRouter.get('/api/admin/new-connection/orders', async (req, re
 newConnectionOrdersRouter.get('/api/admin/new-connection/orders/options', async (_req, res) => { try { res.json({ success: true, ...await connectionBrandOptions() }); } catch (e) { failure(res, e); } });
 newConnectionOrdersRouter.get('/api/admin/new-connection/orders/counters', async (_req, res) => { try { res.json({ success: true, counters: await connectionCounters() }); } catch (e) { failure(res, e); } });
 newConnectionOrdersRouter.get('/api/admin/new-connection/orders/export', async (req, res) => { try { res.type('text/csv').attachment('new-connections.csv').send(await exportConnections(req.query)); } catch (e) { failure(res, e); } });
+newConnectionOrdersRouter.post('/api/admin/new-connection/orders/:id/check-payment', async (req, res) => {
+  try {
+    z.object({}).strict().parse(req.body);
+    const { order } = await adminConnection(req.params.id);
+    res.json({ success: true, ...await bookingStatus(order.uid, order.id) });
+  } catch (e) { failure(res, e); }
+});
 newConnectionOrdersRouter.get('/api/admin/new-connection/orders/:id', async (req, res) => { try { res.json({ success: true, ...await adminConnection(req.params.id) }); } catch (e) { failure(res, e); } });
 for (const [action, handler] of [['status', changeConnectionStatus], ['collections', recordConnectionCollection], ['refunds', refundConnection]] as const) {
   newConnectionOrdersRouter.post('/api/admin/new-connection/orders/:id/' + action, async (req, res) => { try { res.json({ success: true, order: await handler(req.params.id, res.locals.adminUid, req.body) }); } catch (e) { failure(res, e); } });

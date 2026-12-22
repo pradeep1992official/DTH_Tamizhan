@@ -27,6 +27,7 @@ export function CatalogPage({ initialBrandId, data, items, lang, selected, limit
   }, [selected.length]);
   const filtersId = useId();
   const t = translations[lang]; const brands = useMemo(() => [...data.brands].sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name)), [data.brands]);
+  const installationNotes = [...new Set(brands.map(brand => brand.serviceNote.trim()).filter(Boolean))];
   const [savedBrowse] = useState(() => {
     try { return JSON.parse(sessionStorage.getItem('dth:pack-browse') || '{}') ?? {}; } catch { return {}; }
   });
@@ -35,7 +36,7 @@ export function CatalogPage({ initialBrandId, data, items, lang, selected, limit
   const [filters, setFilters] = useState<BrowseFilters>(() => ({
     ...defaultBrowseFilters,
     ...(!linkedBrand ? {
-    ...Object.fromEntries(Object.keys(defaultBrowseFilters).filter(key => key !== 'sort' && typeof savedBrowse.filters?.[key] === 'string').map(key => [key, savedBrowse.filters[key]])),
+    ...Object.fromEntries((['type', 'validity'] as const).filter(key => typeof savedBrowse.filters?.[key] === 'string').map(key => [key, savedBrowse.filters[key]])),
     sort: ['price', 'channels', 'perChannel'].includes(savedBrowse.filters?.sort) ? savedBrowse.filters.sort : 'price',
     packageType: savedBrowse.filters?.packageType === 'only_box' || savedBrowse.filters?.packageType === 'full_set' ? savedBrowse.filters.packageType : '',
     } : {}),
@@ -47,12 +48,9 @@ export function CatalogPage({ initialBrandId, data, items, lang, selected, limit
   const listed = useMemo(() => filterSortPacks(items, filters, brandId || undefined, { ...Object.fromEntries(selected.map(s => [s.id, s.validity])), ...validities }), [items, filters, brandId, selected, validities]);
   function chooseBrand(id: string) { setBrandId(id); }
   function clearFilters() { setBrandId(''); setFilters(current => ({ ...defaultBrowseFilters, sort: current.sort })); }
-  const boxTypes = [...new Set(items.map(i => packBoxType(i.pack)))].sort();
   const update = (key: keyof BrowseFilters, value: string) => setFilters(f => ({ ...f, [key]: value }));
   const boxTypeLabel = lang === 'en' ? 'Box type' : '\u0baa\u0bc6\u0b9f\u0bcd\u0b9f\u0bbf \u0bb5\u0b95\u0bc8';
   const validityOptions = [...new Map(items.flatMap(item => item.pack.pricingOptions).map(option => [option.validityMonths ? `months:${option.validityMonths}` : String(option.validityDays), option])).entries()].sort((a, b) => a[1].validityDays - b[1].validityDays);
-  const extraKeys = ['boxType', 'language', 'region', 'genre', 'minPrice', 'maxPrice'] as const;
-  const extraCount = extraKeys.filter(key => filters[key] !== defaultBrowseFilters[key]).length;
   const comparisonHintId = `${filtersId}-comparison-hint`;
   const comparisonFull = selected.length >= 3;
   if (!brands.length || !items.length) return <section className="connection-state"><h1>{t.ncSoon}</h1><p>{t.ncSoonText}</p><ShortFaq entries={newConnectionFaqs(lang)} title={lang === 'ta' ? 'அடிக்கடி கேட்கப்படும் கேள்விகள்' : 'Frequently asked questions'} /></section>;
@@ -63,13 +61,7 @@ export function CatalogPage({ initialBrandId, data, items, lang, selected, limit
       <label>{boxTypeLabel}<select aria-label={boxTypeLabel} value={filters.packageType} onChange={e => update('packageType', e.target.value)}><option value="">{t.ncAll}</option><option value="only_box">{packageCardLabel('only_box', lang)}</option><option value="full_set">{packageCardLabel('full_set', lang)}</option></select></label>
       <label>{t.ncQuality}<select aria-label={t.ncQuality} value={filters.type} onChange={e => update('type', e.target.value)}><option value="">{t.ncAll}</option><option value="HD">HD</option><option value="SD">SD</option></select></label>
       <label>{t.ncValidity}<select aria-label={t.ncValidity} value={filters.validity} onChange={e => update('validity', e.target.value)}><option value="">{t.ncAll}</option>{validityOptions.map(([key, option]) => <option key={key} value={key}>{validityLabel(option.validityDays, lang, option.validityMonths)}</option>)}</select></label>
-    <details className="connection-extra-filters"><summary>{lang === 'en' ? 'More filters' : t.ncFilters}{extraCount > 0 && <span className="connection-filter-count" aria-label={`${extraCount} ${lang === 'en' ? 'active filters' : t.ncFilters}`}>{extraCount}</span>}</summary><div className="connection-controls">
-      <label>{lang === 'en' ? 'Set-top box' : t.nbOffer}<select aria-label={lang === 'en' ? 'Set-top box' : t.nbOffer} value={filters.boxType} onChange={e => update('boxType', e.target.value)}><option value="">{t.ncAll}</option>{boxTypes.map(type => <option key={type} value={type}>{type}</option>)}</select></label>
-      {(['language', 'region', 'genre'] as const).map(key => <label key={key}>{key === 'language' ? t.ncLanguage : key === 'region' ? t.ncRegion : t.ncGenre}<select value={filters[key]} onChange={e => update(key, e.target.value)}><option value="">{t.ncAll}</option>{[...new Set(items.flatMap(item => key === 'genre' ? Object.keys(item.genres) : [item.pack[key]]))].filter(Boolean).sort().map(value => <option key={value} value={value}>{value}</option>)}</select></label>)}
-      <label>{t.ncMin}<input type="number" min="0" value={filters.minPrice} onChange={e => update('minPrice', e.target.value)} /></label><label>{t.ncMax}<input type="number" min="0" value={filters.maxPrice} onChange={e => update('maxPrice', e.target.value)} /></label>
-      <label>{t.ncSort}<select aria-label={t.ncSort} value={filters.sort} onChange={e => update('sort', e.target.value)}><option value="price">{t.ncPriceSort}</option><option value="channels">{t.ncChannelSort}</option><option value="perChannel">{t.ncValueSort}</option></select></label>
-      <button type="button" onClick={clearFilters}>{t.ncReset}</button>
-    </div></details></div></div>
+    </div></div>
 
     {!listed.length && <div className="connection-state"><p>{t.ncEmpty}</p><button onClick={clearFilters}>{t.ncReset}</button></div>}
     <div className="connection-pack-grid">{listed.map(item => {
@@ -91,7 +83,7 @@ export function CatalogPage({ initialBrandId, data, items, lang, selected, limit
         <div className="connection-card-actions"><Link to={`/new-connection/packs/${encodeURIComponent(pack.id)}?validity=${chosen.validityDays}`}><span className="link-label">{t.ncView}</span><span className="link-arrow" aria-hidden="true">&rarr;</span></Link><label className="connection-check connection-card-compare" htmlFor={`${filtersId}-compare-${pack.id}`} data-selected={isCompared}><input id={`${filtersId}-compare-${pack.id}`} type="checkbox" aria-label={`${t.ncCompare}: ${packDisplayName(pack.name)}`} checked={isCompared} disabled={comparisonFull && !isCompared} aria-describedby={comparisonFull ? comparisonHintId : undefined} onChange={() => onToggle(item, chosen.validityDays)} />{t.ncCompare}</label><Link className="connection-primary" to={bookingUrl(pack, chosen.validityDays)}>{t.ncSelect}</Link></div>
       </article>;
     })}</div>
-    {brands.some(b => b.serviceNote) && <details className="connection-installation-info"><summary>{lang === 'en' ? 'Installation info' : '\u0ba8\u0bbf\u0bb1\u0bc1\u0bb5\u0bb2\u0bcd \u0ba4\u0b95\u0bb5\u0bb2\u0bcd'}<ChevronDown size={20} aria-hidden="true" /></summary>{brands.filter(b => b.serviceNote).map(b => <p key={b.id}><strong>{b.name}: </strong>{b.serviceNote}</p>)}</details>}
+    {installationNotes.length > 0 && <details className="connection-installation-info"><summary>{lang === 'en' ? 'Installation info' : '\u0ba8\u0bbf\u0bb1\u0bc1\u0bb5\u0bb2\u0bcd \u0ba4\u0b95\u0bb5\u0bb2\u0bcd'}<ChevronDown size={20} aria-hidden="true" /></summary>{installationNotes.map(note => <p key={note}>{note}</p>)}</details>}
     {data.settings.priceDisclaimer && <p className="connection-disclaimer">{data.settings.priceDisclaimer}</p>}
     <ShortFaq entries={newConnectionFaqs(lang)} title={lang === 'ta' ? 'அடிக்கடி கேட்கப்படும் கேள்விகள்' : 'Frequently asked questions'} />
     {selected.length > 0 && <aside ref={compareBarRef} className="connection-compare-bar" aria-label={t.ncCompare}><div className="connection-compare-summary">

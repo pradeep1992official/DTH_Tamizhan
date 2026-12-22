@@ -1,13 +1,13 @@
 import { rechargeDiscountPaise } from '../lib/rewards';
 import { useRewardsSettings } from '../lib/useRewards';
 import type { Language } from '../types';
-import { Tag, CheckCircle } from '@phosphor-icons/react';
+import { Tag, CheckCircle } from '../lib/icons';
 const money = (amount: number, lang: Language) => new Intl.NumberFormat(lang === 'ta' ? 'ta-IN' : 'en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(amount);
 export function RechargeDiscount({ months, amount, lang }: { months: number; amount: number; lang: Language }) {
   const { settings, ready } = useRewardsSettings();
   const discount = rechargeDiscountPaise(months, Math.round(amount * 100), settings) / 100;
   if (!ready || !discount) return null;
-  return <p className="recharge-saving-note" role="status"><CheckCircle size={16} weight="fill" aria-hidden="true" /><span>{lang === 'ta' ? 'DTH Tamizhan தள்ளுபடி' : 'DTH Tamizhan Discount'} <strong>{money(discount, lang)}</strong></span></p>;
+  return <p className="recharge-saving-note" role="status"><CheckCircle size={16} weight="duotone" aria-hidden="true" /><span>{lang === 'ta' ? 'DTH Tamizhan தள்ளுபடி' : 'DTH Tamizhan Discount'} <strong>{money(discount, lang)}</strong></span></p>;
 }
 export function RechargePlanPrice({ months, amount, lang }: { months: number; amount: number; lang: Language }) {
   return <div className="recharge-plan-price">

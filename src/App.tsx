@@ -24,7 +24,7 @@ import { businessDetails } from './lib/policyTranslations';
 import { subscriberError } from './lib/subscriberValidation';
 import { calculateConnectionExpiry, getPackDuration } from './lib/connectionExpiry';
 import React, { useState, useEffect, useRef } from 'react';
-import { WhatsappLogo } from '@phosphor-icons/react';
+import { WhatsappLogo } from './lib/icons';
 import {
   BrowserRouter,
   Routes,
@@ -95,7 +95,7 @@ function AdminRouteWrapper({
     if (param === 'rewards') return 'rewards';
     if (param === 'technicians') return 'technicians';
     if (param === 'api-test') return 'api-test';
-    if (!param) return 'customers';
+    if (!param) return 'pending';
     if (param === 'ai') return 'ai';
     if (param === 'customer' || param === 'customers') return 'customers';
     if (param === 'pending' || param === 'worker' || param === 'dealer') return 'pending';
@@ -506,7 +506,7 @@ export function MainApp() {
     else if (tab === 'connections') navigate('/connections');
     else if (tab === 'account') navigate('/account');
     else if (tab === 'history') navigate('/history');
-    else if (tab === 'admin-portal') navigate('/admin/customers');
+    else if (tab === 'admin-portal') navigate('/admin/pending');
     else if (tab === 'new-dish') setIsNewDishOpen(true);
   };
 
@@ -615,7 +615,7 @@ export function MainApp() {
           <Route
             path="/admin"
             element={
-              <Navigate to="/admin/customers" replace />
+              <Navigate to="/admin/pending" replace />
             }
           />
           <Route
