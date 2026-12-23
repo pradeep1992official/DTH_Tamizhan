@@ -124,7 +124,7 @@ export const Header: React.FC<HeaderProps> = ({
   const isLight = currentTheme.isLightMode;
 
   return (
-    <header className={`app-header ${currentTheme.headerBg}`} data-recharge={recharge}>
+    <header className={`app-header ${currentTheme.headerBg}`} data-recharge={recharge} data-home={activeTab === 'home'}>
       {/* Main Navigation Bar */}
       <div className="app-header-inner">
         {/* Brand Treatment: Official DTH Tamizhan Logo */}
@@ -179,7 +179,7 @@ export const Header: React.FC<HeaderProps> = ({
             <span aria-hidden="true">|</span>
             <button type="button" lang="en" aria-pressed={currentLang === 'en'} onClick={() => onLanguageChange('en')}>EN</button>
           </div>
-          <div className="relative">
+          <div className="relative header-profile">
             <button
               id="profile-dropdown-trigger-btn"
               type="button"

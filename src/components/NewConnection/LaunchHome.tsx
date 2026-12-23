@@ -7,12 +7,14 @@ import { ticketApi } from '../../lib/ticketApi';
 import { loadPublicCatalog } from '../../lib/newConnectionPublicCatalog';
 import { subscribeCatalogRefresh } from '../../lib/catalogRefresh';
 import type { CatalogData } from '../../lib/newConnectionCatalog';
+import type { RechargeOrder } from '../../types';
 import { LaunchHomeContent, type HomeProps, type HomeStatus } from './LaunchHomeContent';
 export { LaunchHomeContent, homeConnection, type HomeStatus } from './LaunchHomeContent';
 
 export function LaunchHome({ currentLang, user, isSignedIn = !!user, recharge = clientRechargeEnabled(), connections, onOpenAuth, onRechargeConnection }: HomeProps) {
   const [catalog, setCatalog] = useState<CatalogData | null>(null);
   const [updates, setUpdates] = useState<{ uid: string; booking?: HomeStatus; service?: HomeStatus } | null>(null);
+  const [lastRecharge, setLastRecharge] = useState<RechargeOrder | null>(null);
   useEffect(() => subscribeCatalogRefresh('new_connection_catalog_updated',
     force => loadPublicCatalog(force), setCatalog), [recharge]);
   useEffect(() => {
@@ -38,10 +40,39 @@ export function LaunchHome({ currentLang, user, isSignedIn = !!user, recharge = 
       };
       const results = await Promise.allSettled([findOpenUpdate('booking'), findOpenUpdate('service')]);
       if (!active || auth?.currentUser?.uid !== uid) return;
-      setUpdates({ uid, booking: results[0].status === 'fulfilled' ? results[0].value : undefined, service: results[1].status === 'fulfilled' ? results[1].value : undefined });
+      const booking = results[0].status === 'fulfilled' ? results[0].value : undefined;
+      const service = results[1].status === 'fulfilled' ? results[1].value : undefined;
+      setUpdates({ uid, booking, service });
+      if (service) {
+        try {
+          const data = await ticketApi(`/${encodeURIComponent(service.id)}/messages`);
+          if (active && auth?.currentUser?.uid === uid && data.messages?.at(-1)?.author === 'admin') {
+            setUpdates({ uid, booking, service: { ...service, hasSupportReply: true } });
+          }
+        } catch { /* An unavailable conversation should not appear as a reply. */ }
+      }
     })();
     return () => { active = false; };
   }, [user?.uid]);
   const ownedUpdates = updates?.uid === user?.uid ? updates : null;
-  return <LaunchHomeContent currentLang={currentLang} catalog={catalog} user={user} isSignedIn={isSignedIn} recharge={recharge} connections={connections} onOpenAuth={onOpenAuth} onRechargeConnection={onRechargeConnection} openBooking={ownedUpdates?.booking} openService={ownedUpdates?.service} />;
+  useEffect(() => {
+    setLastRecharge(null);
+    if (!user || !recharge || !isSignedIn) return;
+    const controller = new AbortController();
+    void (async () => {
+      try {
+        const response = await fetch('/api/my/history?limit=100', {
+          headers: await paymentAuthHeaders(), signal: controller.signal, cache: 'no-store',
+        });
+        if (!response.ok) return;
+        const data: { orders: RechargeOrder[] } = await response.json();
+        if (controller.signal.aborted || auth?.currentUser?.uid !== user.uid) return;
+        const completed = data.orders.find(order =>
+          order.user_id === user.uid && order.rechargeStatus === 'completed' && !order.testMode);
+        setLastRecharge(completed ?? null);
+      } catch { /* The homepage is usable while history is unavailable. */ }
+    })();
+    return () => controller.abort();
+  }, [user?.uid, recharge, isSignedIn]);
+  return <LaunchHomeContent currentLang={currentLang} catalog={catalog} user={user} isSignedIn={isSignedIn} recharge={recharge} connections={connections} onOpenAuth={onOpenAuth} onRechargeConnection={onRechargeConnection} openBooking={ownedUpdates?.booking} openService={ownedUpdates?.service} lastCompletedRecharge={lastRecharge?.user_id === user?.uid ? lastRecharge : null} />;
 }

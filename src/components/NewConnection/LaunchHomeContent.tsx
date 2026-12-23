@@ -1,12 +1,13 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import type { DthConnection, DthOperator, DthOperatorId, Language, UserProfile } from '../../types';
-import { CreditCard, Tv, Wrench, ArrowRight, ChevronDown } from '../../lib/icons';
+import type { DthConnection, DthOperator, DthOperatorId, Language, RechargeOrder, UserProfile } from '../../types';
+import { CreditCard, Tv, Wrench, ArrowRight, ChevronDown, FileCheck2, Search, Phone, House, User } from '../../lib/icons';
 import { WhatsappLogo } from '../../lib/icons';
 import { visibleCatalog } from '../../lib/newConnectionBrowse';
 import { packPackageType, type CatalogData } from '../../lib/newConnectionCatalog';
 import { validityLabel } from '../../lib/newConnectionDisplay';
 import { BUSINESS_DETAILS } from '../../lib/trustContent';
+import { calculateConnectionExpiry, getPackDuration } from '../../lib/connectionExpiry';
 import { HomeServiceCard } from './HomeServiceCard';
 import { HomeDetails, serviceAreaText } from './HomeDetails';
 
@@ -17,7 +18,7 @@ const operators: { id: DthOperatorId; name: string; logo: string; match: string 
   { id: 'dish_tv', name: 'Dish TV', logo: '/dishtv_logo.png', match: 'dishtv' },
   { id: 'd2h', name: 'd2h', logo: '/d2h_logo.png', match: 'd2h' },
 ];
-export type HomeStatus = { id: string; status: string };
+export type HomeStatus = { id: string; status: string; hasSupportReply?: boolean };
 export interface HomeProps {
   currentLang: Language; user?: UserProfile | null; isSignedIn?: boolean; recharge?: boolean;
   connections?: DthConnection[]; onOpenAuth?: () => void; onRechargeConnection?: (connection: DthConnection) => void;
@@ -25,13 +26,14 @@ export interface HomeProps {
 interface ContentProps extends HomeProps {
   catalog: CatalogData | null; rechargeOperators?: DthOperator[];
   openBooking?: HomeStatus | null; openService?: HomeStatus | null; now?: number;
+  lastCompletedRecharge?: RechargeOrder | null;
   serverRendered?: boolean;
 }
 export function homeConnection(connections: DthConnection[], uid?: string, _now = Date.now()) {
   return connections.filter(c => uid && c.user_id === uid)
     .sort((a, b) => (Date.parse(b.lastRechargeDate || b.createdAt) || 0) - (Date.parse(a.lastRechargeDate || a.createdAt) || 0))[0];
 }
-export function LaunchHomeContent({ currentLang: lang, catalog, user, isSignedIn = !!user, recharge = false, connections = [], onOpenAuth, onRechargeConnection, openBooking, openService, now = Date.now(), serverRendered = false }: ContentProps) {
+export function LaunchHomeContent({ currentLang: lang, catalog, user, isSignedIn = !!user, recharge = false, connections = [], onOpenAuth, onRechargeConnection, openBooking, openService, lastCompletedRecharge, now = Date.now(), serverRendered = false }: ContentProps) {
   const ta = lang === 'ta';
   const say = (en: string, tamil: string) => ta ? tamil : en;
   const pageHeading = say('DTH connections and support in Tamil Nadu', 'தமிழ்நாட்டில் DTH இணைப்பு மற்றும் உதவி');
@@ -39,6 +41,16 @@ export function LaunchHomeContent({ currentLang: lang, catalog, user, isSignedIn
   const cheapest = items.flatMap(item => item.pack.pricingOptions.filter(option => option.price > 0).map(option => ({ item, option }))).sort((a, b) => a.option.price - b.option.price)[0];
   const online = catalog && catalog.settings.advanceMode !== 'none' && catalog.settings.defaultProvider !== 'none' && catalog.settings.enabledProviders.includes(catalog.settings.defaultProvider);
   const connection = isSignedIn ? homeConnection(connections, user?.uid, now) : undefined;
+  const recent = isSignedIn && recharge && lastCompletedRecharge?.user_id === user?.uid ? lastCompletedRecharge : null;
+  const recentDate = recent ? new Date(recent.completedAt || recent.updatedAt || recent.createdAt) : null;
+  const currency = new Intl.NumberFormat(ta ? 'ta-IN' : 'en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 0, maximumFractionDigits: 2 });
+  const dateFormat = new Intl.DateTimeFormat(ta ? 'ta-IN' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
+  const matchingPack = recent && connection && recent.operator === connection.operator &&
+    recent.smartCardNumber === connection.smartCardNumber && recent.createdAt === connection.lastRechargeDate ? recent : null;
+  const packMonths = matchingPack ? getPackDuration(matchingPack.packValidity) : undefined;
+  const packExpiry = packMonths && matchingPack?.completedAt
+    ? Date.parse(calculateConnectionExpiry(matchingPack.completedAt, packMonths) ?? '') : NaN;
+  const showCurrentPack = matchingPack && packExpiry > now;
   const firstName = user?.displayName?.trim().split(/\s+/)[0]?.toLocaleLowerCase(lang === 'ta' ? 'ta-IN' : 'en-IN').replace(/(^|[-’'])[\p{L}]/gu, letter => letter.toLocaleUpperCase()) || '';
   const greeting = isSignedIn ? say('Welcome back', 'Vanakkam') + (firstName ? ', ' + firstName : '') : say("Vanakkam! Let's get your TV sorted.", 'வணக்கம்! உங்கள் TV-க்கு உதவுகிறோம்.');
   const lastRecharge = connection?.lastRechargeDate && Number.isFinite(Date.parse(connection.lastRechargeDate)) ? new Date(connection.lastRechargeDate).toLocaleDateString(ta ? 'ta-IN' : 'en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
@@ -59,6 +71,65 @@ export function LaunchHomeContent({ currentLang: lang, catalog, user, isSignedIn
   };
   const rechargeAction = connection && onRechargeConnection ? <button className="home-task-action is-primary" type="button" disabled={!recharge} onClick={() => onRechargeConnection(connection)}>{say('Recharge now', 'ரீசார்ஜ் செய்யவும்')}<ArrowRight size={16} aria-hidden="true" /></button> : <Link className="home-task-action is-primary" to="/recharge">{say('Recharge now', 'ரீசார்ஜ் செய்யவும்')}<ArrowRight size={16} aria-hidden="true" /></Link>;
   return <>
+    <section className="home-mobile" aria-labelledby="home-mobile-title">
+      <h1 id="home-mobile-title">{isSignedIn
+        ? (firstName ? `Vanakkam, ${firstName}!` : 'Vanakkam!')
+        : say('How can we help you today?', 'இன்று உங்களுக்கு எப்படி உதவலாம்?')}</h1>
+      {isSignedIn && recharge && <section className="home-mobile-connection">
+        {connection && <div>
+          <h2>{operatorName || say('Your saved connection', 'உங்கள் சேமித்த இணைப்பு')}</h2>
+          {connection.smartCardNumber && <p>{say('Customer ID', 'வாடிக்கையாளர் எண்')} •••• {connection.smartCardNumber.slice(-4)}</p>}
+          {showCurrentPack && <>
+            {matchingPack.packName && <p>{say('Current pack', 'தற்போதைய பேக்')}: {matchingPack.packName}</p>}
+            <p className="home-mobile-validity">{say('Valid until', 'செல்லுபடியாகும் தேதி')} {dateFormat.format(packExpiry)}</p>
+          </>}
+        </div>}
+        {rechargeAction}
+        {connection && <Link className="home-mobile-secondary" to="/recharge?connection=new">{say('Recharge another connection', 'வேறு இணைப்புக்கு ரீசார்ஜ் செய்யவும்')}</Link>}
+      </section>}
+      <nav className={`home-mobile-actions${isSignedIn ? ' is-signed-in' : ''}`} aria-label={say('DTH services', 'DTH சேவைகள்')}>
+        {!isSignedIn && recharge && <Link className="home-mobile-primary" to="/recharge"><CreditCard aria-hidden="true" />{say('Recharge DTH', 'DTH ரீசார்ஜ்')}<ArrowRight aria-hidden="true" /></Link>}
+        <Link to="/new-connection"><Tv aria-hidden="true" />{isSignedIn ? say('New Connection', 'புதிய இணைப்பு') : say('Get a new connection', 'புதிய இணைப்பு பெறவும்')}<ArrowRight aria-hidden="true" /></Link>
+        {isSignedIn && recharge && <Link to="/plans"><Search aria-hidden="true" />{say('View Packs', 'பேக்குகளைப் பாருங்கள்')}<ArrowRight aria-hidden="true" /></Link>}
+        {isSignedIn && <Link to="/account/bookings"><FileCheck2 aria-hidden="true" />{say('My Bookings', 'என் பதிவுகள்')}<ArrowRight aria-hidden="true" /></Link>}
+        <Link to="/help"><Wrench aria-hidden="true" />{say('Get Help', 'உதவி பெறவும்')}<ArrowRight aria-hidden="true" /></Link>
+      </nav>
+      {recent && <section className="home-mobile-connection home-mobile-last-recharge">
+        <div>
+          <h2>{say('Your last recharge', 'உங்கள் கடைசி ரீசார்ஜ்')}</h2>
+          <p>{recent.operatorName || operators.find(op => op.id === recent.operator)?.name}{recent.smartCardNumber && <> •••• {recent.smartCardNumber.slice(-4)}</>}</p>
+          <p>{currency.format(recent.amount)}
+            {recentDate && Number.isFinite(recentDate.getTime()) && <> · {dateFormat.format(recentDate)}</>}
+          </p>
+        </div>
+        {onRechargeConnection ? <button className="home-task-action" type="button" onClick={() => onRechargeConnection({
+          id: recent.orderId, user_id: recent.user_id, operator: recent.operator, operatorName: recent.operatorName,
+          smartCardNumber: recent.smartCardNumber, nickname: recent.operatorName, createdAt: recent.createdAt,
+        })}>{say('Recharge again', 'மீண்டும் ரீசார்ஜ் செய்யவும்')}<ArrowRight size={18} aria-hidden="true" /></button>
+          : <Link className="home-task-action" to="/recharge">{say('Recharge again', 'மீண்டும் ரீசார்ஜ் செய்யவும்')}<ArrowRight size={18} aria-hidden="true" /></Link>}
+      </section>}
+      {isSignedIn && (openBooking || recent || openService?.hasSupportReply) && <section className="home-mobile-activity">
+        <h2>{say('Recent activity', 'சமீபத்திய செயல்பாடுகள்')}</h2>
+        {openBooking && <Link to={`/account/bookings?order=${encodeURIComponent(openBooking.id)}`}><span>{({
+          received: say('Installation awaiting confirmation', 'நிறுவல் உறுதிக்காகக் காத்திருக்கிறது'),
+          contacted: say('Installation awaiting confirmation', 'நிறுவல் உறுதிக்காகக் காத்திருக்கிறது'),
+          booked: say('Booking confirmed', 'பதிவு உறுதி செய்யப்பட்டது'),
+          scheduled: say('Installation scheduled', 'நிறுவல் திட்டமிடப்பட்டது'),
+        } as Record<string, string>)[openBooking.status] || say('Booking update', 'பதிவு தகவல்')}</span><ArrowRight aria-hidden="true" /></Link>}
+        {recent && <Link className="is-completed" to="/history"><span>{say('Recharge successful', 'ரீசார்ஜ் வெற்றி')} · {currency.format(recent.amount)}</span><ArrowRight aria-hidden="true" /></Link>}
+        {openService?.hasSupportReply && <Link className="is-reply" to={`/my-tickets?ticket=${encodeURIComponent(openService.id)}`}><span>{say('Support team replied', 'உதவிக் குழு பதிலளித்துள்ளது')}</span><ArrowRight aria-hidden="true" /></Link>}
+      </section>}
+      <div className="home-mobile-contact">
+        <a href={`tel:${BUSINESS_DETAILS.phone.replace(/[^+\d]/g, '')}`}><Phone size={18} aria-hidden="true" />{say('Call Us', 'அழைக்கவும்')}</a>
+        <a href={`https://wa.me/${BUSINESS_DETAILS.phone.replace(/\D/g, '')}`} target="_blank" rel="noopener noreferrer"><WhatsappLogo size={18} aria-hidden="true" />WhatsApp</a>
+      </div>
+      <nav className="home-mobile-nav" aria-label={say('Quick navigation', 'விரைவு வழிசெலுத்தல்')}>
+        <Link to="/" aria-current="page"><House size={20} aria-hidden="true" />{say('Home', 'முகப்பு')}</Link>
+        {recharge && <Link to="/recharge?connection=new"><CreditCard size={20} aria-hidden="true" />{say('Recharge', 'ரீசார்ஜ்')}</Link>}
+        <Link to="/history"><FileCheck2 size={20} aria-hidden="true" />{say('History', 'வரலாறு')}</Link>
+        <Link to="/account"><User size={20} aria-hidden="true" />{say('Account', 'கணக்கு')}</Link>
+      </nav>
+    </section>
     <section className="launch-hero home-services-hero home-welcome-hero" aria-labelledby="launch-hero-title">
       <img className="launch-hero-image" src="/images/dth-family-hero.webp" srcSet="/images/dth-family-hero-480.webp 480w, /images/dth-family-hero-768.webp 768w, /images/dth-family-hero-1280.webp 1280w, /images/dth-family-hero.webp 1536w" sizes="(max-width: 767px) 100vw, 60vw" width="1536" height="1024" fetchPriority="high" decoding="async" alt="" aria-hidden="true" />
       <div className="home-services-content">

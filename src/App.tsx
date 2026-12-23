@@ -140,6 +140,7 @@ export function MainApp() {
   const navigate = useNavigate();
   const location = useLocation();
   const requestCustomTopUp = new URLSearchParams(location.search).get('topup') === '1';
+  const rechargeAnotherConnection = new URLSearchParams(location.search).get('connection') === 'new';
   const requestedPublicPlan = location.pathname === '/recharge' ? new URLSearchParams(location.search).get('plan') : null;
   useEffect(() => {
     const operator = new URLSearchParams(location.search).get('operator');
@@ -554,8 +555,8 @@ export function MainApp() {
                 onInitiatePayment={handleInitiatePayment}
                 requestCustomTopUp={requestCustomTopUp}
                 quickRecharge={location.state?.quickRecharge === true}
-                prefillConnection={prefillConn}
-                initialPlanId={prefillPlanId}
+                prefillConnection={rechargeAnotherConnection ? null : prefillConn}
+                initialPlanId={rechargeAnotherConnection ? null : prefillPlanId}
                 selectedOpId={selectedOpId}
                 onSelectOpId={handleSelectOpId}
                 currentTheme={currentTheme}
@@ -642,7 +643,7 @@ export function MainApp() {
       </main>
 
       {/* Footer */}
-      <footer id="site-footer" tabIndex={-1} className={`app-footer ${currentTheme.footerBg} ${currentTheme.footerText}`}>
+      {location.pathname !== '/' && <footer id="site-footer" tabIndex={-1} className={`app-footer ${currentTheme.footerBg} ${currentTheme.footerText}`}>
         <div className="app-footer-inner">
           <div className="footer-overview">
             <Link to="/" className="footer-brand" aria-label={t.uiDTHTamizhanHome}>
@@ -662,7 +663,7 @@ export function MainApp() {
           <p className="footer-copyright">© {new Date().getFullYear()} {BUSINESS_DETAILS.legalName} · {t.brandTitle}</p>
           <p className="footer-disclaimer">{recharge ? t.footerDisclaimer : t.launchFooter}</p>
         </div>
-      </footer>
+      </footer>}
 
       {/* Global Modals */}
       <React.Suspense fallback={null}>

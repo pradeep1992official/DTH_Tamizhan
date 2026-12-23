@@ -31,9 +31,11 @@ it('keeps a catalog destination without invented prices when the catalog is unav
   expect(html).not.toContain('Pay online');
 });
 
-it.each([false, true])('shows the three tasks without My Bookings in the hero for signed-in state %s', isSignedIn => {
+it.each([false, true])('shows My Bookings only in the signed-in mobile shortcuts (%s)', isSignedIn => {
   const html = renderToStaticMarkup(<MemoryRouter><LaunchHomeContent currentLang="en" catalog={null} isSignedIn={isSignedIn} /></MemoryRouter>);
-  const hero = html.split('id="home-details"')[0];
+  const [mobile, desktop] = html.split('class="launch-hero home-services-hero home-welcome-hero"');
+  const hero = desktop.split('id="home-details"')[0];
+  expect(mobile.includes('My Bookings')).toBe(isSignedIn);
   expect(hero).not.toContain('My Bookings');
   expect(hero).toContain('href="/recharge"'); expect(hero).toContain('href="/new-connection"'); expect(hero).toContain('href="/service-request"');
   expect(hero.includes('>Sign in')).toBe(!isSignedIn);
