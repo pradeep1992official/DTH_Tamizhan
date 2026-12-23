@@ -350,7 +350,6 @@ export const Header: React.FC<HeaderProps> = ({
         </div>
         </div>
       </nav>
-      <div id="mobile-assistance-control" className="mobile-assistance-slot" />
     </header>
   );
 };

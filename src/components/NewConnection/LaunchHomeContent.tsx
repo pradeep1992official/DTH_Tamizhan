@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import type { DthConnection, DthOperator, DthOperatorId, Language, RechargeOrder, UserProfile } from '../../types';
-import { CreditCard, Tv, Wrench, ArrowRight, ChevronDown, FileCheck2, Search, Phone, House, User } from '../../lib/icons';
+import { CreditCard, Tv, Wrench, ArrowRight, ChevronDown, FileCheck2, Search, Phone } from '../../lib/icons';
 import { WhatsappLogo } from '../../lib/icons';
 import { visibleCatalog } from '../../lib/newConnectionBrowse';
 import { packPackageType, type CatalogData } from '../../lib/newConnectionCatalog';
@@ -121,14 +121,7 @@ export function LaunchHomeContent({ currentLang: lang, catalog, user, isSignedIn
       </section>}
       <div className="home-mobile-contact">
         <a href={`tel:${BUSINESS_DETAILS.phone.replace(/[^+\d]/g, '')}`}><Phone size={18} aria-hidden="true" />{say('Call Us', 'அழைக்கவும்')}</a>
-        <a href={`https://wa.me/${BUSINESS_DETAILS.phone.replace(/\D/g, '')}`} target="_blank" rel="noopener noreferrer"><WhatsappLogo size={18} aria-hidden="true" />WhatsApp</a>
       </div>
-      <nav className="home-mobile-nav" aria-label={say('Quick navigation', 'விரைவு வழிசெலுத்தல்')}>
-        <Link to="/" aria-current="page"><House size={20} aria-hidden="true" />{say('Home', 'முகப்பு')}</Link>
-        {recharge && <Link to="/recharge?connection=new"><CreditCard size={20} aria-hidden="true" />{say('Recharge', 'ரீசார்ஜ்')}</Link>}
-        <Link to="/history"><FileCheck2 size={20} aria-hidden="true" />{say('History', 'வரலாறு')}</Link>
-        <Link to="/account"><User size={20} aria-hidden="true" />{say('Account', 'கணக்கு')}</Link>
-      </nav>
     </section>
     <section className="launch-hero home-services-hero home-welcome-hero" aria-labelledby="launch-hero-title">
       <img className="launch-hero-image" src="/images/dth-family-hero.webp" srcSet="/images/dth-family-hero-480.webp 480w, /images/dth-family-hero-768.webp 768w, /images/dth-family-hero-1280.webp 1280w, /images/dth-family-hero.webp 1536w" sizes="(max-width: 767px) 100vw, 60vw" width="1536" height="1024" fetchPriority="high" decoding="async" alt="" aria-hidden="true" />

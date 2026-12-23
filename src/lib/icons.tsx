@@ -16,6 +16,7 @@ import {
   LifebuoyIcon,
   LinkSimpleIcon,
   SpinnerGapIcon,
+  RobotIcon,
   EnvelopeIcon,
   ListIcon,
   MinusIcon,
@@ -148,6 +149,7 @@ export const Lock = /* @__PURE__ */ themedIcon(LockKeyIcon);
 export const LogOut = /* @__PURE__ */ themedIcon(SignOutIcon);
 export const MapPin = /* @__PURE__ */ themedIcon(MapPinIcon);
 export const MessageSquare = /* @__PURE__ */ themedIcon(ChatTextIcon);
+export const Bot = /* @__PURE__ */ themedIcon(RobotIcon);
 export const Monitor = /* @__PURE__ */ themedIcon(MonitorIcon);
 export const Percent = /* @__PURE__ */ themedIcon(PercentIcon);
 export const Phone = /* @__PURE__ */ themedIcon(PhoneIcon);

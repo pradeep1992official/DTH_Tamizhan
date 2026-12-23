@@ -24,7 +24,7 @@ import { businessDetails } from './lib/policyTranslations';
 import { subscriberError } from './lib/subscriberValidation';
 import { calculateConnectionExpiry, getPackDuration } from './lib/connectionExpiry';
 import React, { useState, useEffect, useRef } from 'react';
-import { WhatsappLogo } from './lib/icons';
+import { WhatsappLogo, House, CreditCard, History, User } from './lib/icons';
 import {
   BrowserRouter,
   Routes,
@@ -513,9 +513,14 @@ export function MainApp() {
 
   const t = translations[currentLang];
   const isLight = currentTheme.isLightMode;
+  const activeTab = getActiveNavTab();
+  const showCustomerNavigation = activeTab !== 'admin-portal' && !location.pathname.startsWith('/technician');
+  const activeMobileTab = ['recharge', 'plans'].includes(activeTab) ? 'recharge'
+    : ['account', 'connections', 'bookings', 'help'].includes(activeTab) ? 'account'
+    : activeTab === 'new-connection' ? 'home' : activeTab;
 
   return (
-    <div className={`app-shell min-h-screen flex flex-col ${currentTheme.pageBg} ${currentTheme.pageText}`}>
+    <div className={`app-shell min-h-screen flex flex-col ${currentTheme.pageBg} ${currentTheme.pageText}${showCustomerNavigation ? ' has-customer-mobile-nav' : ''}`}>
       <RouteEffects recharge={recharge} currentLang={currentLang} />
       <a href="#main-content" className="skip-link">{t.uiSkipContent}</a>
       <Header
@@ -526,7 +531,7 @@ export function MainApp() {
         onOpenAuth={() => setIsAuthOpen(true)}
         onUpdateProfile={handleUpdateProfile}
         onSignOut={handleSignOut}
-        activeTab={getActiveNavTab()}
+        activeTab={activeTab}
         onTabChange={handleNavTabChange}
         currentTheme={currentTheme}
       />
@@ -548,6 +553,7 @@ export function MainApp() {
             element={
               recharge ? (
               <RechargeFlow
+                key={rechargeAnotherConnection ? 'new-connection-recharge' : 'recharge'}
                 onOpenAuth={() => setIsAuthOpen(true)}
                 currentLang={currentLang}
                 onLanguageChange={handleLanguageChange}
@@ -664,6 +670,20 @@ export function MainApp() {
           <p className="footer-disclaimer">{recharge ? t.footerDisclaimer : t.launchFooter}</p>
         </div>
       </footer>}
+
+      {showCustomerNavigation && <div className="customer-mobile-dock">
+        {(location.pathname === '/' || location.pathname === '/account') && <a className="customer-mobile-whatsapp" href={`https://wa.me/${BUSINESS_DETAILS.phone.replace(/\D/g, '')}`}
+          target="_blank" rel="noopener noreferrer" aria-label={currentLang === 'ta' ? 'WhatsApp உதவி' : 'WhatsApp support'}>
+          <WhatsappLogo size={24} aria-hidden="true" />
+        </a>}
+        <nav className="customer-mobile-nav" aria-label={t.uiMainNavigation}>
+          <Link to="/" aria-current={activeMobileTab === 'home' ? 'page' : undefined}><House size={21} aria-hidden="true" />{currentLang === 'ta' ? 'முகப்பு' : 'Home'}</Link>
+          {recharge && <Link to="/recharge?connection=new" aria-current={activeMobileTab === 'recharge' ? 'page' : undefined}><CreditCard size={21} aria-hidden="true" />{currentLang === 'ta' ? 'ரீசார்ஜ்' : 'Recharge'}</Link>}
+          <Link to="/history" aria-current={activeMobileTab === 'history' ? 'page' : undefined}><History size={21} aria-hidden="true" />{currentLang === 'ta' ? 'வரலாறு' : 'History'}</Link>
+          <Link to="/account" aria-current={activeMobileTab === 'account' ? 'page' : undefined}><User size={21} aria-hidden="true" />{currentLang === 'ta' ? 'கணக்கு' : 'Account'}</Link>
+          <div id="mobile-assistance-control" className="mobile-assistance-slot" />
+        </nav>
+      </div>}
 
       {/* Global Modals */}
       <React.Suspense fallback={null}>
