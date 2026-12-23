@@ -5,7 +5,7 @@ import type { VisiblePack } from '../../lib/newConnectionBrowse';
 import type { EquipmentOffer, Pack, NewConnectionSettings } from '../../lib/newConnectionCatalog';
 import type { BookingQuote } from '../../lib/newConnectionOrders';
 import { packBoxType, packPackageType } from '../../lib/newConnectionCatalog';
-import { packDisplayName, validityLabel, monthlyComparison } from '../../lib/newConnectionDisplay';
+import { packDisplayName, validityLabel } from '../../lib/newConnectionDisplay';
 import { translations } from '../../lib/translations';
 import { PackageImage } from './PackageImage';
 import { PackageInclusions } from './PackageInclusions';
@@ -29,7 +29,7 @@ export function BookingSummary({ item, option, offer, quote, settings, validSele
 
 
       </div><div className="connection-plan-product"><PackageImage brand={item.brand.name} pack={item.pack.name} packageType={packPackageType(item.pack)} boxType={packBoxType(item.pack)} /></div></div>
-        {quote && <dl className="connection-booking-breakdown connection-plan-price" aria-live="polite"><div className="connection-plan-due"><dt>{lang === 'en' ? review ? 'Total due now' : 'Total price' : review ? t.nbDue : '\u0bae\u0bca\u0ba4\u0bcd\u0ba4 \u0bb5\u0bbf\u0bb2\u0bc8'}</dt><dd><div className="connection-plan-validity-row"><span>{t.ncValidity} :</span><strong className="connection-plan-validity-text">{validityLabel(option.validityDays, lang, option.validityMonths)}</strong></div><p className="connection-plan-coverage">{lang === 'en' ? `Pack ${validityLabel(option.validityDays, lang, option.validityMonths)} + ${packBoxType(item.pack)} set-top box + installation${packPackageType(item.pack) === 'full_set' ? ' + dish' : ''}` : `${t.ncPack} (${validityLabel(option.validityDays, lang, option.validityMonths)}) + ${packBoxType(item.pack)} ${t.nbOffer} + ${t.ncInstallation}`}</p><div className="connection-plan-price-amount"><strong>{currency(review ? quote.amountDueNow : quote.priceBreakdown.subtotal ?? quote.priceBreakdown.total + (quote.priceBreakdown.discount ?? 0), lang)}</strong><small>{monthlyComparison(option.price, option.validityDays, lang, option.validityMonths)}</small></div></dd></div></dl>}
+        {quote && <dl className="connection-booking-breakdown connection-plan-price" aria-live="polite"><div className="connection-plan-due"><dt>{lang === 'en' ? review ? 'Total due now' : 'Total price' : review ? t.nbDue : '\u0bae\u0bca\u0ba4\u0bcd\u0ba4 \u0bb5\u0bbf\u0bb2\u0bc8'}</dt><dd><div className="connection-plan-validity-row"><span>{t.ncValidity} :</span><strong className="connection-plan-validity-text">{validityLabel(option.validityDays, lang, option.validityMonths)}</strong></div><p className="connection-plan-coverage">{lang === 'en' ? `Pack ${validityLabel(option.validityDays, lang, option.validityMonths)} + ${packBoxType(item.pack)} set-top box + installation${packPackageType(item.pack) === 'full_set' ? ' + dish' : ''}` : `${t.ncPack} (${validityLabel(option.validityDays, lang, option.validityMonths)}) + ${packBoxType(item.pack)} ${t.nbOffer} + ${t.ncInstallation}`}</p><div className="connection-plan-price-amount"><strong>{currency(review ? quote.amountDueNow : quote.priceBreakdown.subtotal ?? quote.priceBreakdown.total + (quote.priceBreakdown.discount ?? 0), lang)}</strong></div></dd></div></dl>}
         <BookingSavings quote={quote} lang={lang} showOriginal={review} />
         {quote && <div className="connection-booking-refund">
           <p><strong>{NEW_CONNECTION_REFUND[lang]}</strong></p>

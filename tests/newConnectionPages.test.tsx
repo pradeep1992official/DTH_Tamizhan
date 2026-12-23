@@ -100,7 +100,7 @@ it('renders compact package cards with clear pricing, accessible comparison and 
   const html = renderToStaticMarkup(<MemoryRouter><CatalogPage data={catalog} items={visible} lang="en" selected={[{ id: visible[0].pack.id, validity: 360 }]} limit={false} onToggle={() => {}} onRemove={() => {}} onValidity={() => {}} onClear={() => {}} /></MemoryRouter>);
   expect(html).not.toContain('Set-top box only');
   expect(html.replace(/<[^>]*>/g, '')).toContain('Android');
-  expect(html).toContain('≈ ₹258/month');
+  expect(html).not.toContain('/month');
   expect(html).toContain('class="connection-price-line"');
   expect(html).toContain('class="connection-card-validity"><span>Validity :</span><strong>12 months');
   expect(html).not.toContain('for 360 days');
@@ -156,7 +156,7 @@ it('puts brand, quality, box type, validity and price before pack details in car
   const html = renderToStaticMarkup(<MemoryRouter initialEntries={[compareUrl(visible.map(item => ({ id: item.pack.id, validity: 30 })))]}><ComparePage data={catalog} items={visible} lang="en" onSelection={() => {}} /></MemoryRouter>);
   const rows = html.slice(html.indexOf('<tbody>')).match(/<tr[\s\S]*?<\/tr>/g)!;
   ['Brand', 'Picture quality', 'Box type', 'Validity', 'Price for selected validity'].forEach((label, i) => expect(rows[i]).toContain(`<th scope="row">${label}</th>`));
-  expect(rows[4]).toContain('/month');
+  expect(rows[4]).not.toContain('/month');
 });
 it('renders shared comparisons with an inactive column and keeps it out of cost estimates', () => {
   const selection = [{ id: items[0].pack.id, validity: 90 }, { id: 'inactive-pack', validity: 30 }];
