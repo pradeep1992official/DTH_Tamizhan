@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, afterEach, expect, it } from 'vitest';
 import { Header } from '../src/components/Header';
 import { AccountPage } from '../src/components/AccountPage';
+import { LegalFooterLinks } from '../src/components/LegalFooterLinks';
 import { PolicyPage } from '../src/components/PolicyPage';
 import { LaunchHome } from '../src/components/NewConnection/LaunchHome';
 import { setClientRechargeEnabled } from '../src/lib/rechargeFeature';
@@ -31,6 +32,19 @@ it('keeps past recharges hidden from the account while preserving booking access
     expect(html).not.toContain('href="/history"'); expect(html).not.toContain('href="/recharge"'); expect(html).not.toContain('href="/plans"'); expect(html).not.toContain('href="/connections"'); expect(html).toContain('href="/account/bookings"');
   }
   const guest = render(<AccountPage recharge={false} user={null} currentLang="ta" onOpenAuth={() => {}} />); expect(guest).toContain('href="/new-connection"'); expect(guest).not.toContain('href="/history"');
+});
+it('shows customer services before settings and separates technician applications into Partners', () => {
+  const account = render(<AccountPage recharge user={user} currentLang="en" onOpenAuth={() => {}} onSignOut={() => {}} />);
+  const orderedItems = [
+    'href="/connections"', 'href="/history"', 'href="/account/bookings"', 'href="/my-tickets"',
+    'My Wallet', 'Refer friends, earn rewards', 'Profile Settings', 'Sign-in Settings', 'Log out',
+  ].map(text => account.indexOf(text));
+  expect(orderedItems.every(index => index >= 0)).toBe(true);
+  expect(orderedItems).toEqual([...orderedItems].sort((a, b) => a - b));
+  expect(account).not.toContain('href="/technician/signup"');
+  const footer = render(<LegalFooterLinks currentLang="en" />);
+  expect(footer).toContain('<summary>Partners</summary>');
+  expect(footer).toContain('href="/technician/signup">Technician application</a>');
 });
 it('exposes Browse Packs beside Recharge for guests on desktop and mobile', () => {
   setClientRechargeEnabled(true);

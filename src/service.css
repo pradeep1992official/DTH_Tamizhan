@@ -613,7 +613,7 @@ html[lang="ta"] :is(.task-language,.tabular-nums) { unicode-bidi: isolate; }
 
 /* Keep account shortcuts in one stack beside the profile. */
 .account-page{max-width:1000px;padding-block:16px 24px}
-.account-grid{gap:20px;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr)}
+.account-grid{gap:20px;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
 .account-secondary{gap:14px}
 .account-service-links { display: grid; margin-top: 16px; }
 .account-service-link { display: flex; align-items: center; gap: 12px; min-height: 80px; padding: 14px 8px; border-top: 1px solid var(--color-rule); color: var(--color-ink); text-decoration: none; border-radius: 6px; }
@@ -874,14 +874,10 @@ html[lang="ta"] :is(.task-language,.tabular-nums) { unicode-bidi: isolate; }
 .account-secondary .account-card h2{font-size:16px}
 .account-secondary .account-primary{min-height:40px;padding:8px 14px;font-size:13px}
 .account-secondary .account-text-link{min-height:36px;font-size:13px}
+.account-logout{box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:9px;justify-self:stretch;width:100%;min-height:48px;border-color:color-mix(in srgb,var(--color-error) 30%,var(--color-rule));border-radius:8px;background:color-mix(in srgb,var(--color-error) 5%,var(--color-paper));color:var(--color-error);font-weight:650;transition:background .15s ease,border-color .15s ease}
+.account-logout:hover{border-color:var(--color-error);background:color-mix(in srgb,var(--color-error) 10%,var(--color-paper))}
+@media(prefers-reduced-motion:reduce){.account-logout{transition:none}}
 @media(max-width:767px){.account-grid{grid-template-columns:minmax(0,1fr);gap:14px}.account-card{padding:18px 16px}}
-@media(max-width:767px){
-  .account-settings, .account-activity { display: contents; }
-  .account-grid > .account-settings > .account-profile { order: -3; }
-  .account-grid > .account-activity > .account-wallet { order: -2; }
-  .account-grid > .account-activity > .account-shortcuts { order: -1; }
-  .account-grid > .account-settings > .account-help { order: 1; }
-}
 
 .app-header .profile-menu :is(#dropdown-bookings-btn,.profile-tickets-link){gap:12px;min-height:44px;padding:8px 16px;font-weight:400}
 .profile-menu #dropdown-bookings-btn[aria-current="page"]{background:var(--color-accent-soft);color:var(--color-brand)}

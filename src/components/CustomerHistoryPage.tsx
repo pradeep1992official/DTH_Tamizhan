@@ -8,11 +8,17 @@ import { auth } from '../lib/firebase';
 import { paymentAuthHeaders } from '../lib/paymentAuth';
 import { formatPrice } from '../lib/catalog';
 import { paymentMethodLabel } from '../lib/customerMessages';
-import { Clock, Download, RefreshCw, ChevronDown } from '../lib/icons';
+import { AlertCircle, CheckCircle2, Clock, Download, RefreshCw, ChevronDown, Lifebuoy } from '../lib/icons';
+import { combineCustomerHistoryTransactions, type HistoryTransaction } from '../lib/customerHistoryTransactions';
 import './CustomerHistoryPage.css';
 
 type History = ReturnType<typeof customerHistory> & { nextCursor?: string | null };
 const operatorNames: Record<string, string> = { airtel_dth: 'Airtel Digital TV', sun_direct: 'Sun Direct', tata_play: 'Tata Play', dish_tv: 'Dish TV', d2h: 'D2H' };
+type StatusTone = 'success' | 'pending' | 'failed' | 'neutral';
+function TransactionStatus({ label, tone }: { label: string; tone: StatusTone }) {
+  const Icon = tone === 'success' ? CheckCircle2 : tone === 'failed' ? AlertCircle : Clock;
+  return <li className={`customer-history-transaction-status is-${tone}`}><Icon size={18} aria-hidden="true" /><span>{label}</span></li>;
+}
 export function CustomerHistoryPage({ user, currentLang, onOpenAuth }: { user: UserProfile | null; currentLang: Language; onOpenAuth: () => void }) {
   const recharge = clientRechargeEnabled();
   const [state, setState] = useState<{ uid: string; data: History } | null>(null);
@@ -24,6 +30,22 @@ export function CustomerHistoryPage({ user, currentLang, onOpenAuth }: { user: U
   const [downloading, setDownloading] = useState('');
   const [loadingMore, setLoadingMore] = useState(false);
   const text = (en: string, ta: string) => currentLang === 'ta' ? ta : en;
+  const paymentOutcome = (value: string) => value === 'paid'
+    ? { label: text('Payment successful', 'கட்டணம் வெற்றிகரமாக செலுத்தப்பட்டது'), tone: 'success' as const }
+    : value === 'initiated'
+      ? { label: text('Payment pending', 'கட்டணம் நிலுவையில் உள்ளது'), tone: 'pending' as const }
+      : value === 'failed'
+        ? { label: text('Payment failed', 'கட்டணம் தோல்வியடைந்தது'), tone: 'failed' as const }
+        : value === 'refunded'
+          ? { label: text('Payment refunded', 'கட்டணம் திருப்பிச் செலுத்தப்பட்டது'), tone: 'neutral' as const }
+          : { label: text('Payment status unavailable', 'கட்டண நிலை கிடைக்கவில்லை'), tone: 'neutral' as const };
+  const rechargeOutcome = (value?: string) => value === 'completed'
+    ? { label: text('Recharge completed', 'ரீசார்ஜ் முடிந்தது'), tone: 'success' as const }
+    : value === 'pending' || value === 'processing'
+      ? { label: text('Recharge pending', 'ரீசார்ஜ் நிலுவையில் உள்ளது'), tone: 'pending' as const }
+      : value === 'failed'
+        ? { label: text('Recharge failed', 'ரீசார்ஜ் தோல்வியடைந்தது'), tone: 'failed' as const }
+        : { label: text('Recharge status unavailable', 'ரீசார்ஜ் நிலை கிடைக்கவில்லை'), tone: 'neutral' as const };
   useEffect(() => {
     setState(null); setError(''); setBox('all'); setFilter('all'); setDownloading('');
     if (!user) { setLoading(false); return; }
@@ -56,11 +78,14 @@ export function CustomerHistoryPage({ user, currentLang, onOpenAuth }: { user: U
     finally { setLoadingMore(false); }
   }
   const date = (value: string) => new Date(value).toLocaleString(currentLang === 'ta' ? 'ta-IN' : 'en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' });
-  const status = (value: string) => ({ completed: text('Completed', 'முடிந்தது'), pending: text('Awaiting recharge', 'ரீசார்ஜ் நிலுவை'), processing: text('Awaiting recharge', 'ரீசார்ஜ் நிலுவை'), failed: text('Failed', 'தோல்வி'), paid: text('Paid', 'செலுத்தப்பட்டது'), initiated: text('Pending payment', 'கட்டணம் நிலுவை'), refunded: text('Refunded', 'திருப்பிச் செலுத்தப்பட்டது') }[value] || value);
   const boxKey = (item: { operator: string; smartCardNumber: string }) => `${item.operator}:${item.smartCardNumber}`;
-  const boxes = Array.from(new Map((data?.orders || []).map(order => [boxKey(order), order])).values());
-  const orders = (data?.orders || []).filter(order => (box === 'all' || boxKey(order) === box) && (filter === 'all' || (filter === 'pending' ? ['pending', 'processing'].includes(order.rechargeStatus) : order.rechargeStatus === filter)));
-  const payments = (data?.payments || []).filter(payment => box === 'all' || boxKey(payment) === box);
+  const transactions = data ? combineCustomerHistoryTransactions(data.orders, data.payments) : [];
+  const boxes = Array.from(new Map(transactions.filter(item => item.smartCardNumber).map(item => [boxKey(item), item])).values());
+  const matchesFilter = (item: HistoryTransaction) => filter === 'all' ||
+    (filter === 'pending' ? ['pending', 'processing'].includes(item.rechargeStatus || '') || item.paymentStatus === 'initiated' :
+      filter === 'completed' ? item.rechargeStatus === 'completed' :
+        item.rechargeStatus === 'failed' || item.paymentStatus === 'failed');
+  const visibleTransactions = transactions.filter(item => (box === 'all' || boxKey(item) === box) && matchesFilter(item));
   async function download(paymentId: string) {
     if (downloading || !user) return;
     const uid = user.uid; setDownloading(paymentId); setError('');
@@ -82,14 +107,47 @@ export function CustomerHistoryPage({ user, currentLang, onOpenAuth }: { user: U
       {error && <div role="alert" className="customer-history-error"><p>{error}</p><button type="button" onClick={() => setRefresh(value => value + 1)}>{text('Try again', 'மீண்டும் முயற்சிக்கவும்')}</button></div>}
       {loading && <p role="status">{text('Loading your history…', 'வரலாறு ஏற்றப்படுகிறது…')}</p>}
       {data && <>
-        <div className="customer-history-filters"><label>{text('Connection', 'இணைப்பு')}<select value={box} onChange={event => setBox(event.target.value)}><option value="all">{text('All boxes', 'அனைத்து பாக்ஸ்கள்')}</option>{boxes.map(item => <option key={boxKey(item)} value={boxKey(item)}>{item.operatorName} / {item.smartCardNumber}</option>)}</select></label><label>{text('Recharge status', 'ரீசார்ஜ் நிலை')}<select value={filter} onChange={event => setFilter(event.target.value)}><option value="all">{text('All statuses', 'அனைத்து நிலைகள்')}</option><option value="pending">{status('pending')}</option><option value="completed">{status('completed')}</option><option value="failed">{status('failed')}</option></select></label></div>
-        <section aria-label={text('Recharge orders', 'ரீசார்ஜ் ஆர்டர்கள்')} className="customer-history-orders">
-          {orders.map(order => <details key={order.orderId} className="customer-history-order"><summary><span><strong>{order.operatorName}</strong><small>{text('Subscriber ID', 'சந்தாதாரர் எண்')}: {order.smartCardNumber}</small><span>{order.packName}</span>{order.testMode && <small className="rzp-test-note">TEST - No real money collected. No real recharge.</small>}</span><span className="customer-history-order-total"><strong>{formatPrice(order.amount, currentLang)}</strong><span className={`customer-history-status is-${order.rechargeStatus}`}>{order.testMode ? `Test: ${status(order.rechargeStatus)}` : status(order.rechargeStatus)}</span><ChevronDown className="customer-history-expand" size={18} aria-hidden="true" /></span></summary><dl>
-            <div><dt>{text('Date (IST)', 'தேதி (IST)')}</dt><dd>{date(order.createdAt)}</dd></div><div><dt>{text('Validity', 'காலம்')}</dt><dd>{order.packValidity}</dd></div><div><dt>{text('Order ID', 'ஆர்டர் எண்')}</dt><dd>{order.orderId}</dd></div><div><dt>{text('Payment ID', 'கட்டண எண்')}</dt><dd>{order.paymentId || text('Not recorded', 'பதிவு செய்யப்படவில்லை')}</dd></div><div><dt>{text('Payment', 'கட்டணம்')}</dt><dd>{order.testMode ? `Test: ${status(order.paymentStatus)}` : status(order.paymentStatus)} / {paymentMethodLabel(order.paymentMethod, currentLang)}</dd></div><div><dt>{text('Operator reference', 'நிறுவன குறிப்பு எண்')}</dt><dd>{order.operatorRefId || text('Not provided', 'வழங்கப்படவில்லை')}</dd></div>
-          </dl>{order.rechargeStatus === 'failed' && <Link to="/help" state={{ ticketPrefill: { issueCategory: 'recharge_failed', orderId: order.orderId, brand: order.operator } }}>{text('Get Help', '\u0b89\u0ba4\u0bb5\u0bbf \u0baa\u0bc6\u0bb1\u0bc1\u0b99\u0bcd\u0b95\u0bb3\u0bcd')}</Link>}</details>)}
-          {!orders.length && <div className="customer-history-empty"><h2>{text('No recharges to show', 'ரீசார்ஜ் பதிவுகள் இல்லை')}</h2><p>{data.orders.length ? text('Try a different filter.', 'வேறு வடிப்பானைத் தேர்ந்தெடுக்கவும்.') : text('Your recharge requests will appear here after payment is confirmed.', 'கட்டணம் உறுதியானதும் ரீசார்ஜ் கோரிக்கைகள் இங்கே காட்டப்படும்.')}</p>{recharge && (<Link className="account-primary" to="/recharge">{text('Recharge a box', 'ரீசார்ஜ் செய்யவும்')}</Link>)}</div>}
+        <div className="customer-history-filters"><label>{text('Connection', 'இணைப்பு')}<select value={box} onChange={event => setBox(event.target.value)}><option value="all">{text('All boxes', 'அனைத்து பாக்ஸ்கள்')}</option>{boxes.map(item => <option key={boxKey(item)} value={boxKey(item)}>{operatorNames[item.operator] || item.operator} / {item.smartCardNumber}</option>)}</select></label><label>{text('Status', 'நிலை')}<select value={filter} onChange={event => setFilter(event.target.value)}><option value="all">{text('All statuses', 'அனைத்து நிலைகள்')}</option><option value="pending">{text('Pending', 'நிலுவையில் உள்ளது')}</option><option value="completed">{text('Recharge completed', 'ரீசார்ஜ் முடிந்தது')}</option><option value="failed">{text('Failed', 'தோல்வி')}</option></select></label></div>
+        <section aria-label={text('Recharge and payment activity', 'ரீசார்ஜ் மற்றும் கட்டண விவரங்கள்')} className="customer-history-transactions">
+          <h2>{text('Recharge and payment activity', 'ரீசார்ஜ் மற்றும் கட்டண விவரங்கள்')}</h2>
+          {visibleTransactions.length ? <div className="customer-history-transaction-list">{visibleTransactions.map(transaction => {
+            const payment = paymentOutcome(transaction.paymentStatus);
+            const rechargeState = rechargeOutcome(transaction.rechargeStatus);
+            const paymentId = transaction.payment?.status === 'paid' ? transaction.payment.id : null;
+            const operatorName = operatorNames[transaction.operator] || transaction.order?.operatorName || text('Payment', 'கட்டணம்');
+            const packName = transaction.packName || text('Recharge', 'ரீசார்ஜ்');
+            const amount = transaction.currency === 'INR' ? formatPrice(transaction.amount, currentLang) : `${transaction.currency} ${transaction.amount}`;
+            const rechargePath = operatorNames[transaction.operator] ? `/recharge?operator=${encodeURIComponent(transaction.operator)}` : '/recharge';
+            return <article key={transaction.id} className="customer-history-transaction">
+              <div className="customer-history-transaction-heading">
+                <div><h3>{operatorName}</h3><time dateTime={transaction.createdAt}>{date(transaction.createdAt)}</time></div>
+                <strong className="customer-history-transaction-amount">{amount}</strong>
+              </div>
+              <p className="customer-history-transaction-pack">{packName}</p>
+              {transaction.testMode && <small className="rzp-test-note">TEST - No real money collected. No real recharge.</small>}
+              <ul className="customer-history-transaction-statuses">
+                <TransactionStatus label={payment.label} tone={payment.tone} />
+                <TransactionStatus label={rechargeState.label} tone={rechargeState.tone} />
+              </ul>
+              <div className="customer-history-transaction-actions">
+                {paymentId && <button type="button" disabled={!!downloading} onClick={() => void download(paymentId)} aria-label={`${text('Download receipt', 'ரசீதைப் பதிவிறக்கவும்')} ${paymentId}`}><Download size={16} />{downloading === paymentId ? text('Preparing…', 'தயாராகிறது…') : text('Receipt', 'ரசீது')}</button>}
+                <Link className="customer-history-recharge-again" to={rechargePath}><RefreshCw size={16} aria-hidden="true" />{text('Recharge again', 'மீண்டும் ரீசார்ஜ் செய்யவும்')}</Link>
+                <Link to="/help" state={transaction.order?.rechargeStatus === 'failed' ? { ticketPrefill: { issueCategory: 'recharge_failed', orderId: transaction.order.orderId, brand: transaction.operator } } : undefined}><Lifebuoy size={16} aria-hidden="true" />{text('Help', 'உதவி')}</Link>
+              </div>
+              <details className="customer-history-transaction-details">
+                <summary>{text('Transaction details', 'பரிவர்த்தனை விவரங்கள்')}<ChevronDown size={18} aria-hidden="true" /></summary>
+                <dl>
+                  {transaction.smartCardNumber && <div><dt>{text('Subscriber ID', 'சந்தாதாரர் எண்')}</dt><dd>{transaction.smartCardNumber}</dd></div>}
+                  {transaction.paymentId && <div><dt>{text('Payment ID', 'கட்டண எண்')}</dt><dd>{transaction.paymentId}</dd></div>}
+                  {transaction.orderId && <div><dt>{text('Order ID', 'ஆர்டர் எண்')}</dt><dd>{transaction.orderId}</dd></div>}
+                  {transaction.packValidity && <div><dt>{text('Validity', 'காலம்')}</dt><dd>{transaction.packValidity}</dd></div>}
+                  {transaction.paymentMethod && <div><dt>{text('Payment method', 'கட்டண முறை')}</dt><dd>{paymentMethodLabel(transaction.paymentMethod, currentLang)}</dd></div>}
+                  {transaction.operatorRefId && <div><dt>{text('Operator reference', 'நிறுவன குறிப்பு எண்')}</dt><dd>{transaction.operatorRefId}</dd></div>}
+                </dl>
+              </details>
+            </article>;
+          })}</div> : <div className="customer-history-empty"><h2>{transactions.length ? text('No transactions match these filters', 'இந்த வடிப்பான்களுக்கு பரிவர்த்தனைகள் இல்லை') : text('No recharge or payment activity yet', 'ரீசார்ஜ் அல்லது கட்டண விவரங்கள் இல்லை')}</h2><p>{transactions.length ? text('Try a different connection or status.', 'வேறு இணைப்பு அல்லது நிலையைத் தேர்ந்தெடுக்கவும்.') : text('Your payments and recharge updates will appear here.', 'உங்கள் கட்டணங்கள் மற்றும் ரீசார்ஜ் நிலைகள் இங்கே காட்டப்படும்.')}</p>{recharge && <Link className="account-primary" to="/recharge">{text('Recharge now', 'இப்போது ரீசார்ஜ் செய்யவும்')}</Link>}</div>}
         </section>
-        <section className="customer-history-payment-section"><h2>{text('Your payments', 'உங்கள் கட்டணங்கள்')}</h2>{payments.length ? <div className="customer-history-table"><table><thead><tr><th>{text('Date (IST)', 'தேதி (IST)')}</th><th>{text('Connection', 'இணைப்பு')}</th><th>{text('Payment ID', 'கட்டண எண்')}</th><th>{text('Amount', 'தொகை')}</th><th>{text('Status', 'நிலை')}</th><th>{text('Receipt', 'ரசீது')}</th></tr></thead><tbody>{payments.map(payment => <tr key={payment.id}><td data-label={text('Date (IST)', '\u0ba4\u0bc7\u0ba4\u0bbf (IST)')}>{date(payment.createdAt)}</td><td data-label={text('Connection', '\u0b87\u0ba3\u0bc8\u0baa\u0bcd\u0baa\u0bc1')}>{operatorNames[payment.operator] || text('Payment', 'கட்டணம்')}<small>{payment.smartCardNumber}</small></td><td data-label={text('Payment ID', '\u0b95\u0b9f\u0bcd\u0b9f\u0ba3 \u0b8e\u0ba3\u0bcd')}>{payment.id}<small>{paymentMethodLabel(payment.paymentMethod, currentLang)}</small></td><td data-label={text('Amount', '\u0ba4\u0bca\u0b95\u0bc8')}>{payment.currency === 'INR' ? formatPrice(payment.amount, currentLang) : `${payment.currency} ${payment.amount}`}</td><td data-label={text('Status', '\u0ba8\u0bbf\u0bb2\u0bc8')}>{payment.testMode && <small className="rzp-test-note">TEST - No real money collected</small>}{payment.testMode ? `Test: ${status(payment.status)}` : status(payment.status)}</td><td data-label={text('Receipt', '\u0bb0\u0b9a\u0bc0\u0ba4\u0bc1')}>{payment.status === 'paid' ? <button type="button" disabled={!!downloading} onClick={() => void download(payment.id)} aria-label={`${text('Download PDF receipt', 'PDF ரசீதைப் பதிவிறக்கவும்')} ${payment.id}`}><Download size={16} />{downloading === payment.id ? text('Preparing…', 'தயாராகிறது…') : 'PDF'}</button> : '—'}</td></tr>)}</tbody></table></div> : <p>{text('No payments to show.', 'கட்டண பதிவுகள் இல்லை.')}</p>}</section>
         {data.nextCursor && <button type="button" className="account-primary" disabled={loadingMore} onClick={() => void loadMore()}>{loadingMore ? text('Loading…', 'ஏற்றுகிறது…') : text('Load older records', 'பழைய பதிவுகளை ஏற்றவும்')}</button>}
       </>}
     </>}

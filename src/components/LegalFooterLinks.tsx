@@ -15,7 +15,9 @@ export function LegalFooterLinks({ currentLang }: { currentLang: Language }) {
       ['/service-request', ta ? 'சேவைக் கோரிக்கை' : 'Service request'],
       ['/my-tickets', ta ? 'எனது ஆதரவுக் கோரிக்கைகள்' : 'My Support Requests'],
       ['/faq', ta ? 'DTH கேள்விகள்' : 'DTH FAQs'],
-      ['/technician/signup', ta ? 'தொழில்நுட்ப நிபுணராக இணையவும்' : 'Join as a technician'],
+    ] },
+    { title: ta ? 'கூட்டாளர்கள்' : 'Partners', links: [
+      ['/technician/signup', ta ? 'தொழில்நுட்ப நிபுணராக இணையவும்' : 'Technician application'],
     ] },
     { title: ta ? 'கொள்கைகள்' : 'Policies', links: POLICY_ROUTES.filter(route => route.key !== 'contact').map(route => [route.path, route[currentLang]]) },
   ];

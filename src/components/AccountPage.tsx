@@ -1,7 +1,7 @@
 import { clientRechargeEnabled } from '../lib/rechargeFeature';
 import { WalletCard } from './WalletCard';
 import { ReferralCard } from './ReferralCard';
-import { CalendarCheck, Lifebuoy, ClockCounterClockwise, Television, CaretRight, Wallet, Wrench } from '../lib/icons';
+import { CalendarCheck, Lifebuoy, ClockCounterClockwise, Television, CaretRight, Wallet, LogOut } from '../lib/icons';
 import { translations } from '../lib/translations';
 import React, { useEffect, useState } from 'react';
 import { paymentAuthHeaders } from '../lib/paymentAuth';
@@ -62,7 +62,7 @@ export function AccountPage({ recharge = clientRechargeEnabled(), hasPastRecharg
   };
   const copy = ta ? {
     intro: 'உங்கள் விவரங்கள், எனது இணைப்புகள் மற்றும் ரீசார்ஜ் வசதிகள் ஒரே இடத்தில்.',
-    profile: 'சுயவிவர விவரங்கள்', name: 'பெயர்', email: 'மின்னஞ்சல்', phone: 'கைபேசி எண்',
+    profile: 'சுயவிவர அமைப்புகள்', name: 'பெயர்', email: 'மின்னஞ்சல்', phone: 'கைபேசி எண்',
     missing: 'சேர்க்கப்படவில்லை', boxes: 'எனது இணைப்புகள்', manage: 'இணைப்புகளை நிர்வகிக்க',
     empty: 'இணைப்புகள் எதுவும் சேர்க்கப்படவில்லை.', emptyHelp: 'விரைவாக ரீசார்ஜ் செய்ய உங்கள் DTH இணைப்பைச் சேர்க்கவும்.',
     help: 'உதவி தேவையா?', helpText: 'ரீசார்ஜ் அல்லது கட்டணக் கேள்விகளுக்கு உதவியை அணுகவும்.',
@@ -72,7 +72,7 @@ export function AccountPage({ recharge = clientRechargeEnabled(), hasPastRecharg
     guestBrowse: 'பேக்குகளைப் பார்க்க உள்நுழையத் தேவையில்லை.', signedIn: 'உள்நுழைந்துள்ளீர்கள்',
   } : {
     intro: 'Your details, My Connections and recharge shortcuts, all in one place.',
-    profile: 'Profile details', name: 'Name', email: 'Email address', phone: 'Mobile number',
+    profile: 'Profile Settings', name: 'Name', email: 'Email address', phone: 'Mobile number',
     missing: 'Not provided', boxes: 'My Connections', manage: 'Manage connections',
     empty: 'No connections added yet', emptyHelp: 'Add a DTH connection to recharge faster.',
     help: 'Need a hand?', helpText: 'Get help with a recharge or payment question.',
@@ -87,53 +87,18 @@ export function AccountPage({ recharge = clientRechargeEnabled(), hasPastRecharg
   return <section className="account-page">
     <header className="account-heading">
       <div><h1>{t.uiYourAccount}</h1><p>{recharge ? copy.intro : t.launchAccountIntro}</p></div>
-      {user && onSignOut && <button type="button" className="account-signout" onClick={onSignOut}>{t.signOut}</button>}
     </header>
     {user ? <div className="account-grid">
-      <div className="account-secondary account-settings">
-      <section className="account-card account-profile">
-        <div className="account-identity">
-          <span className="account-avatar" aria-hidden="true">{Array.from(displayName)[0]?.toLocaleUpperCase()}</span>
-          <div><p className="account-eyebrow">{copy.signedIn}</p><h2>{displayName}</h2></div>
-        </div>
-        <div className="account-card-heading"><h3>{copy.profile}</h3>
-          {!editing && onUpdateProfile && <button type="button" className="account-text-link" onClick={() => {
-            setName(user.displayName || ''); setPhone(user.phoneNumber || ''); setError(null); setSavedProfile(false); setEditing(true);
-          }}>{t.editProfile}</button>}
-        </div>
-        {editing ? <form className="account-edit-form" onSubmit={saveProfile}>
-          <label htmlFor="account-name">{copy.name}</label>
-          <input id="account-name" autoFocus autoComplete="name" required minLength={2} maxLength={100} value={name} onChange={event => setName(event.target.value)} disabled={saving} />
-          <label htmlFor="account-phone">{copy.phone}</label>
-          <input id="account-phone" type="tel" autoComplete="tel" maxLength={20} value={phone} onChange={event => setPhone(event.target.value)} disabled={saving} />
-          <p>{copy.email}: {user.email || copy.missing}</p>
-          {error && <p role="alert" className="text-error">{error}</p>}
-          <div className="account-actions"><button type="submit" className="account-primary" disabled={saving}>{saving ? t.uiSaving : t.save}</button>
-            <button type="button" className="account-signout" disabled={saving} onClick={() => setEditing(false)}>{t.cancel}</button></div>
-        </form> : <dl>{[[copy.name, user.displayName], [copy.email, user.email], [copy.phone, user.phoneNumber]].map(([label, value]) =>
-          <div key={label}><dt>{label}</dt><dd>{value || copy.missing}</dd></div>
-        )}</dl>}
-        {savedProfile && <p role="status">{ta ? 'சுயவிவரம் சேமிக்கப்பட்டது.' : 'Profile saved.'}</p>}
-      </section>
-        <section className="account-card"><h2>{ta ? 'உள்நுழைவு முறைகள்' : 'Sign-in methods'}</h2><p className="text-sm text-muted mt-2 mb-4">{ta ? 'இதே கணக்கில் மின்னஞ்சல் கடவுச்சொல் அல்லது சரிபார்த்த தொலைபேசி எண்ணைச் சேர்க்கவும்.' : 'Add email/password or a verified phone number to this account, keeping your DTH connections and history together.'}</p><button type="button" className="account-primary" onClick={onOpenAuth}>{ta ? 'உள்நுழைவு முறைகளை நிர்வகிக்கவும்' : 'Manage sign-in methods'}</button></section>
-        <section className="account-card account-help">
-          <h2>{copy.help}</h2><p>{recharge ? copy.helpText : t.launchSupport}</p>
-          <div className="account-actions flex-wrap">
-            <Link className="account-text-link" to="/help"><span className="link-label">{ta ? 'உதவி பெறுக' : 'Get help'}</span> <span className="link-arrow" aria-hidden="true">&rarr;</span></Link>
-          </div>
-        </section>
-      </div>
       <div className="account-secondary account-activity">
         <section className="account-card account-shortcuts">
           <h2>{ta ? 'எனது சேவைகள்' : 'My services'}</h2>
-          <p>{ta ? 'உங்கள் முன்பதிவுகள், உதவி கோரிக்கைகள் மற்றும் இணைப்புகள் ஒரே இடத்தில்.' : 'Your bookings, support requests and connections in one place.'}</p>
+          <p>{ta ? 'உங்கள் இணைப்புகள், ரீசார்ஜ் வரலாறு, முன்பதிவுகள் மற்றும் உதவி கோரிக்கைகள் ஒரே இடத்தில்.' : 'My Connections, Recharge History, bookings and support requests in one place.'}</p>
           <nav className="account-service-links" aria-label={ta ? 'எனது சேவைகள்' : 'My services'}>
             {[
+              { to: '/connections', icon: Television, label: ta ? 'எனது இணைப்புகள்' : 'My Connections', hint: ta ? 'DTH இணைப்புகளை நிர்வகிக்கவும்' : 'Manage your DTH connections', visible: recharge, count: saved.length },
+              { to: '/history', icon: ClockCounterClockwise, label: ta ? 'ரீசார்ஜ் வரலாறு' : 'Recharge History', hint: ta ? 'கட்டண நிலை மற்றும் ரசீதுகள்' : 'Payment status and recharge receipts', visible: recharge },
               { to: '/account/bookings', icon: CalendarCheck, label: ta ? 'எனது முன்பதிவுகள்' : 'My Bookings', hint: ta ? 'புதிய இணைப்பு நிலை மற்றும் விவரங்கள்' : 'Track new connections and booking details', visible: true },
               { to: '/my-tickets', icon: Lifebuoy, label: ta ? 'எனது ஆதரவுக் கோரிக்கைகள்' : 'My Support Requests', hint: ta ? 'உதவி மற்றும் சேவை கோரிக்கைகள்' : 'Follow your support and service requests', visible: true },
-              { to: '/technician/signup', icon: Wrench, label: ta ? 'தொழில்நுட்ப நிபுணர் பதிவு' : 'Technician application', hint: ta ? 'விண்ணப்பித்து ஒப்புதல் நிலையைப் பார்க்கவும்' : 'Apply to join and track your approval', visible: true },
-              { to: '/history', icon: ClockCounterClockwise, label: ta ? 'ரீசார்ஜ் வரலாறு' : 'Recharge History', hint: ta ? 'கட்டண நிலை மற்றும் ரசீதுகள்' : 'Payment status and recharge receipts', visible: recharge },
-              { to: '/connections', icon: Television, label: ta ? 'எனது இணைப்புகள்' : 'My Connections', hint: ta ? 'DTH இணைப்புகளை நிர்வகிக்கவும்' : 'Manage your DTH connections', visible: recharge, count: saved.length },
             ].filter(item => item.visible).map(({ to, icon: Icon, label, hint, count }) => <Link key={to} to={to} className="account-service-link">
               <span className="account-service-icon"><Icon size={22} aria-hidden="true" /></span>
               <span className="account-service-copy"><strong>{label}</strong><small>{hint}</small></span>
@@ -150,9 +115,43 @@ export function AccountPage({ recharge = clientRechargeEnabled(), hasPastRecharg
             </summary>
             <WalletCard key={user.uid} uid={user.uid} currentLang={currentLang} onBalanceChange={amount => setWalletBalance({ uid: user.uid, amount })} />
           </details>
-          {recharge && <div className="account-actions"><Link className="account-text-link" to="/recharge">{t.navRecharge}<span aria-hidden="true"> &rarr;</span></Link></div>}
         </section>
         <ReferralCard key={user.uid} uid={user.uid} lang={currentLang} />
+        {recharge && <div className="account-actions"><Link className="account-text-link" to="/recharge">{t.navRecharge}<span aria-hidden="true"> &rarr;</span></Link></div>}
+        <section className="account-card account-help">
+          <h2>{copy.help}</h2><p>{recharge ? copy.helpText : t.launchSupport}</p>
+          <div className="account-actions flex-wrap">
+            <Link className="account-text-link" to="/help"><span className="link-label">{ta ? 'உதவி பெறுக' : 'Get help'}</span> <span className="link-arrow" aria-hidden="true">&rarr;</span></Link>
+          </div>
+        </section>
+      </div>
+      <div className="account-secondary account-settings">
+        <section className="account-card account-profile">
+          <div className="account-identity">
+            <span className="account-avatar" aria-hidden="true">{Array.from(displayName)[0]?.toLocaleUpperCase()}</span>
+            <div><p className="account-eyebrow">{copy.signedIn}</p><h2>{displayName}</h2></div>
+          </div>
+          <div className="account-card-heading"><h3>{copy.profile}</h3>
+            {!editing && onUpdateProfile && <button type="button" className="account-text-link" onClick={() => {
+              setName(user.displayName || ''); setPhone(user.phoneNumber || ''); setError(null); setSavedProfile(false); setEditing(true);
+            }}>{t.editProfile}</button>}
+          </div>
+          {editing ? <form className="account-edit-form" onSubmit={saveProfile}>
+            <label htmlFor="account-name">{copy.name}</label>
+            <input id="account-name" autoFocus autoComplete="name" required minLength={2} maxLength={100} value={name} onChange={event => setName(event.target.value)} disabled={saving} />
+            <label htmlFor="account-phone">{copy.phone}</label>
+            <input id="account-phone" type="tel" autoComplete="tel" maxLength={20} value={phone} onChange={event => setPhone(event.target.value)} disabled={saving} />
+            <p>{copy.email}: {user.email || copy.missing}</p>
+            {error && <p role="alert" className="text-error">{error}</p>}
+            <div className="account-actions"><button type="submit" className="account-primary" disabled={saving}>{saving ? t.uiSaving : t.save}</button>
+              <button type="button" className="account-signout" disabled={saving} onClick={() => setEditing(false)}>{t.cancel}</button></div>
+          </form> : <dl>{[[copy.name, user.displayName], [copy.email, user.email], [copy.phone, user.phoneNumber]].map(([label, value]) =>
+            <div key={label}><dt>{label}</dt><dd>{value || copy.missing}</dd></div>
+          )}</dl>}
+          {savedProfile && <p role="status">{ta ? 'சுயவிவரம் சேமிக்கப்பட்டது.' : 'Profile saved.'}</p>}
+        </section>
+        <section className="account-card"><h2>{ta ? 'உள்நுழைவு அமைப்புகள்' : 'Sign-in Settings'}</h2><p className="text-sm text-muted mt-2 mb-4">{ta ? 'இதே கணக்கில் மின்னஞ்சல் கடவுச்சொல் அல்லது சரிபார்த்த தொலைபேசி எண்ணைச் சேர்க்கவும்.' : 'Add email/password or a verified phone number to this account, keeping your DTH connections and history together.'}</p><button type="button" className="account-primary" onClick={onOpenAuth}>{ta ? 'உள்நுழைவு முறைகளை நிர்வகிக்கவும்' : 'Manage sign-in methods'}</button></section>
+        {onSignOut && <button type="button" className="account-signout account-logout" onClick={onSignOut}><LogOut size={18} aria-hidden="true" />{t.signOut}</button>}
       </div>
     </div> : <section className="account-card account-guest">
       <h2>{recharge ? copy.guest : t.launchGuest}</h2><p>{recharge ? copy.guestHelp : t.launchGuestHint}</p>
