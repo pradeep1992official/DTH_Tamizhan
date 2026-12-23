@@ -99,12 +99,31 @@
 .profile-admin-label small { font-family: var(--font-sans); font-size: 12px; color: var(--color-muted); font-weight: 400; }
 .profile-menu #dropdown-logout-btn { color: var(--color-error); }
 .customer-ticket { border: 1px solid var(--color-rule); border-radius: 12px; background: var(--color-paper); }
-.customer-ticket-summary { padding: 16px; cursor: pointer; font-size: 16px; }
-.customer-ticket-summary::marker { color: var(--color-brand); }
-.customer-ticket-status { display: inline-block; margin-left: 12px; padding: 4px 10px; border-radius: 999px; background: var(--color-theme-muted-soft); color: var(--color-brand); font-size: 13px; font-weight: 600; }
-.customer-ticket-body { display: grid; gap: 20px; padding: 4px 16px 20px; line-height: 1.6; }
+.customer-ticket-summary { display: block; padding: 16px; cursor: pointer; font-size: 16px; }
+.customer-ticket-summary::-webkit-details-marker { display: none; }
+.customer-ticket-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 4px 12px; overflow-wrap: anywhere; }
+.customer-ticket-card strong { font-size: 18px; }
+.customer-ticket-context, .customer-ticket-meta { grid-column: 1 / -1; color: var(--color-muted); font-size: 14px; }
+.customer-ticket-context:empty { display: none; }
+.customer-ticket-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.customer-ticket-number { font-size: 12px; }
+.customer-ticket-status { grid-area: 1 / 2; max-width: 7.5rem; text-align: center; padding: 4px 10px; border-radius: 999px; background: var(--color-theme-muted-soft); color: var(--color-brand); font-size: 13px; font-weight: 600; }
+.customer-ticket-status[data-status="in_progress"]::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-inline-end: 6px; border-radius: 50%; background: #d97706; }
+.customer-ticket-updates { grid-column: 1 / -1; justify-self: start; display: inline-flex; align-items: center; min-height: 44px; color: var(--color-brand); font-size: 14px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.customer-ticket-updates > :last-child, .customer-ticket[open] > summary .customer-ticket-updates > :first-child { display: none; }
+.customer-ticket[open] > summary .customer-ticket-updates > :last-child { display: inline; }
+.customer-ticket[open] > .customer-ticket-summary { border-bottom: 1px solid var(--color-rule); }
+.customer-ticket-body { display: grid; gap: 16px; padding: 16px; line-height: 1.5; }
+.customer-ticket-conversation { display: grid; gap: 12px; }
+.customer-ticket-conversation h3 { font-size: 16px; font-weight: 650; }
+.customer-ticket-reply { display: grid; gap: 10px; justify-items: start; }
+.customer-ticket-reply > label { width: 100%; font-size: 14px; }
+.customer-ticket-reply textarea { background: var(--color-paper); }
+.customer-ticket-details { border: 1px solid var(--color-rule); border-radius: 8px; }
+.customer-ticket-details > summary { cursor: pointer; padding: 12px; font-size: 14px; font-weight: 600; }
+.customer-ticket-details-content { display: grid; gap: 12px; padding: 0 12px 12px; font-size: 14px; overflow-wrap: anywhere; }
+.customer-ticket-details-content a { justify-self: start; text-decoration: underline; text-underline-offset: 3px; }
 .customer-ticket-label { margin-bottom: 4px; font-size: 13px; font-weight: 600; color: var(--color-muted); }
-.customer-ticket-address { padding-bottom: 16px; border-bottom: 1px solid var(--color-rule); }
 .customer-ticket-payment { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
 .customer-ticket-payment strong { font-size: 22px; }
 .customer-ticket-download { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 8px 14px; border: 1px solid var(--color-brand); border-radius: 8px; color: var(--color-brand); font-size: 14px; font-weight: 600; }
