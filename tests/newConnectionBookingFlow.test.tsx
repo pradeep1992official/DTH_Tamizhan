@@ -9,14 +9,14 @@ import { BookingConfirmation } from '../src/components/NewConnection/BookingConf
 import { BookingSummary } from '../src/components/NewConnection/BookingSummary';
 import { confirmationAddress, reviewAddress, reviewDate } from '../src/lib/newConnectionReview';
 import { PackChips, PackQualityChip } from '../src/components/NewConnection/PackChips';
-const f = vi.hoisted(() => ({ values: [] as any[], cursor: 0, effects: [] as (() => any)[], fetch: vi.fn(), load: vi.fn(), navigate: vi.fn(), openAuth: vi.fn(), google: true, search: '' }));
+const f = vi.hoisted(() => ({ values: [] as any[], cursor: 0, effects: [] as (() => any)[], fetch: vi.fn(), load: vi.fn(), navigate: vi.fn(), openAuth: vi.fn(), provider: 'google.com', search: '' }));
 vi.mock('react', async original => ({ ...await original<any>(),
   useState: (initial: any) => { const index = f.cursor++; if (!(index in f.values)) f.values[index] = typeof initial === 'function' ? initial() : initial; return [f.values[index], (value: any) => { f.values[index] = typeof value === 'function' ? value(f.values[index]) : value; }]; },
   useRef: (initial: any) => { const index = f.cursor++; if (!(index in f.values)) f.values[index] = { current: initial }; return f.values[index]; },
   useEffect: (action: any) => { f.effects.push(action); },
 }));
 vi.mock('react-router-dom', () => ({ Link: 'a', useLocation: () => ({ search: f.search }), useNavigate: () => f.navigate }));
-vi.mock('../src/lib/firebase', () => ({ auth: { currentUser: { getIdTokenResult: async () => ({ claims: { firebase: { sign_in_provider: f.google ? 'google.com' : 'password' } } }) } } }));
+vi.mock('../src/lib/firebase', () => ({ auth: { currentUser: { getIdTokenResult: async () => ({ claims: { firebase: { sign_in_provider: f.provider } } }) } } }));
 vi.mock('../src/lib/paymentAuth', () => ({ paymentAuthHeaders: async () => ({ Authorization: 'Bearer buyer', 'Content-Type': 'application/json' }) }));
 vi.mock('../src/components/RazorpayCheckout', () => ({ loadCheckout: f.load }));
 import { BookingPage } from '../src/components/NewConnection/BookingPage';
@@ -29,7 +29,7 @@ const submit = () => form().props.onSubmit({ preventDefault() {} });
 function fill(labelText: string, value: string) { const label = nodes(render()).find(n => n.type === 'label' && text(n).startsWith(labelText)); const input = nodes(label).find(n => ['input', 'select', 'textarea'].includes(n.type)); input.props.onChange({ target: { value } }); }
 function accept() { const boxes = nodes(render()).filter(n => n.type === 'input' && n.props.type === 'checkbox'); boxes.forEach(box => box.props.onChange({ target: { checked: true } })); }
 beforeEach(() => {
-  vi.clearAllMocks(); f.values = []; f.google = true; f.search = `?brand=${items[0].brand.id}&pack=${items[0].pack.id}&validity=30`;
+  vi.clearAllMocks(); f.values = []; f.provider = 'google.com'; f.search = `?brand=${items[0].brand.id}&pack=${items[0].pack.id}&validity=30`;
   vi.stubGlobal('fetch', f.fetch); vi.stubGlobal('sessionStorage', { getItem: () => null, setItem() {}, removeItem() {} });
   f.fetch.mockImplementation(async (url: string, options: any) => {
     if (url.endsWith('/config')) return { ok: true, json: async () => ({ success: true, enabledProviders: [], settings: data.settings }) };
@@ -56,8 +56,18 @@ it('requires fresh explicit consent after a server price-change response', async
   const boxes = nodes(render()).filter(n => n.type === 'input' && n.props.type === 'checkbox'); expect(boxes.every(box => box.props.checked === false)).toBe(true);
   const button = nodes(render()).find(n => n.type === 'button' && n.props.type === 'submit'); expect(button.props.disabled).toBe(true); await submit(); expect(text(render())).toContain('Please accept the terms to continue.'); expect(f.load).not.toHaveBeenCalled();
 });
-it('requires Google sign-in at confirmation and preserves the form when another provider is signed in', async () => {
-  await toReview(); accept(); f.google = false; await submit(); expect(f.openAuth).toHaveBeenCalledOnce(); expect(f.fetch.mock.calls.some(([url]) => String(url).endsWith('/orders'))).toBe(false); expect(text(render())).toContain('Please sign in with Google');
+it.each(['google.com', 'password', 'phone'])('confirms bookings after %s sign-in', async provider => {
+  f.provider = provider;
+  await toReview(); accept(); await submit();
+  expect(f.openAuth).not.toHaveBeenCalled();
+  expect(f.fetch.mock.calls.some(([url]) => String(url).endsWith('/orders'))).toBe(true);
+});
+it('rejects anonymous booking sessions and preserves the form', async () => {
+  f.provider = 'anonymous';
+  await toReview(); accept(); await submit();
+  expect(f.openAuth).toHaveBeenCalledOnce();
+  expect(f.fetch.mock.calls.some(([url]) => String(url).endsWith('/orders'))).toBe(false);
+  expect(text(render())).toContain('Please sign in to confirm this booking.');
 });
 
 it('locks a URL-selected pack and uses a single plan card with only the required price lines', async () => {

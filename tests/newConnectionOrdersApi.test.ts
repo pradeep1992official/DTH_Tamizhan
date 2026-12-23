@@ -23,7 +23,7 @@ const db = {
 vi.mock('../server/middleware/auth', () => ({
   getAdminFirestore: () => db,
   getSuperAdminEmail: () => 'root@example.com',
-  verifyAuthToken: async (req: any) => { const token = req.headers.authorization?.replace('Bearer ', ''); return token ? { uid: token, email: `${token}@example.com`, emailVerified: true, signInProvider: token === 'password-user' ? 'password' : 'google.com' } : null; },
+  verifyAuthToken: async (req: any) => { const token = req.headers.authorization?.replace('Bearer ', ''); return token ? { uid: token, email: `${token}@example.com`, emailVerified: true, signInProvider: token === 'password-user' ? 'password' : token === 'phone-user' ? 'phone' : token === 'anonymous-user' ? 'anonymous' : 'google.com' } : null; },
   isCallerAdminAuthorized: async (req: any) => ({ authorized: req.headers.authorization === 'Bearer approved-admin' }),
 }));
 vi.mock('../server/middleware/rateLimiter', () => ({ newConnectionStatusLimiter: (_req: any, _res: any, next: any) => next(), orderCreateLimiter: (_req: any, _res: any, next: any) => next(), adminLimiter: (_req: any, _res: any, next: any) => next() }));
@@ -124,7 +124,7 @@ it('runs none-mode end-to-end through HTTP, persistence and owner-only status wi
   expect((await call(`/api/new-connection/orders/${result.order.id}`)).status).toBe(401);
   expect((await call(`/api/new-connection/orders/${result.order.bookingId}`, 'buyer')).status).toBe(404);
   expect((await call('/api/new-connection/orders', undefined, input())).status).toBe(401);
-  expect((await call('/api/new-connection/orders', 'password-user', input())).status).toBe(403);
+  expect((await call('/api/new-connection/orders', 'anonymous-user', input())).status).toBe(403);
 });
 it('rejects stale displayed prices before reserving a booking for every provider', async () => {
   for (const provider of ['none', 'razorpay', 'youpi'] as const) {
@@ -237,4 +237,14 @@ it('keeps partial balances authoritative and prevents a UPI reference being used
   const confirm = (order: NewConnectionOrder) => call(`/api/admin/new-connection/payments/${order.id}/confirm`, 'approved-admin', { utr: '123456789012', amount: order.amountDueNow, bankChecked: true, note: 'Verified independently in bank' });
   expect((await confirm(first.order)).status).toBe(200); const duplicate = await confirm(second.order); expect(duplicate.status).toBe(409); expect((await duplicate.json()).code).toBe('PAYMENT_REFERENCE_USED');
   expect((await bookingStatus('buyer', second.order.id)).order.paymentStatus).toBe('pending');
+});
+
+it.each(['buyer', 'password-user', 'phone-user'])('allows creation and checkout through a verified %s session', async uid => {
+  const created = await call('/api/new-connection/orders', uid, input());
+  expect(created.status).toBe(200);
+  const result = await created.json();
+  expect(result.order.uid).toBe(uid);
+  expect((await call(`/api/new-connection/orders/${result.order.id}/checkout`, uid, {})).status).toBe(200);
+  expect((await call(`/api/new-connection/orders/${result.order.id}/checkout`, 'other-user', {})).status).toBe(404);
+  expect((await call(`/api/new-connection/orders/${result.order.id}/checkout`, 'anonymous-user', {})).status).toBe(403);
 });

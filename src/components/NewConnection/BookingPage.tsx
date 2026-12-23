@@ -1,3 +1,4 @@
+import { canSignInToBook } from '../../lib/bookingSignIn';
 import { ConsentNotice } from '../ConsentNotice';
 import { useRewardsSettings } from '../../lib/useRewards';
 import { applyBookingWallet, moneyUnits } from '../../lib/newConnectionPricing';
@@ -99,7 +100,7 @@ export function BookingPage({ data, items, lang, user, onOpenAuth }: { data: Cat
     <a href={supportPhone}>{lang === 'en' ? 'Call support' : t.nbPhone}</a> &middot; <a href={supportWhatsApp} target="_blank" rel="noopener noreferrer">WhatsApp</a>
   </div>;
   const rentalTerms = NEW_CONNECTION_RENTAL[lang];
-  const message = (code?: string) => ({ RATE_LIMITED: t.nbRateLimited, PRICE_CHANGED: t.nbPriceUpdated, NOT_SERVICEABLE: t.nbNotServiceable, INVALID_DATE: t.nbDateHint, BOOKING_LIMIT: t.nbLimit, DUPLICATE_BOOKING: t.nbDuplicate, FORM_TOO_FAST: t.nbFast, SELECTION_UNAVAILABLE: t.nbUnavailableSelection, PROVIDER_DISABLED: t.nbUnavailable, CHECKOUT_EXPIRED: t.nbExpired, SIGN_IN_REQUIRED: t.nbGoogleOnly, GOOGLE_SIGN_IN_REQUIRED: t.nbGoogleOnly, INVALID_DETAILS: t.nbRequired }[code || ''] ?? t.nbGenericError);
+  const message = (code?: string) => ({ RATE_LIMITED: t.nbRateLimited, PRICE_CHANGED: t.nbPriceUpdated, NOT_SERVICEABLE: t.nbNotServiceable, INVALID_DATE: t.nbDateHint, BOOKING_LIMIT: t.nbLimit, DUPLICATE_BOOKING: t.nbDuplicate, FORM_TOO_FAST: t.nbFast, SELECTION_UNAVAILABLE: t.nbUnavailableSelection, PROVIDER_DISABLED: t.nbUnavailable, CHECKOUT_EXPIRED: t.nbExpired, SIGN_IN_REQUIRED: t.nbSignInRequired, GOOGLE_SIGN_IN_REQUIRED: t.nbSignInRequired, INVALID_DETAILS: t.nbRequired }[code || ''] ?? t.nbGenericError);
   useEffect(() => { try { sessionStorage.setItem(storageKey, JSON.stringify(draft)); if (user) sessionStorage.removeItem('dth:nc:booking:v1:guest'); } catch {} }, [draft, storageKey]);
   useEffect(() => { let cancelled = false; setConfigError(false); fetch('/api/new-connection/config', { cache: 'no-store' }).then(async response => { if (!response.ok) throw new Error(); return response.json(); }).then(value => { if (!cancelled) { value = { ...value, enabledProviders: value.enabledProviders.filter((p: string) => p === 'razorpay') }; setConfig(value); setProvider(value.settings.advanceMode === 'none' ? 'none' : value.enabledProviders.includes(value.settings.defaultProvider) ? value.settings.defaultProvider : value.enabledProviders[0] || 'none'); } }).catch(() => { if (!cancelled) setConfigError(true); }); return () => { cancelled = true; }; }, [configAttempt]);
   async function request(path: string, body?: unknown) {
@@ -148,11 +149,11 @@ export function BookingPage({ data, items, lang, user, onOpenAuth }: { data: Cat
     if (!terms || !contact) { setErrors(current => ({ ...current, terms: lang === 'en' ? 'Please accept the terms to continue.' : t.nbAcceptTerms })); return; }
     if (quote.amountDueNow > 0 && !config.enabledProviders.includes(provider as 'razorpay')) { setNotice(t.nbUnavailable); return; }
     const currentUser = auth?.currentUser;
-    if (!currentUser) { onOpenAuth(); setNotice(t.nbGoogleOnly); return; }
+    if (!currentUser) { onOpenAuth(); setNotice(t.nbSignInRequired); return; }
     locked.current = true; setBusy(true); setNotice('');
     try {
       const token = await currentUser.getIdTokenResult();
-      if ((token.claims.firebase as { sign_in_provider?: string })?.sign_in_provider !== 'google.com') { onOpenAuth(); setNotice(t.nbGoogleOnly); return; }
+      if (!canSignInToBook((token.claims.firebase as { sign_in_provider?: string })?.sign_in_provider)) { onOpenAuth(); setNotice(t.nbSignInRequired); return; }
       const payload: BookingInput = { brandId: draft.brandId, packId: draft.packId, offerId: offer!.id, boxType: packBoxType(item!.pack), selectedValidityDays: draft.validity, ...(option?.validityMonths ? { selectedValidityMonths: option.validityMonths } : {}), connectionCount: draft.count, walletPaise, customer: customerDetailsSchema.parse(draft.customer), provider: quote.amountDueNow ? provider : 'none', consent: { terms: true, contact: true }, displayedQuote: quote, idempotencyKey: draft.key, honeypot, formStartedAt: draft.startedAt };
       const result = await request('', payload); setOrder(result.order); navigate(`/new-connection/book?order=${encodeURIComponent(result.order.id)}`, { replace: true });
       if (result.needsReview) setNotice(t.nbExisting); else { if (result.pending) setNotice(t.nbPendingHint); await openPayment(result.checkout, result.order); }
@@ -175,7 +176,7 @@ export function BookingPage({ data, items, lang, user, onOpenAuth }: { data: Cat
     return <dl className="connection-booking-breakdown" aria-live="polite">{rows.map(([label, amount]) => <div key={label}><dt>{label}</dt><dd>{currency(amount, lang)}</dd></div>)}</dl>;
   }
 
-  if (orderId && !user) return <section className="connection-state"><h1>{t.nbTitle}</h1><p>{t.nbGoogleOnly}</p><button onClick={onOpenAuth}>{t.nbGoogle}</button></section>;
+  if (orderId && !user) return <section className="connection-state"><h1>{t.nbTitle}</h1><p>{t.nbSignInRequired}</p><button onClick={onOpenAuth}>{t.nbSignIn}</button></section>;
   if (order && order.uid === user?.uid) {
     return <BookingConfirmation expanded={confirmationExpanded} onToggle={() => setConfirmationExpanded(value => !value)} order={order} item={items.find(value => value.pack.id === order.packId)} lang={lang} notice={notice} busy={busy} refundPolicy={settings.refundPolicy} receipt={breakdown({ ...order, balanceAtInstallation: withConnectionLedger(order).balance })}
       onCopy={() => { if (!navigator.clipboard) { setNotice(lang === 'en' ? 'Select and copy the booking number above.' : t.nbBookingId); return; } navigator.clipboard.writeText(order.bookingId).then(() => setNotice(lang === 'en' ? 'Booking number copied.' : t.nbBookingId)).catch(() => setNotice(lang === 'en' ? 'Could not copy. Select and copy the booking number above.' : t.nbBookingId)); }}
@@ -246,7 +247,7 @@ export function BookingPage({ data, items, lang, user, onOpenAuth }: { data: Cat
         {errors.terms && <p id="booking-terms-error" role="alert" className="connection-field-error">{errors.terms}</p>}
       </div>}
 
-        <div className="connection-booking-actions connection-details-actions">{step > 1 ? <button type="button" onClick={() => setStep(s => s - 1)}>{t.nbBack}</button> : <Link to="/new-connection">{lang === 'en' ? 'Change pack' : t.ncBack}</Link>}<button className="connection-primary" type="submit" aria-busy={busy} disabled={busy || !config || !rewardsReady || !quote || !validSelection || (step === 3 && (!terms || !contact || Boolean(quote?.amountDueNow && !config.enabledProviders.includes(provider as 'razorpay'))))}>{busy ? t.nbWorking : step < 3 ? t.nbNext : !user ? t.nbGoogle : quote?.amountDueNow ? `${t.nbPay} ${currency(quote.amountDueNow, lang)}` : lang === 'en' ? 'Book without payment' : t.nbBook}</button></div>{step === 3 && Boolean(quote?.amountDueNow && !config?.enabledProviders.length) && <p role="alert">{t.nbUnavailable}</p>}
+        <div className="connection-booking-actions connection-details-actions">{step > 1 ? <button type="button" onClick={() => setStep(s => s - 1)}>{t.nbBack}</button> : <Link to="/new-connection">{lang === 'en' ? 'Change pack' : t.ncBack}</Link>}<button className="connection-primary" type="submit" aria-busy={busy} disabled={busy || !config || !rewardsReady || !quote || !validSelection || (step === 3 && (!terms || !contact || Boolean(quote?.amountDueNow && !config.enabledProviders.includes(provider as 'razorpay'))))}>{busy ? t.nbWorking : step < 3 ? t.nbNext : !user ? t.nbSignIn : quote?.amountDueNow ? `${t.nbPay} ${currency(quote.amountDueNow, lang)}` : lang === 'en' ? 'Book without payment' : t.nbBook}</button></div>{step === 3 && Boolean(quote?.amountDueNow && !config?.enabledProviders.length) && <p role="alert">{t.nbUnavailable}</p>}
       </div><BookingSummary item={item} option={option} offer={offer} quote={quote} settings={settings} validSelection={validSelection} lang={lang} review={step === 3} /></div>
     </fieldset></form></>;
 }

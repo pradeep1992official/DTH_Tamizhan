@@ -1,3 +1,4 @@
+import { canSignInToBook } from '../../src/lib/bookingSignIn';
 import { listConnections, connectionBrandOptions, adminConnection, changeConnectionStatus, recordConnectionCollection, requestConnectionCancellation, exportConnections, connectionCounters, validConnectionId } from '../models/newConnectionManagement';
 import { refundConnection } from '../models/newConnectionRefunds';
 import { deliverConnectionNotifications } from '../models/newConnectionNotifications';
@@ -29,7 +30,7 @@ newConnectionOrdersRouter.use('/api/new-connection/orders', async (req, res, nex
 });
 newConnectionOrdersRouter.post('/api/new-connection/orders', orderCreateLimiter, async (req, res) => {
   try {
-    if (res.locals.account.signInProvider !== 'google.com') throw new BookingError('GOOGLE_SIGN_IN_REQUIRED', 403);
+    if (!canSignInToBook(res.locals.account.signInProvider)) throw new BookingError('SIGN_IN_REQUIRED', 403);
     const result = await createBooking(res.locals.account.uid, req.body);
     void deliverConnectionNotifications(result.order.id);
     if (result.duplicate) { res.json({ success: true, order: result.order, checkout: null, needsReview: true }); return; }
@@ -41,7 +42,7 @@ newConnectionOrdersRouter.get('/api/new-connection/orders/:id', newConnectionSta
   try { res.json({ success: true, ...await bookingStatus(res.locals.account.uid, req.params.id) }); } catch (e) { failure(res, e); }
 });
 newConnectionOrdersRouter.post('/api/new-connection/orders/:id/checkout', orderCreateLimiter, async (req, res) => {
-  try { z.object({}).strict().parse(req.body); if (res.locals.account.signInProvider !== 'google.com') throw new BookingError('GOOGLE_SIGN_IN_REQUIRED', 403); res.json({ success: true, ...await startBookingCheckout(res.locals.account.uid, req.params.id) }); } catch (e) { failure(res, e); }
+  try { z.object({}).strict().parse(req.body); if (!canSignInToBook(res.locals.account.signInProvider)) throw new BookingError('SIGN_IN_REQUIRED', 403); res.json({ success: true, ...await startBookingCheckout(res.locals.account.uid, req.params.id) }); } catch (e) { failure(res, e); }
 });
 newConnectionOrdersRouter.post('/api/new-connection/orders/:id/verify', orderCreateLimiter, async (req, res) => {
   try { const confirmation = z.record(z.string(), z.unknown()).parse(req.body); res.json({ success: true, order: await verifyBooking(res.locals.account.uid, req.params.id, confirmation) }); } catch (e) { failure(res, e); }
