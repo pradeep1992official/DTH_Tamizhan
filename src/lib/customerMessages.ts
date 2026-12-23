@@ -80,8 +80,8 @@ const pairs = {
   uiActive: ["Active", "செயலில் உள்ளது"], // Native Tamil review required.
   uiCurrentPack: ["Current pack", "தற்போதைய பேக்"], // Native Tamil review required.
   uiEdit: ["Edit", "திருத்தவும்"], // Native Tamil review required.
-  uiManageYourSavedSetTopBoxesAndRechargeThemQuickly: ["Manage your saved Set-Top Boxes and recharge them quickly.", "சேமித்த செட்-டாப் பாக்ஸ்களை நிர்வகித்து ரீசார்ஜ் செய்யுங்கள்."], // Native Tamil review required.
-  uiNoSavedSetTopBoxes: ["No Saved Set-Top Boxes", "செட்-டாப் பாக்ஸ்கள் இன்னும் சேமிக்கப்படவில்லை"], // Native Tamil review required.
+  uiManageYourSavedSetTopBoxesAndRechargeThemQuickly: ["Manage My Connections and recharge quickly.", "எனது இணைப்புகளை நிர்வகித்து விரைவாக ரீசார்ஜ் செய்யுங்கள்."], // Native Tamil review required.
+  uiNoSavedSetTopBoxes: ["No connections added yet", "இணைப்புகள் எதுவும் சேர்க்கப்படவில்லை"], // Native Tamil review required.
   uiDTHTamizhanHome: ["DTH Tamizhan home", "டிடிஎச் தமிழன் முகப்பு"], // Native Tamil review required.
   uiMainNavigation: ["Main navigation", "முதன்மை வழிசெலுத்தல்"], // Native Tamil review required.
   uiEnglish: ["English", "English"], // Native Tamil review required.
@@ -139,8 +139,8 @@ const pairs = {
   uiCheckingAdminAccess: ["Checking admin access…", "நிர்வாக அணுகலைச் சரிபார்க்கிறது…"], // Native Tamil review required.
   uiTheSignInWindowClosedBeforeAuthenticationCompletedTryAgainIfItKeepsHap: ["The sign-in window closed before authentication completed. Try again; if it keeps happening, check the Firebase authorized domain.", "உள்நுழைவு முடிவதற்கு முன் சாளரம் மூடப்பட்டது. மீண்டும் முயற்சிக்கவும்; தொடர்ந்தால் Firebase அங்கீகரிக்கப்பட்ட டொமைனைச் சரிபார்க்கவும்."], // Native Tamil review required.
   uiConnecting: ["Connecting...", "சரிபார்க்கப்படுகிறது..."], // Native Tamil review required.
-  uiViewSavedSetTopBoxes: ["View saved set-top boxes", "சேமித்த பெட்டிகளைப் பார்க்கவும்"], // Native Tamil review required.
-  uiSignInToAccessYourSavedConnections: ["Sign in to access your saved connections.", "சேமித்த இணைப்புகளை அணுக உள்நுழையுங்கள்."], // Native Tamil review required.
+  uiViewSavedSetTopBoxes: ["View My Connections", "எனது இணைப்புகளைப் பார்க்கவும்"], // Native Tamil review required.
+  uiSignInToAccessYourSavedConnections: ["Sign in to access My Connections.", "எனது இணைப்புகளை அணுக உள்நுழையுங்கள்."], // Native Tamil review required.
   uiSignIn: ["Sign in", "உள்நுழையுங்கள்"], // Native Tamil review required.
   uiPageNotFound: ["Page not found", "பக்கம் கிடைக்கவில்லை"], // Native Tamil review required.
   uiWeCouldNotLoadThisPage: ["We could not load this page", "பக்கத்தை ஏற்ற முடியவில்லை"], // Native Tamil review required.
@@ -188,7 +188,7 @@ const pairs = {
   uiSessionConflict: ['Idempotency key already used for another checkout.', 'இந்தக் கட்டணக் கோரிக்கை எண் ஏற்கெனவே பயன்படுத்தப்பட்டுள்ளது. புதிய அமர்வைத் தொடங்கவும்.'], // Native Tamil review required.
   uiSessionComplete: ['This test payment already has a result. Generate a new session.', 'இந்தச் சோதனைக்கு ஏற்கெனவே முடிவு உள்ளது. புதிய அமர்வைத் தொடங்கவும்.'], // Native Tamil review required.
   uiRemoveNamedBox: ['Remove {name}', '{name} பெட்டியை நீக்கவும்'], // Native Tamil review required.
-  uiConfirmRemoveBox: ['Remove “{name}” from your saved boxes?', 'சேமித்த பெட்டிகளிலிருந்து “{name}” பெட்டியை நீக்கவா?'], // Native Tamil review required.
+  uiConfirmRemoveBox: ['Remove “{name}” from My Connections?', 'எனது இணைப்புகளிலிருந்து “{name}” இணைப்பை நீக்கவா?'], // Native Tamil review required.
   uiCatalogReview: ['Pack details need checking', 'பேக் விவரங்களைச் சரிபார்க்க வேண்டும்'], // Native Tamil review required.
   uiCatalogTotalError: ['Check the total channel count.', 'மொத்தச் சேனல் எண்ணிக்கையைச் சரிபார்க்கவும்.'], // Native Tamil review required.
   uiCatalogHdError: ['Check the HD channel count; it must not exceed the total.', 'HD சேனல் எண்ணிக்கை மொத்தத்தைவிட அதிகமாக இருக்கக்கூடாது. சரிபார்க்கவும்.'], // Native Tamil review required.
@@ -238,8 +238,8 @@ const pairs = {
   uiMaintenance: ['Maintenance', 'பராமரிப்பு'], // Native Tamil review required.
   uiNoPackSelected: ['Choose a recharge amount', 'ரீசார்ஜ் தொகையைத் தேர்ந்தெடுக்கவும்'],
   uiMobileRecharge: ['Recharge', 'ரீசார்ஜ்'],
-  uiMobilePacks: ['Packs', 'பேக்குகள்'],
-  uiMobileBoxes: ['My boxes', 'பாக்ஸ்கள்'],
+  uiMobilePacks: ['Recharge Packs', 'ரீசார்ஜ் பேக்குகள்'],
+  uiMobileBoxes: ['My Connections', 'எனது இணைப்புகள்'],
   uiMobileHelp: ['Help', 'உதவி'],
   uiFlexible: ['Flexible', 'விருப்பத் தொகை'], // Native Tamil review required.
   uiSunSetup: ['Sun Direct HD dish, set-top box and remote', 'சன் டைரக்ட் HD டிஷ், செட்-டாப் பாக்ஸ் மற்றும் ரிமோட்'], // Native Tamil review required.

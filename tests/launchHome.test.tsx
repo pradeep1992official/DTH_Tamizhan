@@ -44,7 +44,7 @@ it.each([false, true])('shows My Bookings only in the signed-in mobile shortcuts
 it('honors a linked brand and ignores conflicting saved filters', () => {
   const catalog = seedCatalog();
   const brand = catalog.brands[0];
-  vi.stubGlobal('sessionStorage', { getItem: () => JSON.stringify({ brandId: catalog.brands[1].id, filters: { maxPrice: '1', language: 'unavailable' } }) });
+  vi.stubGlobal('sessionStorage', { getItem: () => JSON.stringify({ brandId: catalog.brands[1].id, dishChoice: 'unsure', filters: { maxPrice: '1', language: 'unavailable' } }) });
   try {
   const html = renderToStaticMarkup(<MemoryRouter><CatalogPage initialBrandId={brand.id} data={catalog} items={visibleCatalog(catalog)} lang="en" selected={[]} limit={false} onToggle={() => {}} onRemove={() => {}} onValidity={() => {}} onClear={() => {}} /></MemoryRouter>);
   expect(html).toContain(`value="${brand.id}" selected`);

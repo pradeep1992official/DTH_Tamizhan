@@ -8,12 +8,13 @@ import { bookingUrl, compareUrl, defaultBrowseFilters, filterSortPacks, pricingF
 import { translations } from '../../lib/translations';
 import type { Language } from '../../types';
 import { packDisplayName, packageCardLabel, validityLabel } from '../../lib/newConnectionDisplay';
-import { Check, ChevronDown } from '../../lib/icons';
+import { Check, ChevronDown, HelpCircle, House, Tv } from '../../lib/icons';
 import { PackChips } from './PackChips';
 import { PackageImage } from './PackageImage';
 import { CatalogLogo, currency, SampleNote } from './Shared';
 
 interface Props { initialBrandId?: string; data: CatalogData; items: VisiblePack[]; lang: Language; selected: PackSelection[]; limit: boolean; onToggle: (item: VisiblePack, validity: number) => void; onRemove: (id: string) => void; onValidity: (id: string, validity: number) => void; onClear: () => void }
+type DishChoice = '' | 'only_box' | 'full_set' | 'unsure';
 export function CatalogPage({ initialBrandId, data, items, lang, selected, limit, onToggle, onRemove, onValidity, onClear }: Props) {
   const catalogRef = useRef<HTMLDivElement>(null);
   const compareBarRef = useRef<HTMLElement>(null);
@@ -31,34 +32,98 @@ export function CatalogPage({ initialBrandId, data, items, lang, selected, limit
   const [savedBrowse] = useState(() => {
     try { return JSON.parse(sessionStorage.getItem('dth:pack-browse') || '{}') ?? {}; } catch { return {}; }
   });
+  const savedDishChoice: DishChoice = ['only_box', 'full_set', 'unsure'].includes(savedBrowse.dishChoice) ? savedBrowse.dishChoice : '';
+  const savedPackageType: BrowseFilters['packageType'] = savedBrowse.filters?.packageType === 'only_box' || savedBrowse.filters?.packageType === 'full_set' ? savedBrowse.filters.packageType : '';
   const linkedBrand = initialBrandId && brands.some(brand => brand.id === initialBrandId) ? initialBrandId : '';
   const [brandId, setBrandId] = useState<string>(linkedBrand || (typeof savedBrowse.brandId === 'string' ? savedBrowse.brandId : ''));
+  const [dishChoice, setDishChoice] = useState<DishChoice>(() => savedDishChoice || savedPackageType);
   const [filters, setFilters] = useState<BrowseFilters>(() => ({
     ...defaultBrowseFilters,
     ...(!linkedBrand ? {
     ...Object.fromEntries((['type', 'validity'] as const).filter(key => typeof savedBrowse.filters?.[key] === 'string').map(key => [key, savedBrowse.filters[key]])),
     sort: ['price', 'channels', 'perChannel'].includes(savedBrowse.filters?.sort) ? savedBrowse.filters.sort : 'price',
-    packageType: savedBrowse.filters?.packageType === 'only_box' || savedBrowse.filters?.packageType === 'full_set' ? savedBrowse.filters.packageType : '',
     } : {}),
+    packageType: savedDishChoice === 'unsure' ? '' : savedDishChoice === 'only_box' || savedDishChoice === 'full_set' ? savedDishChoice : !linkedBrand ? savedPackageType : '',
   }));
   const [validities, setValidities] = useState<Record<string, number>>({});
   useEffect(() => {
-    try { sessionStorage.setItem('dth:pack-browse', JSON.stringify({ brandId, filters })); } catch { /* Storage can be unavailable. */ }
-  }, [brandId, filters]);
+    try { sessionStorage.setItem('dth:pack-browse', JSON.stringify({ brandId, filters, dishChoice })); } catch { /* Storage can be unavailable. */ }
+  }, [brandId, filters, dishChoice]);
   const listed = useMemo(() => filterSortPacks(items, filters, brandId || undefined, { ...Object.fromEntries(selected.map(s => [s.id, s.validity])), ...validities }), [items, filters, brandId, selected, validities]);
   function chooseBrand(id: string) { setBrandId(id); }
-  function clearFilters() { setBrandId(''); setFilters(current => ({ ...defaultBrowseFilters, sort: current.sort })); }
+  function chooseDishChoice(choice: Exclude<DishChoice, ''>) {
+    if (selected.length) onClear();
+    setDishChoice(choice);
+    setFilters(current => ({ ...current, packageType: choice === 'unsure' ? '' : choice }));
+  }
+  function changeDishChoice() {
+    if (selected.length) onClear();
+    setDishChoice('');
+    setFilters(current => ({ ...current, packageType: '' }));
+  }
+  function clearFilters() { setBrandId(''); setFilters(current => ({ ...defaultBrowseFilters, sort: current.sort, packageType: dishChoice === 'unsure' ? '' : dishChoice || '' })); }
   const update = (key: keyof BrowseFilters, value: string) => setFilters(f => ({ ...f, [key]: value }));
-  const boxTypeLabel = lang === 'en' ? 'Box type' : '\u0baa\u0bc6\u0b9f\u0bcd\u0b9f\u0bbf \u0bb5\u0b95\u0bc8';
   const validityOptions = [...new Map(items.flatMap(item => item.pack.pricingOptions).map(option => [option.validityMonths ? `months:${option.validityMonths}` : String(option.validityDays), option])).entries()].sort((a, b) => a[1].validityDays - b[1].validityDays);
+  const startingPrices = useMemo(() => {
+    const minimumPrice = (packageType: 'only_box' | 'full_set') => {
+      let minimum = Infinity;
+      for (const item of items) {
+        if (packPackageType(item.pack) !== packageType) continue;
+        for (const option of item.pack.pricingOptions) if (option.price > 0) minimum = Math.min(minimum, option.price);
+      }
+      return Number.isFinite(minimum) ? minimum : null;
+    };
+    return { only_box: minimumPrice('only_box'), full_set: minimumPrice('full_set') };
+  }, [items]);
+  const fromPrice = (price: number | null) => price === null
+    ? (lang === 'en' ? 'Starting price unavailable' : 'தொடக்க விலை கிடைக்கவில்லை')
+    : `${lang === 'en' ? 'From' : 'முதல்'} ${currency(price, lang)}`;
   const comparisonHintId = `${filtersId}-comparison-hint`;
   const comparisonFull = selected.length >= 3;
+  const dishChoiceLabel = dishChoice === 'only_box'
+    ? (lang === 'en' ? 'Yes, I have a dish' : 'ஆம், என்னிடம் டிஷ் உள்ளது')
+    : dishChoice === 'full_set'
+      ? (lang === 'en' ? 'No, I need everything' : 'இல்லை, அனைத்தும் தேவை')
+      : (lang === 'en' ? "I'm not sure" : 'எனக்குத் தெரியவில்லை');
   if (!brands.length || !items.length) return <section className="connection-state"><h1>{t.ncSoon}</h1><p>{t.ncSoonText}</p><ShortFaq entries={newConnectionFaqs(lang)} title={lang === 'ta' ? 'அடிக்கடி கேட்கப்படும் கேள்விகள்' : 'Frequently asked questions'} /></section>;
   return <div className="connection-catalog" ref={catalogRef} data-has-comparison={selected.length > 0}>
-    <header className="connection-heading connection-catalog-heading"><h1>{t.ncNav}</h1><p>{lang === 'en' ? 'Compare packs and choose your connection.' : '\u0baa\u0bc7\u0b95\u0bcd\u0b95\u0bc1\u0b95\u0bb3\u0bc8 \u0b92\u0baa\u0bcd\u0baa\u0bbf\u0b9f\u0bcd\u0b9f\u0bc1 \u0ba4\u0bc7\u0bb0\u0bcd\u0bb5\u0bc1 \u0b9a\u0bc6\u0baf\u0bcd\u0baf\u0bb5\u0bc1\u0bae\u0bcd.'}</p></header>
+    <header className="connection-heading connection-catalog-heading"><h1>{t.ncNav}</h1><p>{lang === 'en' ? 'Start with what you have at home.' : 'உங்கள் வீட்டில் உள்ளவற்றிலிருந்து தொடங்குங்கள்.'}</p></header>
+    <section className="connection-dish-question" aria-labelledby={`${filtersId}-dish-question`}>
+      <div className="connection-dish-heading">
+        <div><h2 id={`${filtersId}-dish-question`}>{lang === 'en' ? 'Do you already have a dish at home?' : 'உங்கள் வீட்டில் ஏற்கனவே டிஷ் உள்ளதா?'}</h2><p>{lang === 'en' ? "We'll show packs that fit your setup." : 'உங்கள் அமைப்புக்கு ஏற்ற பேக்குகளைக் காட்டுகிறோம்.'}</p></div>
+        <img className="connection-dish-illustration" src="/dish-antenna.png" alt="" width="500" height="500" />
+      </div>
+      {!dishChoice ? <>
+        <div className="connection-dish-options">
+          <button type="button" className="connection-dish-option connection-dish-option-existing" onClick={() => chooseDishChoice('only_box')}>
+            <span className="connection-dish-option-top"><span className="connection-dish-option-icon" aria-hidden="true"><Tv size={20} /></span><span className="connection-dish-option-kicker">{lang === 'en' ? 'EXISTING DISH' : 'ஏற்கனவே உள்ள டிஷ்'}</span></span>
+            <strong>{lang === 'en' ? 'Yes, I have a dish' : 'ஆம், என்னிடம் டிஷ் உள்ளது'}</strong>
+            <span className="connection-dish-option-subtitle">{lang === 'en' ? 'Set-top box only' : 'செட்-டாப் பாக்ஸ் மட்டும்'}</span>
+            <b>{fromPrice(startingPrices.only_box)}</b>
+            <small>{lang === 'en' ? 'Keep your dish; add a new set-top box.' : 'உங்கள் டிஷை வைத்துக்கொண்டு புதிய செட்-டாப் பாக்ஸைச் சேர்க்கவும்.'}</small>
+          </button>
+          <button type="button" className="connection-dish-option connection-dish-option-complete" onClick={() => chooseDishChoice('full_set')}>
+            <span className="connection-dish-option-top"><span className="connection-dish-option-icon" aria-hidden="true"><House size={20} /></span><span className="connection-dish-option-kicker">{lang === 'en' ? 'COMPLETE SETUP' : 'முழு அமைப்பு'}</span></span>
+            <strong>{lang === 'en' ? 'No, I need everything' : 'இல்லை, அனைத்தும் தேவை'}</strong>
+            <span className="connection-dish-option-subtitle">{lang === 'en' ? 'Complete connection' : 'முழு இணைப்பு'}</span>
+            <b>{fromPrice(startingPrices.full_set)}</b>
+            <small>{lang === 'en' ? 'Dish, set-top box and installation included.' : 'டிஷ், செட்-டாப் பாக்ஸ் மற்றும் நிறுவல் சேர்க்கப்பட்டுள்ளது.'}</small>
+          </button>
+          <button type="button" className="connection-dish-option connection-dish-option-unsure" onClick={() => chooseDishChoice('unsure')}>
+            <span className="connection-dish-option-icon" aria-hidden="true"><HelpCircle size={20} /></span>
+            <span className="connection-dish-option-unsure-copy"><strong>{lang === 'en' ? "I'm not sure" : 'எனக்குத் தெரியவில்லை'}</strong><span>{lang === 'en' ? 'See both options before deciding.' : 'முடிவு செய்வதற்கு முன் இரண்டு விருப்பங்களையும் பார்க்கவும்.'}</span></span>
+            <span className="connection-dish-option-unsure-action">{lang === 'en' ? 'Show both' : 'இரண்டையும் காட்டு'}</span>
+          </button>
+        </div>
+      </> : <div className="connection-dish-answer">
+        <div><strong>{dishChoiceLabel}</strong></div>
+        <button type="button" onClick={changeDishChoice}>{lang === 'en' ? 'Change answer' : 'பதிலை மாற்றவும்'}</button>
+      </div>}
+      {dishChoice === 'unsure' && <p className="connection-dish-guidance">{lang === 'en' ? 'Showing both connection types.' : 'இரண்டு இணைப்பு வகைகளும் காட்டப்படுகின்றன.'}</p>}
+    </section>
+    {dishChoice && <>
     <div className="connection-list-heading"><h2>{t.ncPacks} <span>{listed.length}</span></h2><div className="connection-catalog-actions">
       <label>{t.ncBrand}<select aria-label={t.ncBrand} value={brandId} onChange={e => chooseBrand(e.target.value)}><option value="">{lang === 'en' ? 'All brands' : t.ncAll}</option>{brands.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
-      <label>{boxTypeLabel}<select aria-label={boxTypeLabel} value={filters.packageType} onChange={e => update('packageType', e.target.value)}><option value="">{t.ncAll}</option><option value="only_box">{packageCardLabel('only_box', lang)}</option><option value="full_set">{packageCardLabel('full_set', lang)}</option></select></label>
       <label>{t.ncQuality}<select aria-label={t.ncQuality} value={filters.type} onChange={e => update('type', e.target.value)}><option value="">{t.ncAll}</option><option value="HD">HD</option><option value="SD">SD</option></select></label>
       <label>{t.ncValidity}<select aria-label={t.ncValidity} value={filters.validity} onChange={e => update('validity', e.target.value)}><option value="">{t.ncAll}</option>{validityOptions.map(([key, option]) => <option key={key} value={key}>{validityLabel(option.validityDays, lang, option.validityMonths)}</option>)}</select></label>
     </div></div>
@@ -96,6 +161,7 @@ export function CatalogPage({ initialBrandId, data, items, lang, selected, limit
       })}</div>
       <p id={comparisonHintId} role="status" className="connection-limit">{comparisonFull || limit ? (lang === 'en' ? 'Maximum 3 packs selected. Remove one to choose another.' : t.ncMaxThree) : selected.length < 2 ? (lang === 'en' ? 'Select at least 2 packs' : t.ncChooseTwo) : (lang === 'en' ? 'Compare up to 3 packs' : t.ncMaxThree)}</p>
     </div><div className="connection-compare-actions"><button onClick={onClear}>{t.ncClear}</button>{selected.length >= 2 ? <Link className="connection-primary" to={compareUrl(selected)}>{t.ncCompare}</Link> : <button disabled aria-describedby={comparisonHintId}>{t.ncCompare}</button>}</div></aside>}
+    </>}
 
   </div>;
 }

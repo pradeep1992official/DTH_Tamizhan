@@ -60,14 +60,14 @@ export function refundPolicy(lang: 'en' | 'ta', business: RefundContact): Policy
     { heading: 'Installation and paid assistance', paragraphs: [
       NEW_CONNECTION_REFUND.en,
       'Contact us with your new-connection booking number to request this refund. We check the booking and payment and arrange the refund; reaching seven days does not automatically return money to your bank.',
-      'The optional ₹50 complaint-registration assistance fee is refunded in full if we do not place your complaint with the DTH provider within 24 hours of verified payment. Registering a complaint is separate from the provider fixing the fault. Track updates in My tickets.',
+      'The optional ₹50 complaint-registration assistance fee is refunded in full if we do not place your complaint with the DTH provider within 24 hours of verified payment. Registering a complaint is separate from the provider fixing the fault. Track updates in My Support Requests.',
     ] },
     { heading: 'How your refund reaches you', paragraphs: [
       'When a refund is due, we confirm the amount, initiation date and refund reference. We return it to the original payment method where supported. If that is unavailable, we explain and record the alternative. We are responsible for submitting the refund; the payment provider and bank handle the money reaching your account.',
       'Approval alone does not start bank processing. After we submit the refund, we share the payment provider’s estimated timeline. Contact us if that estimate is exceeded. Test payments collect no real money, so there is no real money to return. You never need to send another payment or share a UPI PIN or OTP to receive a refund.',
     ] },
     { heading: 'How to get help', paragraphs: [
-      'Use the Contact & Grievance Details page to get in touch with your order or ticket number, payment reference and a description of the issue. For unresolved complaints, contact the grievance officer listed there. This policy does not remove refunds or other remedies required by law.',
+      'Use the Contact Us page to get in touch with your order or ticket number, payment reference and a description of the issue. For unresolved complaints, contact the grievance officer listed there. This policy does not remove refunds or other remedies required by law.',
     ] },
   ];
 }

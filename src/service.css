@@ -571,9 +571,10 @@ html[lang="ta"] :is(.task-language,.tabular-nums) { unicode-bidi: isolate; }
 .recharge-title-row .task-language { align-self: center; flex-shrink: 0; }
 .recharge-subscriber .customer-dth-lookup { margin-top: -4px; }
 
-/* Keep all five brands together; allow horizontal scrolling on narrow screens. */
-.operator-options { max-width: none; grid-template-columns: repeat(5, minmax(120px, 1fr)); overflow-x: auto; padding-bottom: 4px; }
+/* Keep all five operators visible, stacking the last one on mobile. */
+.operator-options { max-width: none; grid-template-columns: repeat(5, minmax(0, 1fr)); padding-bottom: 4px; }
 @media (max-width: 767px) {
+  .operator-options { grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: visible; padding-bottom: 0; }
   .operator-options button { flex-direction: column; justify-content: center; }
   .operator-options button > div:last-child { text-align: center; }
 }
@@ -1413,13 +1414,14 @@ html[lang="ta"] :is(.task-language,.tabular-nums) { unicode-bidi: isolate; }
     padding: 3px;
     border: 0;
     border-radius: 0;
-    background: var(--color-accent-soft);
-    color: var(--color-brand);
+    background: transparent;
+    color: #252934;
     box-shadow: none;
     font-size: 12px;
     line-height: 1.1;
     text-align: center;
   }
+  .customer-mobile-nav .recharge-chat-launcher[aria-expanded="true"] { background: #E8EEF7; }
   .customer-mobile-nav .recharge-chat-launcher > span { white-space: normal; }
   .customer-mobile-dock {
     display: block;

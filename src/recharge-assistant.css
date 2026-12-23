@@ -8,17 +8,17 @@
   gap: 8px;
   min-height: 44px;
   padding: 8px 14px;
-  border: 2px solid var(--color-brand, #64182f);
+  border: 2px solid #252934;
   border-radius: 999px;
-  background: linear-gradient(120deg, #FFF0B3 0%, #E9B841 55%, #F5CE81 100%);
-  color: var(--color-brand, #64182f);
-  box-shadow: 0 3px 12px rgba(100,24,47,.18);
+  background: #E8EEF7;
+  color: #252934;
+  box-shadow: 0 3px 12px rgba(37,41,52,.16);
   font-size: 15px;
   font-weight: 800;
 }
 .recharge-chat-launcher > svg { flex-shrink: 0; width: 22px; height: 22px; }
 .recharge-chat-launcher > span { white-space: nowrap; }
-.recharge-chat-launcher:hover, .recharge-chat-launcher[aria-expanded="true"] { background: linear-gradient(120deg, #FFF5CC 0%, #F5CD66 55%, #FFE0A0 100%); box-shadow: 0 4px 14px rgba(100,24,47,.24); }
+.recharge-chat-launcher:hover, .recharge-chat-launcher[aria-expanded="true"] { background: #D6E0EF; box-shadow: 0 4px 14px rgba(37,41,52,.2); }
 .recharge-chat-panel {
   position: fixed;
   inset: 0 0 0 auto;

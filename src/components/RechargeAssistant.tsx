@@ -12,7 +12,7 @@ import { useNavigate } from 'react-router-dom';
 import { assistantActionSchema, assistantPages, actionNotice, rechargeExplanation, type AssistantAction } from '../lib/assistantActions';
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowRight, Bot, Microphone, X } from '../lib/icons';
+import { ArrowRight, Microphone, X } from '../lib/icons';
 import { beginVoiceInput, cancelVoiceInput, type VoiceRecognition } from '../lib/voiceInput';
 import '../recharge-assistant.css';
 import type { DthConnection, DthOperator, DthOperatorId, DthPlan, Language, PlanCatalogItem } from '../types';
@@ -35,6 +35,23 @@ interface Reply {
   subscriberLastFour?: string;
   topUpAmount?: number;
 }
+
+function AssistantAvatarIcon() {
+  return <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
+    <path d="M7 13V8" stroke="#252934" strokeWidth="1.8" strokeLinecap="round" />
+    <circle cx="7" cy="6" r="2" fill="#4B9EE8" stroke="#252934" strokeWidth="1.3" />
+    <path d="M7 14a9 9 0 0 1 18 0v5a9 9 0 0 1-18 0v-5Z" fill="#E8EEF7" stroke="#252934" strokeWidth="1.8" />
+    <rect x="4" y="14" width="4" height="8" rx="2" fill="#D6E0EF" stroke="#252934" strokeWidth="1.5" />
+    <rect x="24" y="14" width="4" height="8" rx="2" fill="#D6E0EF" stroke="#252934" strokeWidth="1.5" />
+    <rect x="9.5" y="11" width="13" height="12" rx="5" fill="#F8FAFD" stroke="#252934" strokeWidth="1.5" />
+    <circle cx="13.5" cy="16" r="1.1" fill="#252934" />
+    <circle cx="18.5" cy="16" r="1.1" fill="#252934" />
+    <path d="M13.5 19a3 3 0 0 0 5 0" stroke="#252934" strokeWidth="1.3" strokeLinecap="round" />
+    <path d="M25 19v3a3 3 0 0 1-3 3h-2" stroke="#252934" strokeWidth="1.8" strokeLinecap="round" />
+    <rect x="17.5" y="23.5" width="4" height="3" rx="1.5" fill="#4B9EE8" stroke="#252934" strokeWidth="1.2" />
+  </svg>;
+}
+
 export function RechargeAssistant({ currentLang, displayName, onCheckout }: {
   currentLang: Language;
   displayName?: string;
@@ -144,20 +161,20 @@ export function RechargeAssistant({ currentLang, displayName, onCheckout }: {
     navigate('/help', { state: { ticketPrefill: { issueCategory: draft.draft.category === 'wrong_operator' ? 'other' : draft.draft.category, description: `${draft.draft.subject}: ${draft.draft.message}`.slice(0, 1000) } } });
   }
   const notices: Record<string, string> = {
-    history: text('You can view your past recharges, payment status and receipts in My History.', 'என் வரலாறு பக்கத்தில் முந்தைய ரீசார்ஜ்கள், கட்டண நிலை மற்றும் ரசீதுகளைப் பார்க்கலாம்.'),
+    history: text('You can view past recharges, payment status and receipts in Recharge History.', 'ரீசார்ஜ் வரலாறு பக்கத்தில் முந்தைய ரீசார்ஜ்கள், கட்டண நிலை மற்றும் ரசீதுகளைப் பார்க்கலாம்.'),
     price: text('What amount would you like to recharge? Or tell me HD/SD and the duration, and I’ll find the price for this box’s operator.', 'எவ்வளவு தொகைக்கு ரீசார்ஜ் செய்ய வேண்டும்? அல்லது HD/SD மற்றும் காலத்தைக் கூறவும்; இந்த பாக்ஸின் நிறுவனத்திற்கான விலையைக் கண்டறிவேன்.'),
     operator_mismatch: text('That company does not match this box. Choose a box from that company, or tell me to use this box’s operator.', 'அந்த நிறுவனம் இந்த பாக்ஸுடன் பொருந்தவில்லை. அந்த நிறுவனத்தின் பாக்ஸைத் தேர்வு செய்யவும் அல்லது இந்த பாக்ஸின் நிறுவனத்தைக் குறிப்பிடவும்.'),
     invalid_amount: text('Enter an amount from ₹10 to ₹20,000, with up to two decimal places.', '₹10 முதல் ₹20,000 வரை தொகையை உள்ளிடவும். அதிகபட்சம் இரண்டு தசம இடங்கள்.'),
     enter_subscriber: text('Enter the subscriber ID for your new box. I’ll ask for the operator next.', 'புதிய பாக்ஸின் சந்தாதாரர் எண்ணை உள்ளிடவும். அடுத்து நிறுவனத்தைக் கேட்பேன்.'),
     choose_operator: text(`Which operator is this new box with? ID ending ${reply?.subscriberLastFour || ''}.`, `இந்த புதிய பாக்ஸ் எந்த நிறுவனத்தைச் சேர்ந்தது? எண் முடிவு ${reply?.subscriberLastFour || ''}.`),
     invalid_subscriber: text('That ID doesn’t match this operator’s format. Check the subscriber ID or choose a different operator.', 'இந்த எண் நிறுவனத்தின் வடிவத்துடன் பொருந்தவில்லை. எண்ணைச் சரிபார்க்கவும் அல்லது வேறு நிறுவனத்தைக் குறிப்பிடவும்.'),
-    no_boxes: text('Add a saved box in Saved Boxes first, then ask me to recharge it.', 'முதலில் சேமித்த பாக்ஸ்களில் உங்கள் பாக்ஸைச் சேர்க்கவும்.'),
-    choose_box: text('Which saved box should I recharge?', 'எந்த சேமித்த பாக்ஸை ரீசார்ஜ் செய்ய வேண்டும்?'),
+    no_boxes: text('Add a DTH connection in My Connections first, then ask me to recharge it.', 'முதலில் எனது இணைப்புகளில் உங்கள் DTH இணைப்பைச் சேர்க்கவும்.'),
+    choose_box: text('Which DTH connection in My Connections should I recharge?', 'எனது இணைப்புகளில் எந்த DTH இணைப்பை ரீசார்ஜ் செய்ய வேண்டும்?'),
     preferences: !reply?.intent?.quality && !reply?.intent?.months
       ? text('Would you like HD or SD, and how many months: 1, 3, 6 or 12?', 'HD அல்லது SD வேண்டுமா? எத்தனை மாதங்கள்: 1, 3, 6 அல்லது 12?')
       : !reply?.intent?.quality ? text('Would you like HD or SD?', 'HD அல்லது SD வேண்டுமா?')
       : text('How many months: 1, 3, 6 or 12?', 'எத்தனை மாதங்கள்: 1, 3, 6 அல்லது 12?'),
-    invalid_box: text('Update this box’s subscriber ID in Saved Boxes before recharging.', 'ரீசார்ஜ் செய்வதற்கு முன் பாக்ஸின் சந்தாதாரர் எண்ணைப் புதுப்பிக்கவும்.'),
+    invalid_box: text('Update this connection’s subscriber ID in My Connections before recharging.', 'ரீசார்ஜ் செய்வதற்கு முன் எனது இணைப்புகளில் சந்தாதாரர் எண்ணைப் புதுப்பிக்கவும்.'),
     operator_unavailable: text('This operator is currently unavailable. Please try later.', 'இந்த நிறுவனம் தற்போது கிடைக்கவில்லை. பிறகு முயற்சிக்கவும்.'),
     no_plans: text('No pack matches that duration and quality. Try another duration or quality.', 'இந்த காலம் மற்றும் தரத்திற்கு பேக் கிடைக்கவில்லை. வேறு காலம் அல்லது தரத்தை முயற்சிக்கவும்.'),
     awaiting_payment: text('Ready for payment. Review a matching pack below and continue to secure checkout. Recharge is submitted for manual fulfillment only after payment is verified.', 'கட்டணத்திற்குத் தயார். கீழே பேக்கைச் சரிபார்த்து கட்டணத்தைத் தொடரவும். கட்டணம் உறுதியான பிறகு நிர்வாகி ரீசார்ஜ் செய்வார்.'),
@@ -187,7 +204,7 @@ export function RechargeAssistant({ currentLang, displayName, onCheckout }: {
   const paymentPrice = (amount: number) => `₹${new Intl.NumberFormat(currentLang === 'ta' ? 'ta-IN' : 'en-IN', { maximumFractionDigits: 2 }).format(amount)}`;
   return createPortal(<>
     {createPortal(<button type="button" className="recharge-chat-launcher" aria-haspopup="dialog" aria-controls="recharge-chat-panel" aria-expanded={open} onClick={() => setOpen(true)}>
-      <Bot aria-hidden="true" /><span>{text('AI assistant', 'AI உதவியாளர்')}</span>
+      <AssistantAvatarIcon /><span>DTH AI</span>
     </button>, launcherHost || document.body)}
     <dialog ref={panelRef} id="recharge-chat-panel" className="recharge-chat-panel" aria-labelledby="recharge-chat-title"
       onCancel={() => setOpen(false)} onClose={() => setOpen(false)} onClick={event => { if (event.target === event.currentTarget) {
@@ -196,7 +213,7 @@ export function RechargeAssistant({ currentLang, displayName, onCheckout }: {
       } }}>
     {open && <div className="recharge-chat-layout">
       <header className="recharge-chat-header">
-        <div><h2 id="recharge-chat-title" className="font-semibold">{text('Recharge assistant', 'ரீசார்ஜ் உதவியாளர்')}</h2><p className="text-sm text-muted">{text('Your saved boxes. A simpler recharge.', 'உங்கள் சேமித்த பாக்ஸ்களுக்கு எளிய ரீசார்ஜ்.')}</p></div>
+        <div><h2 id="recharge-chat-title" className="font-semibold">{text('Recharge assistant', 'ரீசார்ஜ் உதவியாளர்')}</h2><p className="text-sm text-muted">{text('My Connections. A simpler recharge.', 'எனது இணைப்புகள். எளிதான ரீசார்ஜ்.')}</p></div>
         <div className="recharge-chat-header-actions">
           <button type="button" className="recharge-chat-new" disabled={busy || listening} onClick={() => { setMessages([]); setPastReplies({}); confirmedBox.current = undefined; setReply(null); setDraft(''); setError(''); setVoiceError(''); setSelectedPlanId(''); }}>{text('New request', 'புதிய கோரிக்கை')}</button>
           <button type="button" className="recharge-chat-close" onClick={() => setOpen(false)} aria-label={text('Close chat', 'உரையாடலை மூடு')}><X size={22} weight="bold" /></button>
@@ -231,7 +248,7 @@ export function RechargeAssistant({ currentLang, displayName, onCheckout }: {
         {error && <div className="space-y-2"><p role="alert" className="text-error">{error}</p>
           <button type="button" className="recharge-chat-suggestion" disabled={busy} onClick={() => void send(messages)}>{text('Retry request', 'மீண்டும் முயற்சிக்கவும்')}</button>
         </div>}
-        {reply?.state === 'history' && <a className="recharge-chat-suggestion" href="/history" onClick={() => setOpen(false)}>{text('View my recharge history', 'என் ரீசார்ஜ் வரலாற்றைப் பார்க்கவும்')} <ArrowRight size={18} /></a>}
+        {reply?.state === 'history' && <a className="recharge-chat-suggestion" href="/history" onClick={() => setOpen(false)}>{text('View Recharge History', 'ரீசார்ஜ் வரலாற்றைப் பார்க்கவும்')} <ArrowRight size={18} /></a>}
         {reply?.state === 'support_help' && <a className="recharge-chat-suggestion" href="/help" onClick={() => setOpen(false)}>{text('Get Help', 'உதவி பெறுங்கள்')} <ArrowRight size={18} /></a>}
         {reply?.suggestions?.length ? <div className="recharge-chat-choice-grid">{reply.suggestions.map(suggestion => <button type="button" key={suggestion} className="recharge-chat-suggestion" disabled={busy || messages.length >= 12} onClick={() => {
           const next = [...messages, suggestion]; setMessages(next); void send(next);

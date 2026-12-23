@@ -58,15 +58,15 @@ export function privacyPolicy(lang: 'en' | 'ta', business: PrivacyContact): Poli
     ] },
     { heading: 'Optional technician job alerts', paragraphs: ['If a technician enables job notifications, we store the account ID and browser push token to deliver service-job alerts through Firebase Cloud Messaging. Notification permission is optional and can be disabled in the app or browser settings. Turning off alerts does not delete the underlying account or service records.'] },
     { heading: 'What stays on your device', paragraphs: [
-      'Your browser may remember your sign-in, language, selected operator, saved connections and unfinished booking details. Clearing browser storage removes those local copies. It does not delete our records or sign you out of every service.',
+      'Your browser may remember your sign-in, language, selected operator, My Connections and unfinished booking details. Clearing browser storage removes those local copies. It does not delete our records or sign you out of every service.',
     ] },
     { heading: 'How long we keep it', paragraphs: [
       'We keep account and saved-connection details while needed to provide the service. We keep closed support conversations for 2 years after closure. Payment, recharge and refund records needed for GST accounts are kept for 72 months from the due date of the relevant annual return.',
       'Records involved in a legal case or investigation may be kept until one year after the final decision, or the required legal period, whichever is later. Other legal requirements may also extend this time. We review records before removing them or removing identifying details; deletion is not automatic.',
     ] },
     { heading: 'Your choices and privacy contact', paragraphs: [
-      'Use the Contact & Grievance Details page to ask to see, correct or delete your information, withdraw consent or raise a privacy concern, where applicable under Indian law. We may need to check that the account is yours. If we must keep some records, we will explain which ones and why.',
-      `DTH Tamizhan is operated by ${business.legalName}. Our business details and grievance officer’s contact for unresolved privacy complaints are on the Contact & Grievance Details page. We update this policy and its date when our services or providers change.`,
+      'Use the Contact Us page to ask to see, correct or delete your information, withdraw consent or raise a privacy concern, where applicable under Indian law. We may need to check that the account is yours. If we must keep some records, we will explain which ones and why.',
+      `DTH Tamizhan is operated by ${business.legalName}. Our business details and grievance officer’s contact for unresolved privacy complaints are on the Contact Us page. We update this policy and its date when our services or providers change.`,
     ] },
   ];
 }

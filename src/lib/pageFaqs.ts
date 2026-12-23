@@ -15,7 +15,7 @@ export const newConnectionFaqs = (lang: Language = 'en'): PageFaq[] => lang === 
 export const serviceRequestFaqs: PageFaq[] = [
   { question: 'How do I raise a DTH service request?', answer: 'Open Get Help, sign in and describe the operator, problem and requested location details. Keep your booking reference ready if the issue concerns a booking.' },
   { question: 'Is support or a technician visit free?', answer: 'General support is free. Any optional paid complaint assistance is explained before checkout. Confirm any technician work or visit charges before agreeing to the service.' },
-  { question: 'Where can I follow the reply?', answer: 'Sign in with the same account and open My tickets to read replies and track the request. Payment confirmation and completion of service are separate updates.' },
+  { question: 'Where can I follow the reply?', answer: 'Sign in with the same account and open My Support Requests to read replies and track the request. Payment confirmation and completion of service are separate updates.' },
 ];
 export function packPageFaqs(item?: VisiblePack): PageFaq[] {
   if (!item) return newConnectionFaqs();

@@ -341,7 +341,6 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
 
   return (
     <div className="recharge-page">
-      <RechargeDiscountOffers lang={currentLang} />
       <PaymentEnvironmentBanner currentLang={currentLang} />
       {/* Hero Welcome & Quick Stats */}
       <div
@@ -636,6 +635,7 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
         </div>
         </section>
       </div>
+      <RechargeDiscountOffers lang={currentLang} />
     </div>
   );
 };

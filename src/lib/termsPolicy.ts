@@ -57,14 +57,14 @@ export function termsPolicy(lang: 'en' | 'ta', business: TermsBusiness, recharge
       `${NEW_CONNECTION_RENTAL.en} Equipment, channels, activation and warranty arrangements depend on the selected provider and offer.`,
     ] },
     { heading: 'Support and optional paid assistance', paragraphs: [
-      'You do not need to buy complaint-registration assistance to get general account, website or order support. Where offered, the optional fee for helping register a DTH complaint is ₹50, shown before payment. This pays for placing the complaint with the provider. It does not guarantee a repair or a resolution time. You can contact your DTH provider directly for free help. Track support and complaint references in My tickets.',
+      'You do not need to buy complaint-registration assistance to get general account, website or order support. Where offered, the optional fee for helping register a DTH complaint is ₹50, shown before payment. This pays for placing the complaint with the provider. It does not guarantee a repair or a resolution time. You can contact your DTH provider directly for free help. Track support and complaint references in My Support Requests.',
     ] },
     ...(recharge ? [{ heading: 'Optional account checks', paragraphs: [
       'Account checks need your permission and are optional. Details come from an outside provider and may be delayed, incomplete or unavailable. A successful check does not mean a recharge is complete or a pack is available. You can enter your details manually when a check is unavailable.',
     ] }] : []),
 
     { heading: 'Problems and your rights', paragraphs: [
-      'For order or service issues, use the Contact & Grievance Details page. For unresolved complaints, contact the grievance officer listed there.',
+      'For order or service issues, use the Contact Us page. For unresolved complaints, contact the grievance officer listed there.',
       'Indian law applies. These terms do not limit your rights under applicable consumer laws.',
     ] },
   ];

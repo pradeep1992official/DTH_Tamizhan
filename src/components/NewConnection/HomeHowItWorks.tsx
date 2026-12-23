@@ -43,7 +43,7 @@ export function homeRechargeFaqs(lang: Language) {
   ],
   [
     "Money was deducted, but my recharge is pending. What should I do?",
-    "Do not pay again. Check Recharge history for the latest update. If you still need help, send us your order and payment numbers through Get Help."
+    "Do not pay again. Check Recharge History for the latest update. If you still need help, send us your order and payment numbers through Get Help."
   ],
   [
     "What if I can’t find my pack?",
@@ -59,7 +59,7 @@ export function homeRechargeFaqs(lang: Language) {
   ],
   [
     "I’ve paid. When will my TV start working?",
-    "A successful payment means we’ve received your payment; the recharge may still be waiting to finish. Check Recharge history for the latest status. If it stays pending or your TV is still not working, contact us with your order number."
+    "A successful payment means we’ve received your payment; the recharge may still be waiting to finish. Check Recharge History for the latest status. If it stays pending or your TV is still not working, contact us with your order number."
   ],
   [
     "Can I cancel a recharge or get my money back?",
@@ -67,7 +67,7 @@ export function homeRechargeFaqs(lang: Language) {
   ],
   [
     "Where can I see my bookings or get help?",
-    "Open your profile menu and choose My Bookings for new connections, or My tickets for help requests and replies. To ask for help, choose Need help on Home or Get Help in the menu. You can also call or WhatsApp us."
+    "Open your profile menu and choose My Bookings for new connections, or My Support Requests for help requests and replies. To ask for help, choose Need help on Home or Get Help in the menu. You can also call or WhatsApp us."
   ]
 ];
 }
@@ -82,7 +82,7 @@ export function HomeHowItWorks({ lang, connectionSteps, recharge, serverRendered
   ] : [
     { title: 'Choose your connection', body: 'Select your operator and enter your subscriber ID, or use a saved box.' },
     { title: 'Choose a pack or top-up', body: 'Review the pack, validity and amount before paying.' },
-    { title: 'Track the recharge', body: 'Check Recharge history for payment and operator completion separately.' },
+    { title: 'Track the recharge', body: 'Check Recharge History for payment and operator completion separately.' },
   ] : task === 'service' ? ta ? [
     { title: 'பிரச்சனையைத் தெரிவிக்கவும்', body: 'நிறுவனம் மற்றும் பிரச்சனையைத் தேர்ந்தெடுத்து தேவையான விவரங்களை வழங்கவும்.' },
     { title: 'சரிபார்த்து அனுப்பவும்', body: 'பொது உதவி இலவசம். விருப்பக் கட்டண உதவி இருந்தால் செலுத்தும் முன் விளக்கப்படும்.' },
@@ -90,7 +90,7 @@ export function HomeHowItWorks({ lang, connectionSteps, recharge, serverRendered
   ] : [
     { title: 'Tell us the problem', body: 'Choose the problem and provide the details needed to help.' },
     { title: 'Review and submit', body: 'General support is free. Optional paid complaint assistance is explained before checkout.' },
-    { title: 'Follow the updates', body: 'Read replies and track your request in My tickets.' },
+    { title: 'Follow the updates', body: 'Read replies and track your request in My Support Requests.' },
   ] : connectionSteps;
   return <div className="home-how-it-works"><h2 id="home-details-title">{ta ? 'எப்படிச் செயல்படும்' : 'How it works'}</h2>
     {!serverRendered && <div className="home-how-tabs" role="tablist" aria-label={ta ? 'சேவைகள்' : 'Services'}>{tasks.map((value, index) => <button type="button" key={value} role="tab" id={`how-tab-${value}`} aria-selected={task === value} aria-controls="home-how-panel" tabIndex={task === value ? 0 : -1} onClick={() => setTask(value)} onKeyDown={event => {

@@ -38,7 +38,7 @@ export function ServiceRequestPage() {
       <p className="service-request-security">Never share passwords, OTPs, payment PINs or CVVs.</p>
       <div className="service-request-actions">
         <a className="service-request-primary" href="/help">Sign in and raise a request</a>
-        <a className="service-request-secondary" href="/my-tickets">Track My tickets</a>
+        <a className="service-request-secondary" href="/my-tickets">Track My Support Requests</a>
       </div>
     </section>
     <ShortFaq entries={serviceRequestFaqs} />

@@ -156,7 +156,7 @@ export const RechargesTab: React.FC<RechargesTabProps> = ({
                   </td>
                 </tr>
               ) : ordersLoading ? (
-                <tr><td colSpan={8} className="p-8 text-center text-muted" role="status">Loading recharge history...</td></tr>
+                <tr><td colSpan={8} className="p-8 text-center text-muted" role="status">Loading Recharge History...</td></tr>
               ) : filteredOrders.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="p-8 text-center text-muted">

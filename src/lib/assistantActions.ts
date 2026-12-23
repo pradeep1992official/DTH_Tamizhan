@@ -59,8 +59,8 @@ export function actionNotice(action: AssistantAction, language: AssistantLanguag
     if (action.type === 'show_plans') return say(`${action.plans.length} பொருத்தமான திட்டங்களைக் காட்டுகிறேன்.`, `${action.plans.length} matching plans-ai kaatturen.`);
     const pages = {
       help: ['உதவி பெறுங்கள்', 'Get Help'],
-      support: ['உதவி', 'Support'], my_tickets: ['எனது கோரிக்கைகள்', 'My tickets'], service_request: ['சேவை கோரிக்கை', 'Service request'],
-      home: ['முகப்பு', 'Home'], recharge: ['ரீசார்ஜ்', 'Recharge'], plans: ['திட்டங்கள்', 'Plans'], connections: ['சேமித்த பாக்ஸ்கள்', 'Saved boxes'],
+      support: ['உதவி', 'Support'], my_tickets: ['எனது ஆதரவுக் கோரிக்கைகள்', 'My Support Requests'], service_request: ['சேவை கோரிக்கை', 'Service request'],
+      home: ['முகப்பு', 'Home'], recharge: ['ரீசார்ஜ்', 'Recharge'], plans: ['ரீசார்ஜ் பேக்குகள்', 'Recharge Packs'], connections: ['எனது இணைப்புகள்', 'My Connections'],
       contact: ['தொடர்பு', 'Contact'], refund: ['பணத்திருப்பல் கொள்கை', 'Refund policy'], privacy: ['தனியுரிமைக் கொள்கை', 'Privacy policy'], terms: ['விதிமுறைகள்', 'Terms'], account: ['கணக்கு', 'Account'], history: ['வரலாறு', 'History'],
     };
     return say(`${pages[action.page][0]} பக்கத்தைத் திறக்கிறேன்…`, `${pages[action.page][1]} page-ai thirakkuren…`);

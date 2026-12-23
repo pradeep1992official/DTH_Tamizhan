@@ -31,7 +31,7 @@ export function paymentWhatsAppLink(payment: PaymentNotice) {
     ...(payment.packValidity ? [`Validity: ${clean(payment.packValidity)}`] : []),
     `Payment ID: ${clean(payment.id)}`, `Order ID: ${clean(payment.orderId)}`,
     'Your recharge is awaiting manual processing. This confirms payment only.',
-    'Sign in to DTH Tamizhan → My History to download your receipt.',
+    'Sign in to DTH Tamizhan → Recharge History to download your receipt.',
   ]);
 }
 export function rechargeWhatsAppLink(order: RechargeOrder) {
@@ -47,6 +47,6 @@ export function rechargeWhatsAppLink(order: RechargeOrder) {
     `Amount: INR ${order.amount.toLocaleString('en-IN')}`,
     `Order ID: ${clean(order.orderId)}`,
     ...(order.operatorRefId ? [`Operator reference: ${clean(order.operatorRefId)}`] : []),
-    'Sign in to DTH Tamizhan → My History to view your recharge and receipt.',
+    'Sign in to DTH Tamizhan → Recharge History to view your recharge and receipt.',
   ]);
 }

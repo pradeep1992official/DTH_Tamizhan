@@ -540,7 +540,7 @@ export function MainApp() {
       <main id="main-content" className="app-main">
         {connectionError && <p role="alert" className="border border-rule rounded-lg p-3 my-3 text-error">{connectionError}</p>}
         {sessionError && <p role="alert" className="border border-rule rounded-lg p-3 my-3 text-error">{sessionError}</p>}
-        {recharge && location.pathname !== '/' && user && (Object.values(assistantPages) as string[]).includes(location.pathname) && <React.Suspense fallback={null}><RechargeAssistant key={user.uid} currentLang={currentLang} displayName={user.displayName}
+        {recharge && user && (location.pathname === '/' || (Object.values(assistantPages) as string[]).includes(location.pathname)) && <React.Suspense fallback={null}><RechargeAssistant key={user.uid} currentLang={currentLang} displayName={user.displayName}
           onCheckout={(plan, box, operator) => handleInitiatePayment(plan, null, operator, box.smartCardNumber, false)} /></React.Suspense>}
         <React.Suspense fallback={<section><h1>{pageMetadata(location.pathname, currentLang, recharge).title.split(' | ')[0]}</h1><p role="status">{translations[currentLang].loadingCatalog}</p></section>}>
         <Routes>

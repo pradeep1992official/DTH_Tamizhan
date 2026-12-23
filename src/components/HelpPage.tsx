@@ -46,7 +46,7 @@ export function HelpPage({ user, currentLang, onOpenAuth }: { user: UserProfile 
   async function verify(value: Record<string, string>) {
     setPayment(value); locked.current = true; setBusy(true);
     try { const response = await fetch('/api/service-requests/verify', { method: 'POST', headers: await ticketAuthHeaders(), body: JSON.stringify(value) }); const data = await response.json(); if (!response.ok) throw new Error();
-      setNotice(data.paid ? say('Payment verified. Track updates in My tickets.', 'கட்டணம் உறுதியானது. எனது கோரிக்கைகளில் பார்க்கவும்.') : say('Payment is pending. Do not pay again.', 'கட்டணம் நிலுவையில் உள்ளது. மீண்டும் செலுத்த வேண்டாம்.')); if (data.paid) { setPayment(null); setPaymentConfirmed(true); }
+      setNotice(data.paid ? say('Payment verified. Track updates in My Support Requests.', 'கட்டணம் உறுதியானது. எனது ஆதரவுக் கோரிக்கைகளில் பார்க்கவும்.') : say('Payment is pending. Do not pay again.', 'கட்டணம் நிலுவையில் உள்ளது. மீண்டும் செலுத்த வேண்டாம்.')); if (data.paid) { setPayment(null); setPaymentConfirmed(true); }
     } catch { setError(say('Payment is unconfirmed. Retry verification; do not pay again.', 'கட்டணம் உறுதியாகவில்லை. சரிபார்க்கவும்; மீண்டும் செலுத்த வேண்டாம்.')); }
     finally { setBusy(false); locked.current = false; }
   }
@@ -62,7 +62,7 @@ export function HelpPage({ user, currentLang, onOpenAuth }: { user: UserProfile 
     finally { locked.current = false; setBusy(false); }
   }
   return <section aria-label={say('Get Help', '\u0b89\u0ba4\u0bb5\u0bbf')} className="help-page">
-    <header className="help-page-header"><div><span className="help-page-eyebrow">{say('Customer support', 'வாடிக்கையாளர் உதவி')}</span><h1>{say('Get Help', 'உதவி பெறுங்கள்')}</h1></div><Link to="/my-tickets">{say('My tickets', 'எனது கோரிக்கைகள்')}</Link></header>
+    <header className="help-page-header"><div><span className="help-page-eyebrow">{say('Customer support', 'வாடிக்கையாளர் உதவி')}</span><h1>{say('Get Help', 'உதவி பெறுங்கள்')}</h1></div><Link to="/my-tickets">{say('My Support Requests', 'எனது ஆதரவுக் கோரிக்கைகள்')}</Link></header>
     {error && <p role="alert" className="help-status help-status-error">{error}</p>}{notice && <p role="status" className="help-status">{notice}</p>}
     {!user ? <button className="admin-primary help-signin" onClick={onOpenAuth}>{say('Sign in to continue', 'தொடர உள்நுழையவும்')}</button> : !ticket ? <form className="help-support-form" onSubmit={async event => {
       event.preventDefault(); if (locked.current || !problem) return;
@@ -120,11 +120,11 @@ export function HelpPage({ user, currentLang, onOpenAuth }: { user: UserProfile 
             if (data.paid || data.pending) { if (data.paid) setPaymentConfirmed(true); setNotice(data.paid ? say('Payment already received.', 'கட்டணம் ஏற்கனவே பெறப்பட்டது.') : say('Payment is pending. Do not pay again.', 'கட்டணம் நிலுவையில் உள்ளது. மீண்டும் செலுத்த வேண்டாம்.')); locked.current = false; setBusy(false); return; }
             if (!window.Razorpay) throw new Error('Checkout unavailable.');
             const checkout = new window.Razorpay({ key: data.key_id, order_id: data.order_id, amount: 5000, currency: 'INR', name: 'DTH Tamizhan', description: ticket.ticketNo,
-              handler: (value: Record<string, string>) => void verify({ ...value, ticketId: ticket.id }), modal: { ondismiss: () => { locked.current = false; setBusy(false); setNotice(say('Checkout closed. Resume from My tickets.', 'கட்டணப் பக்கம் மூடப்பட்டது. எனது கோரிக்கைகளில் தொடரவும்.')); } } }); checkout.open();
+              handler: (value: Record<string, string>) => void verify({ ...value, ticketId: ticket.id }), modal: { ondismiss: () => { locked.current = false; setBusy(false); setNotice(say('Checkout closed. Resume from My Support Requests.', 'கட்டணப் பக்கம் மூடப்பட்டது. எனது ஆதரவுக் கோரிக்கைகளில் தொடரவும்.')); } } }); checkout.open();
           } catch (e) { setError(e instanceof Error ? e.message : 'Checkout unavailable.'); locked.current = false; setBusy(false); }
         }}>{say('Let us do it for ₹50', 'நாங்கள் பதிவு செய்ய ₹50')}</button>
         <p className="text-xs text-muted">{say('Secure payment via Razorpay.', 'Razorpay மூலம் பாதுகாப்பான கட்டணம்.')}</p>
-      </> : <p>{say('Track updates in My tickets.', 'எனது கோரிக்கைகளில் நிலையைப் பார்க்கலாம்.')}</p>}
+      </> : <p>{say('Track updates in My Support Requests.', 'எனது ஆதரவுக் கோரிக்கைகளில் நிலையைப் பார்க்கலாம்.')}</p>}
       {payment && <button className="admin-primary" disabled={busy} onClick={() => void verify(payment)}>{say('Retry verification', 'மீண்டும் சரிபார்க்கவும்')}</button>}
       {!paymentConfirmed && !payment && !ticket.payment.paidAt && ['open', 'in_progress', 'pending_payment', 'expired'].includes(ticket.status) && <button type="button" className="admin-quiet w-full min-h-11" disabled={busy} onClick={() => void cancel()}>{say('Cancel request', 'கோரிக்கையை ரத்து செய்')}</button>}
         <p className="text-xs text-muted">{say('Disclaimer:', 'பொறுப்புத் துறப்பு:')} {say('For free help, contact your DTH provider’s customer care directly.', 'இலவச உதவிக்கு உங்கள் DTH நிறுவனத்தின் வாடிக்கையாளர் சேவையை நேரடியாகத் தொடர்புகொள்ளவும்.')}</p>

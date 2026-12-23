@@ -32,7 +32,7 @@ it('includes in-site recharge, account-check and tracking answers when recharge 
   const tree = HomeDetails({ currentLang: 'en', catalog: seedCatalog(), recharge: true });
   const copy = text(tree);
   expect(copy).toContain('Tap Recharge now on Home'); expect(copy).toContain('account-check service is unavailable');
-  expect(copy).toContain('Recharge history'); expect(copy).toContain('My tickets');
+  expect(copy).toContain('Recharge History'); expect(copy).toContain('My Support Requests');
   expect(copy).not.toContain('use your operator’s official recharge app');
   state.expanded = false;
 });

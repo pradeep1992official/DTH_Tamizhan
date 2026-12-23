@@ -63,7 +63,7 @@ export function CustomerDetailsPage({ customerId, getAuthHeaders, currentLang, o
           <small>{date(box.lastRechargeDate)}</small>
         </div>)}</div>
       </section>
-      <section className="customer-details-card"><h3>{text('Recharge history', 'ரீசார்ஜ் வரலாறு')} <span>({data.orders.length})</span></h3>
+      <section className="customer-details-card"><h3>{text('Recharge History', 'ரீசார்ஜ் வரலாறு')} <span>({data.orders.length})</span></h3>
         <div className="customer-details-scroll"><table><thead><tr><th>{text('Date (IST)', 'தேதி (IST)')}</th><th>{text('Box / Operator', 'பாக்ஸ் / நிறுவனம்')}</th><th>{text('Plan / Validity', 'திட்டம் / காலம்')}</th><th>{text('Amount', 'தொகை')}</th><th>{text('Status', 'நிலை')}</th><th>{text('References & notes', 'குறிப்புகள்')}</th></tr></thead><tbody>{data.orders.map(order => <tr key={order.orderId}><td>{date(order.createdAt)}</td><td>{order.operatorName}<small>{order.smartCardNumber}</small></td><td>{order.packName}<small>{order.packValidity}</small></td><td>{formatPrice(order.amount, currentLang)}</td><td>{status(order.rechargeStatus)}</td><td><span>{order.orderId}</span>{order.paymentId && <small>{order.paymentId}</small>}{order.operatorRefId && <small>{order.operatorRefId}</small>}{order.workerNotes && <small>{order.workerNotes}</small>}</td></tr>)}</tbody></table></div>
         {!data.orders.length && <p>{text('No recharge history recorded.', 'ரீசார்ஜ் வரலாறு இல்லை.')}</p>}
       </section>

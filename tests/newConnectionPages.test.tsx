@@ -10,6 +10,10 @@ import { CatalogPage } from '../src/components/NewConnection/CatalogPage';
 import { ChannelBrowser } from '../src/components/NewConnection/Shared';
 import { ComparePage } from '../src/components/NewConnection/ComparePage';
 const data = seedCatalog(); const items = visibleCatalog(data);
+function renderCatalog(element: React.ReactElement) {
+  vi.stubGlobal('sessionStorage', { getItem: () => JSON.stringify({ dishChoice: 'unsure' }), setItem() {} });
+  try { return renderToStaticMarkup(element); } finally { vi.unstubAllGlobals(); }
+}
 it('renders readable comparison punctuation, short brand tabs and subset insights in both languages', () => {
   const catalog = seedCatalog();
   const [first, second] = catalog.brands;
@@ -97,8 +101,7 @@ it('renders compact package cards with clear pricing, accessible comparison and 
   catalog.packs[0] = { ...catalog.packs[0], name: 'Tamil Super Star HD - ONLY BOX', packageType: 'only_box', boxType: 'Android', pricingOptions: [{ validityDays: 360, validityMonths: 12, price: 3100 }] };
   catalog.packs[1].packageType = 'full_set';
   const visible = visibleCatalog(catalog);
-  const html = renderToStaticMarkup(<MemoryRouter><CatalogPage data={catalog} items={visible} lang="en" selected={[{ id: visible[0].pack.id, validity: 360 }]} limit={false} onToggle={() => {}} onRemove={() => {}} onValidity={() => {}} onClear={() => {}} /></MemoryRouter>);
-  expect(html).not.toContain('Set-top box only');
+  const html = renderCatalog(<MemoryRouter><CatalogPage data={catalog} items={visible} lang="en" selected={[{ id: visible[0].pack.id, validity: 360 }]} limit={false} onToggle={() => {}} onRemove={() => {}} onValidity={() => {}} onClear={() => {}} /></MemoryRouter>);
   expect(html.replace(/<[^>]*>/g, '')).toContain('Android');
   expect(html).not.toContain('/month');
   expect(html).toContain('class="connection-price-line"');
@@ -112,13 +115,16 @@ it('renders compact package cards with clear pricing, accessible comparison and 
   expect(html).toContain('New dish. An existing dish is required.');
   expect(html).toContain('data-selected="true"');
   expect(html).toContain('Selected for comparison');
-  expect(html).toContain('More filters');
-  expect(html).toContain('aria-label="Sort by"');
-  expect(html).toContain('aria-label="Box type"');
+  expect(html).toContain('Showing both connection types');
+  expect(html).toContain('aria-label="Picture quality"');
+  expect(html).toContain('aria-label="Validity"');
+  expect(html).not.toContain('aria-label="Box type"');
+  expect(html).toContain('Do you already have a dish at home?');
   expect(html).toContain('aria-label="Compare: Tamil Super Star HD"');
   expect(html).toContain('connection-package-info');
   expect(html).not.toContain('class="connection-badge"');
-  expect(html).toContain('Compare packs and choose your connection.');
+  expect(html).toContain('Start with what you have at home.');
+  expect(html).toContain('src="/dish-antenna.png"');
   expect(html).not.toContain('class="connection-filter-panel"');
   expect(html).not.toContain(catalog.brands[0].description);
   expect(html).not.toContain('₹3,100.00');
@@ -129,7 +135,7 @@ it('renders compact package cards with clear pricing, accessible comparison and 
 });
 it('renders all available brands together in English and Tamil with booking links and visible counts', () => {
   for (const lang of ['en', 'ta'] as const) {
-    const html = renderToStaticMarkup(<MemoryRouter><CatalogPage data={data} items={items} lang={lang} selected={[]} limit={false} onToggle={() => {}} onRemove={() => {}} onValidity={() => {}} onClear={() => {}} /></MemoryRouter>);
+    const html = renderCatalog(<MemoryRouter><CatalogPage data={data} items={items} lang={lang} selected={[]} limit={false} onToggle={() => {}} onRemove={() => {}} onValidity={() => {}} onClear={() => {}} /></MemoryRouter>);
     expect((html.match(/class="connection-pack"/g) ?? []).length).toBe(items.length);
     expect(html).toContain('/new-connection/book?brand='); expect(html).toContain('validity=30');
     expect(html).toContain(lang === 'ta' ? 'சேனல்களைப் பார்க்க' : 'View channels');
@@ -141,11 +147,11 @@ it('renders all available brands together in English and Tamil with booking link
     for (const brand of data.brands) expect(html).toContain(brand.name);
   }
 });
-it('puts brand, quality, box type, validity and price before pack details in cards and comparisons', () => {
+it('puts dish choice, quality, validity and price before pack details in cards and comparisons', () => {
   const catalog = seedCatalog();
   catalog.packs = catalog.packs.slice(0, 2).map((pack, i) => ({ ...pack, type: i ? 'SD' as const : 'HD' as const, packageType: i ? 'full_set' as const : 'only_box' as const }));
   const visible = visibleCatalog(catalog);
-  const grid = renderToStaticMarkup(<MemoryRouter><CatalogPage data={catalog} items={visible} lang="en" selected={[{ id: visible[0].pack.id, validity: 30 }]} limit={false} onToggle={() => {}} onRemove={() => {}} onValidity={() => {}} onClear={() => {}} /></MemoryRouter>);
+  const grid = renderCatalog(<MemoryRouter><CatalogPage data={catalog} items={visible} lang="en" selected={[{ id: visible[0].pack.id, validity: 30 }]} limit={false} onToggle={() => {}} onRemove={() => {}} onValidity={() => {}} onClear={() => {}} /></MemoryRouter>);
   const cards = grid.match(/<article[\s\S]*?<\/article>/g)!;
   for (const card of cards) {
     const sections = ['connection-pack-product', 'connection-pack-chips', 'connection-price', 'connection-pack-muted', 'connection-card-actions'].map(name => card.indexOf(`class="${name}"`));
@@ -206,12 +212,13 @@ it('keeps pack context, calendar pricing and booking action beside verifiable HD
 });
 
 it('restores the primary catalog filters when returning to packs', () => {
-  vi.stubGlobal('sessionStorage', { getItem: () => JSON.stringify({ brandId: data.brands[0].id, filters: { packageType: 'only_box', sort: 'channels' } }) });
+  vi.stubGlobal('sessionStorage', { getItem: () => JSON.stringify({ brandId: data.brands[0].id, dishChoice: 'only_box', filters: { packageType: 'only_box', sort: 'channels' } }) });
   try {
     const html = renderToStaticMarkup(<MemoryRouter><CatalogPage data={data} items={items} lang="en" selected={[]} limit={false} onToggle={() => {}} onRemove={() => {}} onValidity={() => {}} onClear={() => {}} /></MemoryRouter>);
-    expect(html).toContain('value="only_box" selected=""');
-    expect(html).toContain('aria-label="Sort by"');
-    expect(html).toContain('More filters');
+    expect(html).toContain('Yes, I have a dish');
+    expect(html).not.toContain('aria-label="Box type"');
+    expect(html).toContain('aria-label="Picture quality"');
+    expect(html).toContain('aria-label="Validity"');
     expect(html).not.toContain('Language: Tamil');
     expect(html).toContain(`value="${data.brands[0].id}" selected=""`);
   } finally { vi.unstubAllGlobals(); }
@@ -221,7 +228,7 @@ it('enforces comparison limits with consistent branded chips and selection overl
   const catalog = seedCatalog();
   catalog.packs = Array.from({ length: 4 }, (_, i) => ({ ...catalog.packs[0], id: `comparison-${i}`, name: `Tamil Pack ${i} - ONLY BOX`, packageType: 'only_box' as const }));
   const visible = visibleCatalog(catalog);
-  const render = (count: number) => renderToStaticMarkup(<MemoryRouter><CatalogPage data={catalog} items={visible} lang="en" selected={visible.slice(0, count).map(item => ({ id: item.pack.id, validity: 30 }))} limit={false} onToggle={() => {}} onRemove={() => {}} onValidity={() => {}} onClear={() => {}} /></MemoryRouter>);
+  const render = (count: number) => renderCatalog(<MemoryRouter><CatalogPage data={catalog} items={visible} lang="en" selected={visible.slice(0, count).map(item => ({ id: item.pack.id, validity: 30 }))} limit={false} onToggle={() => {}} onRemove={() => {}} onValidity={() => {}} onClear={() => {}} /></MemoryRouter>);
   const one = render(1);
   const cleared = render(0);
   expect(cleared).not.toContain('Selected for comparison');

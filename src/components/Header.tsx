@@ -257,12 +257,12 @@ export const Header: React.FC<HeaderProps> = ({
                 <div className="profile-menu-group">
                   <button id="dropdown-account-btn" type="button" onClick={() => { setIsProfileDropdownOpen(false); onTabChange('account'); }} className="w-full px-4 py-2 text-left flex items-center gap-2.5"><User className="w-4 h-4" aria-hidden="true" /><span>{currentLang === 'ta' ? t.uiYourAccount : 'My account'}</span></button>
                   <button id="dropdown-bookings-btn" type="button" onClick={() => { setIsProfileDropdownOpen(false); onTabChange('bookings'); }} aria-current={activeTab === 'bookings' ? 'page' : undefined} className="w-full px-4 py-2 text-left flex items-center gap-2.5"><Calendar className="w-4 h-4" aria-hidden="true" /><span>{t.ctTitle}</span></button>
-                  <Link to="/my-tickets" className="profile-tickets-link" onClick={() => setIsProfileDropdownOpen(false)}><Ticket className="w-4 h-4" aria-hidden="true" /><span>{currentLang === 'ta' ? 'எனது கோரிக்கைகள்' : 'My tickets'}</span></Link>
+                  <Link to="/my-tickets" className="profile-tickets-link" onClick={() => setIsProfileDropdownOpen(false)}><Ticket className="w-4 h-4" aria-hidden="true" /><span>{currentLang === 'ta' ? 'எனது ஆதரவுக் கோரிக்கைகள்' : 'My Support Requests'}</span></Link>
                 </div>
                 {recharge && <div className="profile-menu-group profile-recharge-tools">
                   <button id="dropdown-plans-btn" type="button" onClick={() => { setIsProfileDropdownOpen(false); onTabChange('plans'); }} className="w-full px-4 py-2 text-left flex items-center gap-2.5"><Layers className="w-4 h-4" aria-hidden="true" /><span>{t.navPlans}</span></button>
-                  <button id="dropdown-view-profile-btn" type="button" onClick={() => { setIsProfileDropdownOpen(false); if (!user) onOpenAuth(); else onTabChange('connections'); }} className="w-full px-4 py-2 text-left flex items-center gap-2.5"><UserCheck className="w-4 h-4" aria-hidden="true" /><span>{currentLang === 'ta' ? t.navConnections : 'Saved boxes'}</span></button>
-                  <button id="dropdown-history-btn" type="button" onClick={() => { setIsProfileDropdownOpen(false); onTabChange('history'); }} className="w-full px-4 py-2 text-left flex items-center gap-2.5"><Clock className="w-4 h-4" aria-hidden="true" /><span>{currentLang === 'ta' ? 'ரீசார்ஜ் வரலாறு' : 'Recharge history'}</span></button>
+                  <button id="dropdown-view-profile-btn" type="button" onClick={() => { setIsProfileDropdownOpen(false); if (!user) onOpenAuth(); else onTabChange('connections'); }} className="w-full px-4 py-2 text-left flex items-center gap-2.5"><UserCheck className="w-4 h-4" aria-hidden="true" /><span>{t.navConnections}</span></button>
+                  <button id="dropdown-history-btn" type="button" onClick={() => { setIsProfileDropdownOpen(false); onTabChange('history'); }} className="w-full px-4 py-2 text-left flex items-center gap-2.5"><Clock className="w-4 h-4" aria-hidden="true" /><span>{currentLang === 'ta' ? 'ரீசார்ஜ் வரலாறு' : 'Recharge History'}</span></button>
                 </div>}
 
                 </>

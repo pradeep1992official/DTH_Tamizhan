@@ -23,7 +23,7 @@
 .recharge-page .recharge-product { height: 100px; }
 .recharge-page .recharge-offers {
   max-width: 760px;
-  margin: 0 auto 16px;
+  margin: 16px auto;
   padding: 12px 16px;
   gap: 12px;
   border-radius: 10px;
