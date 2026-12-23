@@ -4,7 +4,6 @@ import { isFaqPath } from '../src/lib/faqContent';
 import { FaqPage } from '../src/components/FaqPage';
 import { PublicHomePage } from '../src/components/PublicHomePage';
 import { LocationPage } from '../src/components/LocationPage';
-import { ServiceRequestPage } from '../src/components/ServiceRequestPage';
 import { PublicNewConnectionPage } from '../src/components/PublicNewConnectionPage';
 import { readPublicConnectionCatalog } from './models/publicConnectionCatalog';
 import { findServiceLocation, isLocationPath } from '../src/lib/locationContent';
@@ -61,19 +60,18 @@ export function pageHandler(readTemplate: (req: Request) => string | Promise<str
   return async (req, res, next) => {
     if (!['GET', 'HEAD'].includes(req.method)) { res.status(404).send('Not found'); return; }
     try {
-      const aliases: Record<string, string> = { '/support': '/help', '/technician': '/technician/jobs', '/worker': '/admin/pending', '/dealer': '/admin/pending' };
+      const aliases: Record<string, string> = { '/support': '/help', '/service-request': '/help', '/technician': '/technician/jobs', '/worker': '/admin/pending', '/dealer': '/admin/pending' };
       if (aliases[req.path]) { res.redirect(301, aliases[req.path]); return; }
       if (!rechargeEnabled() && (isRechargePage(req.path) || (req.path === '/' && rechargeReturnTarget(req.url.slice(req.url.indexOf('?'))).startsWith('/history')))) {
         res.setHeader('Cache-Control', 'no-store'); res.setHeader('X-Robots-Tag', 'noindex, nofollow');
         res.redirect(301, rechargeReturnTarget(req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : '')); return;
       }
       const meta = pageMetadata(req.path, requestLanguage(req), rechargeEnabled());
-      if (isFaqPath(meta.path) || isLocationPath(meta.path) || meta.path === '/service-request') {
+      if (isFaqPath(meta.path) || isLocationPath(meta.path)) {
         const locationPage = isLocationPath(meta.path);
-        const servicePage = meta.path === '/service-request';
-        const lang = locationPage || servicePage ? 'en' : requestLanguage(req);
-        const body = renderToStaticMarkup(servicePage ? createElement(ServiceRequestPage) : locationPage ? createElement(LocationPage, { location: findServiceLocation(meta.path), recharge: rechargeEnabled() }) : createElement(FaqPage, { path: meta.path, currentLang: lang }));
-        const stylesheet = locationPage || servicePage ? '<link rel="stylesheet" href="/assets/faq.css" />' : '';
+        const lang = locationPage ? 'en' : requestLanguage(req);
+        const body = renderToStaticMarkup(locationPage ? createElement(LocationPage, { location: findServiceLocation(meta.path), recharge: rechargeEnabled() }) : createElement(FaqPage, { path: meta.path, currentLang: lang }));
+        const stylesheet = locationPage ? '<link rel="stylesheet" href="/assets/faq.css" />' : '';
         const html = injectPageMetadata('<!doctype html><html><head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />' + stylesheet + '</head><body>' + body + '</body></html>', meta.path, lang, originForRequest(req));
         res.setHeader('Cache-Control', 'private, max-age=300');
         res.vary('Cookie'); res.vary('Accept-Language');

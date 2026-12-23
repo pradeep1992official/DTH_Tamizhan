@@ -132,8 +132,8 @@ const pairs = {
   uiTryAnotherSearchOrClearYourFilters: ["Try another search or clear your filters.", "வேறு சொற்களைத் தேடவும் அல்லது வடிகட்டல்களை நீக்கவும்."], // Native Tamil review required.
   uiChannelList: ["Channel list", "சேனல் பட்டியல்"], // Native Tamil review required.
   uiEnIN: ["en-IN", "ta-IN"], // Native Tamil review required.
-  uiAccount: ["Account", "கணக்கு"], // Native Tamil review required.
-  uiYourAccount: ["Your account", "உங்கள் கணக்கு"], // Native Tamil review required.
+  uiAccount: ["My Account", "எனது கணக்கு"], // Native Tamil review required.
+  uiYourAccount: ["My Account", "எனது கணக்கு"], // Native Tamil review required.
   uiSignInWithGoogle: ["Sign in with Google", "கூகிள் மூலம் உள்நுழைக"], // Native Tamil review required.
   uiLanguage: ["Language", "மொழி"], // Native Tamil review required.
   uiCheckingAdminAccess: ["Checking admin access…", "நிர்வாக அணுகலைச் சரிபார்க்கிறது…"], // Native Tamil review required.

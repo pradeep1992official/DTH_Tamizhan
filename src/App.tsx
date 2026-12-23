@@ -1,5 +1,4 @@
 const FaqPage = React.lazy(() => import('./components/FaqPage').then(module => ({ default: module.FaqPage })));
-const ServiceRequestPage = React.lazy(() => import('./components/ServiceRequestPage').then(module => ({ default: module.ServiceRequestPage })));
 const TechnicianJobs = React.lazy(() => import('./components/TechnicianJobs').then(module => ({ default: module.TechnicianJobs })));
 import { LaunchHome } from './components/NewConnection/LaunchHome';
 import { useSignupReferral } from './lib/useRewards';
@@ -7,7 +6,6 @@ const TechnicianSignup = React.lazy(() => import('./components/TechnicianSignup'
 import { clientRechargeEnabled, setClientRechargeEnabled, rechargeReturnTarget } from './lib/rechargeFeature';
 import { paymentAuthHeaders } from './lib/paymentAuth';
 const MyBookings = React.lazy(() => import('./components/NewConnection/MyBookings').then(module => ({ default: module.MyBookings })));
-import { assistantPages } from './lib/assistantActions';
 import { connectionCacheKey, ownedConnections, readConnectionCache } from './lib/connectionCache';
 import { RouteEffects } from './components/RouteEffects';
 const AccountPage = React.lazy(() => import('./components/AccountPage').then(module => ({ default: module.AccountPage })));
@@ -24,7 +22,7 @@ import { businessDetails } from './lib/policyTranslations';
 import { subscriberError } from './lib/subscriberValidation';
 import { calculateConnectionExpiry, getPackDuration } from './lib/connectionExpiry';
 import React, { useState, useEffect, useRef } from 'react';
-import { WhatsappLogo, House, CreditCard, History, User } from './lib/icons';
+import { Lifebuoy, House, CreditCard, History, User } from './lib/icons';
 import {
   BrowserRouter,
   Routes,
@@ -516,7 +514,7 @@ export function MainApp() {
   const activeTab = getActiveNavTab();
   const showCustomerNavigation = activeTab !== 'admin-portal' && !location.pathname.startsWith('/technician');
   const activeMobileTab = ['recharge', 'plans'].includes(activeTab) ? 'recharge'
-    : ['account', 'connections', 'bookings', 'help'].includes(activeTab) ? 'account'
+    : ['account', 'connections', 'bookings'].includes(activeTab) ? 'account'
     : activeTab === 'new-connection' ? 'home' : activeTab;
 
   return (
@@ -540,7 +538,8 @@ export function MainApp() {
       <main id="main-content" className="app-main">
         {connectionError && <p role="alert" className="border border-rule rounded-lg p-3 my-3 text-error">{connectionError}</p>}
         {sessionError && <p role="alert" className="border border-rule rounded-lg p-3 my-3 text-error">{sessionError}</p>}
-        {recharge && user && (location.pathname === '/' || (Object.values(assistantPages) as string[]).includes(location.pathname)) && <React.Suspense fallback={null}><RechargeAssistant key={user.uid} currentLang={currentLang} displayName={user.displayName}
+        {recharge && showCustomerNavigation && <React.Suspense fallback={null}><RechargeAssistant key={user?.uid || 'guest'} currentLang={currentLang} displayName={user?.displayName}
+          isAuthenticated={!!user} onOpenAuth={() => setIsAuthOpen(true)}
           onCheckout={(plan, box, operator) => handleInitiatePayment(plan, null, operator, box.smartCardNumber, false)} /></React.Suspense>}
         <React.Suspense fallback={<section><h1>{pageMetadata(location.pathname, currentLang, recharge).title.split(' | ')[0]}</h1><p role="status">{translations[currentLang].loadingCatalog}</p></section>}>
         <Routes>
@@ -614,7 +613,7 @@ export function MainApp() {
           <Route path="/history" element={<CustomerHistoryPage user={user} currentLang={currentLang} onOpenAuth={() => setIsAuthOpen(true)} />} />
           <Route path="/help" element={<HelpPage key={`${user?.uid || 'guest'}-${location.key}`} user={user} currentLang={currentLang} onOpenAuth={() => setIsAuthOpen(true)} />} />
           <Route path="/support" element={<Navigate to="/help" replace state={location.state} />} />
-          <Route path="/service-request" element={location.state ? <Navigate to="/help" replace state={location.state} /> : <ServiceRequestPage />} />
+          <Route path="/service-request" element={<Navigate to={`/help${location.search}`} replace state={location.state} />} />
           <Route path="/my-tickets" element={<SupportTicketsPage key={user?.uid || 'guest'} user={user} list onOpenAuth={() => setIsAuthOpen(true)} />} />
           <Route path="/auth/email-link" element={<EmailLinkSignInPage user={user} currentLang={currentLang} onOpenAuth={() => setIsAuthOpen(true)} />} />
           <Route path="/500" element={<ErrorPage status={500} currentLang={currentLang} />} />
@@ -658,8 +657,7 @@ export function MainApp() {
             </Link>
             <p className="footer-tagline">{recharge ? t.brandTagline : t.launchTagline}</p>
             <div className="footer-support">
-              <a href={`tel:${BUSINESS_DETAILS.phone.replace(/[^+0-9]/g, '')}`}>{currentLang === 'ta' ? 'அழைக்கவும்' : 'Call'} {BUSINESS_DETAILS.phone}</a>
-              <a className="inline-flex items-center gap-2" href={`https://wa.me/${BUSINESS_DETAILS.phone.replace(/\D/g, '')}`} target="_blank" rel="noopener noreferrer"><WhatsappLogo size={19} aria-hidden="true" />WhatsApp</a>
+              <Link to="/help">{currentLang === 'ta' ? 'உதவி பெற' : 'Get Help'}</Link>
               <p>{businessDetails(currentLang).supportHours}</p>
             </div>
           </div>
@@ -672,15 +670,15 @@ export function MainApp() {
       </footer>}
 
       {showCustomerNavigation && <div className="customer-mobile-dock">
-        {(location.pathname === '/' || location.pathname === '/account') && <a className="customer-mobile-whatsapp" href={`https://wa.me/${BUSINESS_DETAILS.phone.replace(/\D/g, '')}`}
-          target="_blank" rel="noopener noreferrer" aria-label={currentLang === 'ta' ? 'WhatsApp உதவி' : 'WhatsApp support'}>
-          <WhatsappLogo size={24} aria-hidden="true" />
-        </a>}
+        {(location.pathname === '/' || location.pathname === '/account') && <Link className="customer-mobile-help" to="/help"
+          aria-label={currentLang === 'ta' ? 'உதவி பெற' : 'Get Help'} title={currentLang === 'ta' ? 'உதவி பெற' : 'Get Help'}>
+          <Lifebuoy size={24} aria-hidden="true" />
+        </Link>}
         <nav className="customer-mobile-nav" aria-label={t.uiMainNavigation}>
           <Link to="/" aria-current={activeMobileTab === 'home' ? 'page' : undefined}><House size={21} aria-hidden="true" />{currentLang === 'ta' ? 'முகப்பு' : 'Home'}</Link>
           {recharge && <Link to="/recharge?connection=new" aria-current={activeMobileTab === 'recharge' ? 'page' : undefined}><CreditCard size={21} aria-hidden="true" />{currentLang === 'ta' ? 'ரீசார்ஜ்' : 'Recharge'}</Link>}
-          <Link to="/history" aria-current={activeMobileTab === 'history' ? 'page' : undefined}><History size={21} aria-hidden="true" />{currentLang === 'ta' ? 'வரலாறு' : 'History'}</Link>
-          <Link to="/account" aria-current={activeMobileTab === 'account' ? 'page' : undefined}><User size={21} aria-hidden="true" />{currentLang === 'ta' ? 'கணக்கு' : 'Account'}</Link>
+          <Link to="/history" aria-label={currentLang === 'ta' ? 'ரீசார்ஜ் விவரங்கள்' : 'Recharge History'} title={currentLang === 'ta' ? 'ரீசார்ஜ் விவரங்கள்' : 'Recharge History'} aria-current={activeMobileTab === 'history' ? 'page' : undefined}><History size={21} aria-hidden="true" /><span className="customer-mobile-history-label">{currentLang === 'ta' ? 'வரலாறு' : 'History'}</span></Link>
+          <Link to="/account" aria-current={activeMobileTab === 'account' ? 'page' : undefined}><User size={21} aria-hidden="true" />{currentLang === 'ta' ? 'எனது கணக்கு' : 'My Account'}</Link>
           <div id="mobile-assistance-control" className="mobile-assistance-slot" />
         </nav>
       </div>}

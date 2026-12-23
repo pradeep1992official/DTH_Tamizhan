@@ -15,16 +15,16 @@ const pages: Record<string, { en: [string, string]; ta: [string, string] }> = {
   '/technician/jobs': { en: ['Technician jobs', 'Service requests for approved technicians.'], ta: ['Technician jobs', 'Service requests for approved technicians.'] },
   '/technician/signup': { en: ['Technician signup', 'Apply to join DTH Tamizhan as a technician. Profiles require owner approval.'], ta: ['தொழில்நுட்ப நிபுணர் பதிவு', 'உரிமையாளரின் ஒப்புதலுடன் DTH Tamizhan தொழில்நுட்ப நிபுணராக இணைய விண்ணப்பிக்கவும்.'] },
   '/technician': { en: ['Technician application', 'Manage your technician application.'], ta: ['தொழில்நுட்ப நிபுணர் விண்ணப்பம்', 'உங்கள் தொழில்நுட்ப நிபுணர் விண்ணப்பம்.'] },
-  '/account/bookings': { en: ['My Bookings', 'Track your new DTH connection bookings.'], ta: ['எனது பதிவுகள்', 'உங்கள் புதிய DTH இணைப்புகளைக் கண்காணிக்கவும்.'] },
-  '/help': { en: ['Get Help', 'Help with recharges, payments and DTH problems.'], ta: ['உதவி பெறுங்கள்', 'ரீசார்ஜ், கட்டணம் மற்றும் DTH பிரச்சனைகளுக்கு உதவி.'] },
+  '/account/bookings': { en: ['My Bookings', 'Track your new DTH connection bookings.'], ta: ['எனது முன்பதிவுகள்', 'உங்கள் புதிய DTH இணைப்புகளைக் கண்காணிக்கவும்.'] },
+  '/help': { en: ['Get Help', 'Help with recharges, payments and DTH problems.'], ta: ['உதவி பெற', 'ரீசார்ஜ், கட்டணம் மற்றும் DTH பிரச்சனைகளுக்கு உதவி.'] },
   '/support': { en: ['Support', 'Create a free support ticket.'], ta: ['Support', 'Create a free support ticket.'] },
-  '/service-request': { en: ['DTH service request', 'Complaint registration assistance.'], ta: ['DTH service request', 'Complaint registration assistance.'] },
+  '/service-request': { en: ['Get Help', 'Help with payments, connections and DTH problems.'], ta: ['உதவி பெற', 'கட்டணம், இணைப்பு மற்றும் DTH பிரச்சனைகளுக்கு உதவி.'] },
   '/my-tickets': { en: ['My Support Requests', 'Track your support requests.'], ta: ['எனது ஆதரவுக் கோரிக்கைகள்', 'உங்கள் ஆதரவுக் கோரிக்கைகளின் நிலையைப் பார்க்கவும்.'] },
   '/auth/email-link': { en: ['Finish Email Sign-in', 'Confirm your email address to securely finish signing in to DTH Tamizhan.'], ta: ['மின்னஞ்சல் உள்நுழைவு', 'DTH Tamizhan உள்நுழைவை முடிக்க உங்கள் மின்னஞ்சலை உறுதிப்படுத்தவும்.'] },
-  '/history': { en: ['Recharge History', 'Sign in to view recharge history, payment status and receipts across your DTH connections.'], ta: ['ரீசார்ஜ் வரலாறு', 'உங்கள் DTH இணைப்புகளின் ரீசார்ஜ் வரலாறு, கட்டண நிலை மற்றும் ரசீதுகளைப் பார்க்க உள்நுழையவும்.'] },
+  '/history': { en: ['Recharge History', 'Sign in to view recharge history, payment status and receipts across your DTH connections.'], ta: ['ரீசார்ஜ் விவரங்கள்', 'உங்கள் DTH இணைப்புகளின் ரீசார்ஜ் விவரங்கள், கட்டண நிலை மற்றும் ரசீதுகளைப் பார்க்க உள்நுழையவும்.'] },
   '/recharge': { en: ['DTH Recharge', 'Review DTH operator packs, subscriber details and custom top-up options before checkout.'], ta: ['டிடிஎச் ரீசார்ஜ்', 'கட்டணத்திற்கு முன் டிடிஎச் பேக்குகள், சந்தாதாரர் விவரங்கள் மற்றும் விருப்பத் தொகை வாய்ப்புகளைப் பாருங்கள்.'] },
   '/plans': { en: ['Recharge Packs', 'Search and compare DTH packs by operator, duration, price and declared channel counts.'], ta: ['ரீசார்ஜ் பேக்குகள்', 'ஆபரேட்டர், காலம், விலை மற்றும் சேனல் எண்ணிக்கையின் அடிப்படையில் பேக்குகளைத் தேடி ஒப்பிடுங்கள்.'] },
-  '/account': { en: ['Your Account', 'Sign in to manage your DTH Tamizhan account and access My Connections.'], ta: ['உங்கள் கணக்கு', 'உங்கள் கணக்கை நிர்வகிக்கவும் எனது இணைப்புகளை அணுகவும் உள்நுழையுங்கள்.'] },
+  '/account': { en: ['My Account', 'Sign in to manage your DTH Tamizhan account and access My Connections.'], ta: ['எனது கணக்கு', 'உங்கள் கணக்கை நிர்வகிக்கவும் எனது இணைப்புகளை அணுகவும் உள்நுழையுங்கள்.'] },
   '/connections': { en: ['My Connections', 'Manage your DTH subscriber details and choose a connection for a recharge.'], ta: ['எனது இணைப்புகள்', 'உங்கள் DTH சந்தாதாரர் விவரங்களை நிர்வகித்து ரீசார்ஜுக்கான இணைப்பைத் தேர்ந்தெடுக்கவும்.'] },
 };
 const policyDescriptions = {
@@ -68,7 +68,7 @@ function rawPageMetadata(path: string, lang: Language, recharge: boolean): PageM
   if (policy) return { ...base, title: `${policy[lang]} | DTH Tamizhan`, description: policyDescriptions[policy.key][lang === 'ta' ? 1 : 0] };
   if (pages[path]) {
     const [title, description] = pages[path][lang];
-    return { ...base, noindex: path.startsWith('/technician') || path === '/account/bookings' || path === '/my-tickets' || path === '/connections' || path === '/account' || path === '/history' || path === '/auth/email-link', title: `${title} | DTH Tamizhan`, description };
+    return { ...base, noindex: path.startsWith('/technician') || path === '/service-request' || path === '/account/bookings' || path === '/my-tickets' || path === '/connections' || path === '/account' || path === '/history' || path === '/auth/email-link', title: `${title} | DTH Tamizhan`, description };
   }
   return { ...base, status: 404, noindex: true, title: `${lang === 'ta' ? 'பக்கம் கிடைக்கவில்லை' : 'Page not found'} (404) | DTH Tamizhan`, description: lang === 'ta' ? 'இந்த முகவரி கிடைக்கவில்லை. முகப்புப் பக்கத்திற்குத் திரும்பவும்.' : 'This address does not exist. Return to the home page to continue.' };
 }

@@ -18,6 +18,10 @@ it('declares strict schemas and only real public routes', () => {
   expect(toolDefinitions.map(tool => tool.name)).toEqual(['recommend_support_option', 'prefill_support_form', 'prefill_service_request', 'get_service_brands', 'draft_contact_message', 'draft_refund_request', 'get_recharge_status', 'get_my_history', 'navigate', 'get_plans']);
   for (const tool of toolDefinitions) expect(tool.parametersJsonSchema).toMatchObject({ additionalProperties: false });
 });
+it('shows DTH AI throughout customer pages, beyond its navigation destinations', () => {
+  const app = fs.readFileSync('src/App.tsx', 'utf8');
+  expect(app).toContain('recharge && showCustomerNavigation');
+});
 it('rejects unknown tools, URLs, extra properties, missing arguments, and invalid numbers before catalog access', async () => {
   for (const [name, args] of [['pay', {}], ['__proto__', {}], ['constructor', {}], ['navigate', { page: 'https://evil.test' }],
     ['navigate', { page: 'refund', url: '/admin' }], ['navigate', { page: '/refund-policy' }],

@@ -8,7 +8,7 @@ import { languageText, type AssistantLanguage } from './assistantLanguage';
 // Public destinations from App.tsx and trustContent.ts. No arbitrary URLs or admin routes.
 export const assistantPages = {
   home: '/', recharge: '/recharge', plans: '/plans', connections: '/connections',
-  contact: '/contact', refund: '/refund-policy', privacy: '/privacy-policy', terms: '/terms',
+  contact: '/help', refund: '/refund-policy', privacy: '/privacy-policy', terms: '/terms',
   account: '/account', history: '/history',
   help: '/help', support: '/help', my_tickets: '/my-tickets', service_request: '/help',
 } as const;
@@ -55,7 +55,7 @@ export function actionNotice(action: AssistantAction, language: AssistantLanguag
     if (action.type === 'contact_draft') return say('தொடர்பு வரைவு தயார். திருத்தி சரிபார்த்த பிறகு சமர்ப்பிக்கவும். இன்னும் எதுவும் அனுப்பப்படவில்லை.', 'Contact draft ready. Edit panni check pannitu Submit pannunga. Innum edhuvum anuppala.');
     if (action.type === 'refund_draft') return say('பணத்திருப்பல் வரைவு தயார். கீழே தகுதியைச் சரிபார்த்து திருத்தவும். இன்னும் எதுவும் அனுப்பப்படவில்லை.', 'Refund draft ready. Keezha eligibility check panni edit pannunga. Innum edhuvum anuppala.');
     if (action.type === 'show_recharge_status') return action.order ? rechargeExplanation(action.order, language) : say('உங்கள் கணக்கில் இந்த ஆர்டர் கிடைக்கவில்லை.', 'Unga account-la indha order kidaikkala.');
-    if (action.type === 'show_history') return action.orders.length ? say(`உங்கள் சமீபத்திய ${action.orders.length} ரீசார்ஜ்களைக் காட்டுகிறேன்.`, `Unga latest ${action.orders.length} recharges-ai kaatturen.`) : say('உங்கள் கணக்கில் ரீசார்ஜ் வரலாறு இல்லை.', 'Unga account-la recharge history illa.');
+    if (action.type === 'show_history') return action.orders.length ? say(`உங்கள் சமீபத்திய ${action.orders.length} ரீசார்ஜ்களைக் காட்டுகிறேன்.`, `Unga latest ${action.orders.length} recharges-ai kaatturen.`) : say('உங்கள் கணக்கில் ரீசார்ஜ் விவரங்கள் இல்லை.', 'Unga account-la recharge history illa.');
     if (action.type === 'show_plans') return say(`${action.plans.length} பொருத்தமான திட்டங்களைக் காட்டுகிறேன்.`, `${action.plans.length} matching plans-ai kaatturen.`);
     const pages = {
       help: ['உதவி பெறுங்கள்', 'Get Help'],

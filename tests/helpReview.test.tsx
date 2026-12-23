@@ -12,10 +12,17 @@ vi.mock('../src/lib/firebase', () => ({ auth: { currentUser: { uid: 'owner' } } 
 vi.mock('../src/lib/ticketApi', () => ({ ticketApi: harness.create }));
 import { HelpPage } from '../src/components/HelpPage';
 import type { UserProfile } from '../src/types';
+import type { HistoryOrder, HistoryPayment, HistoryTransaction } from '../src/lib/customerHistoryTransactions';
 function form(node: any): any {
   if (!node || typeof node !== 'object') return;
   if (node.type === 'form') return node;
   for (const child of React.Children.toArray(node.props?.children)) { const found = form(child); if (found) return found; }
+}
+function text(node: any): string {
+  if (node === null || node === undefined || typeof node === 'boolean') return '';
+  if (typeof node === 'string' || typeof node === 'number') return String(node);
+  if (Array.isArray(node)) return node.map(text).join('');
+  return React.Children.toArray(node.props?.children).map(text).join('');
 }
 function render() { harness.cursor = 0; return form(HelpPage({ user: { uid: 'owner' } as UserProfile, currentLang: 'en', onOpenAuth: vi.fn() })); }
 beforeEach(() => { harness.states = []; harness.create.mockReset(); });
@@ -33,4 +40,34 @@ it('reviews money-deducted details without creating a ticket, then submits the r
     expect(harness.create).toHaveBeenCalledTimes(1);
     expect(harness.create).toHaveBeenCalledWith('/help', expect.objectContaining({ phone: '9876543210', problem: 'payment_deducted', brand: 'tata_play', orderId: 'order-1' }));
   } finally { globalThis.FormData = original; }
+});
+
+it('distinguishes recent payment transactions by local date, operator and amount', () => {
+  const createdAt = '2026-11-28T17:17:00.000Z';
+  const order: HistoryOrder = {
+    orderId: 'order-1', paymentId: 'payment-1', operator: 'airtel_dth', operatorName: 'Airtel Digital TV',
+    smartCardNumber: '3015222222', amount: 10, packName: 'Custom top-up', packValidity: '',
+    paymentMethod: 'upi', paymentStatus: 'paid', rechargeStatus: 'failed', operatorRefId: '', createdAt, testMode: false,
+  };
+  const payment: HistoryPayment = {
+    id: 'payment-1', orderId: 'order-1', operator: 'airtel_dth', smartCardNumber: '3015222222',
+    packName: 'Custom top-up', amount: 10, currency: 'INR', status: 'paid', paymentMethod: 'upi', createdAt, testMode: false,
+  };
+  const transaction: HistoryTransaction = {
+    id: 'payment:payment-1', order, payment, operator: 'airtel_dth', smartCardNumber: '3015222222',
+    packName: 'Custom top-up', amount: 10, currency: 'INR', paymentStatus: 'paid', rechargeStatus: 'failed',
+    paymentMethod: 'upi', createdAt, testMode: false, paymentId: payment.id, orderId: order.orderId,
+    packValidity: '', operatorRefId: '',
+  };
+  harness.states[8] = [transaction];
+  const historyForm = render();
+  const selector = (node: any): any => {
+    if (!node || typeof node !== 'object') return;
+    if (node.type === 'select' && node.props.name === 'orderId') return node;
+    for (const child of React.Children.toArray(node.props?.children)) { const found = selector(child); if (found) return found; }
+  };
+
+  expect(text(selector(historyForm))).toContain('28 Nov 2026');
+  expect(text(selector(historyForm))).toContain('Airtel Digital TV');
+  expect(text(selector(historyForm))).toContain('₹10');
 });

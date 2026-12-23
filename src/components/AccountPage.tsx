@@ -92,11 +92,11 @@ export function AccountPage({ recharge = clientRechargeEnabled(), hasPastRecharg
       <div className="account-secondary account-activity">
         <section className="account-card account-shortcuts">
           <h2>{ta ? 'எனது சேவைகள்' : 'My services'}</h2>
-          <p>{ta ? 'உங்கள் இணைப்புகள், ரீசார்ஜ் வரலாறு, முன்பதிவுகள் மற்றும் உதவி கோரிக்கைகள் ஒரே இடத்தில்.' : 'My Connections, Recharge History, bookings and support requests in one place.'}</p>
+          <p>{ta ? 'உங்கள் இணைப்புகள், ரீசார்ஜ் விவரங்கள், முன்பதிவுகள் மற்றும் உதவி கோரிக்கைகள் ஒரே இடத்தில்.' : 'My Connections, Recharge History, bookings and support requests in one place.'}</p>
           <nav className="account-service-links" aria-label={ta ? 'எனது சேவைகள்' : 'My services'}>
             {[
               { to: '/connections', icon: Television, label: ta ? 'எனது இணைப்புகள்' : 'My Connections', hint: ta ? 'DTH இணைப்புகளை நிர்வகிக்கவும்' : 'Manage your DTH connections', visible: recharge, count: saved.length },
-              { to: '/history', icon: ClockCounterClockwise, label: ta ? 'ரீசார்ஜ் வரலாறு' : 'Recharge History', hint: ta ? 'கட்டண நிலை மற்றும் ரசீதுகள்' : 'Payment status and recharge receipts', visible: recharge },
+              { to: '/history', icon: ClockCounterClockwise, label: ta ? 'ரீசார்ஜ் விவரங்கள்' : 'Recharge History', hint: ta ? 'கட்டண நிலை மற்றும் ரசீதுகள்' : 'Payment status and recharge receipts', visible: recharge },
               { to: '/account/bookings', icon: CalendarCheck, label: ta ? 'எனது முன்பதிவுகள்' : 'My Bookings', hint: ta ? 'புதிய இணைப்பு நிலை மற்றும் விவரங்கள்' : 'Track new connections and booking details', visible: true },
               { to: '/my-tickets', icon: Lifebuoy, label: ta ? 'எனது ஆதரவுக் கோரிக்கைகள்' : 'My Support Requests', hint: ta ? 'உதவி மற்றும் சேவை கோரிக்கைகள்' : 'Follow your support and service requests', visible: true },
             ].filter(item => item.visible).map(({ to, icon: Icon, label, hint, count }) => <Link key={to} to={to} className="account-service-link">

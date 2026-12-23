@@ -74,19 +74,20 @@ describe('pages matched to service, operator, pack and offer searches', () => {
     expect(mock.rewards).not.toHaveBeenCalled(); expect(mock.plans).not.toHaveBeenCalled();
     const sitemap = await (await fetch(origin + '/sitemap.xml')).text(); expect(sitemap).not.toContain('/offers/'); expect(sitemap).not.toContain('/recharge-packs');
   });
-  it('serves a real service-request landing page and server-rendered new-connection details with FAQs', async () => {
-    for (const path of ['/service-request', '/new-connection']) {
-      const response = await fetch(origin + path, { redirect: 'manual' }); expect(response.status).toBe(200); checkPage(await response.text());
-    }
-    const html = await (await fetch(origin + '/new-connection')).text(); expect(html).toContain('Tamil Family HD'); expect(html).toContain('2,000');
+  it('redirects legacy service-request URLs to Get Help and server-renders the new-connection flow', async () => {
+    const legacy = await fetch(origin + '/service-request', { redirect: 'manual' });
+    expect(legacy.status).toBe(301); expect(legacy.headers.get('location')).toBe('/help');
+    const response = await fetch(origin + '/new-connection', { redirect: 'manual' }); expect(response.status).toBe(200);
+    const html = await response.text(); expect(html).toContain('Do you already have a dish at home?'); expect(html).toContain('2,000');
   });
   it('adds a short FAQ to existing connection-pack and city pages', async () => {
     const pack = publishedPackInformation(packInformationFixture())[0];
     for (const path of [packInformationPath(pack), '/locations/chennai']) checkPage(await (await fetch(origin + path)).text());
   });
-  it('sitemaps operators, service requests, offers and grouped recharge packs', async () => {
+  it('sitemaps the consolidated help page, operators, offers and grouped recharge packs', async () => {
     const response = await fetch(origin + '/sitemap.xml'); const xml = await response.text(); expect(response.status).toBe(200);
-    for (const path of ['/service-request', ...operatorPages.map(operatorPagePath), ...rechargeOfferPaths, ...publishedRechargePacks(rechargeInformationFixture()).map(pack => pack.path)]) expect(xml).toContain('https://example.test' + path);
+    for (const path of ['/help', ...operatorPages.map(operatorPagePath), ...rechargeOfferPaths, ...publishedRechargePacks(rechargeInformationFixture()).map(pack => pack.path)]) expect(xml).toContain('https://example.test' + path);
+    expect(xml).not.toContain('/service-request');
   });
   it('does not publish ambiguous prices for the same pack and duration', () => {
     const row = rechargeInformationFixture().find(row => row.id === 'airtel-six')!;
@@ -108,7 +109,7 @@ describe('pages matched to service, operator, pack and offer searches', () => {
     for (const path of ['/operators/not-a-provider', '/recharge-packs/airtel-dth/missing-pack']) expect((await fetch(origin + path)).status).toBe(404);
   });
   it('retains short service/place/brand metadata for new static routes in both feature modes', () => {
-    for (const enabled of [true, false]) for (const path of ['/operators', '/service-request', '/recharge-packs', ...operatorPages.map(operatorPagePath), ...rechargeOfferPaths]) {
+    for (const enabled of [true, false]) for (const path of ['/operators', '/recharge-packs', ...operatorPages.map(operatorPagePath), ...rechargeOfferPaths]) {
       const meta = searchLandingMetadata(path, enabled); expect(meta.title.length).toBeLessThanOrEqual(60); expect(meta.description.length).toBeLessThanOrEqual(155);
     }
   });

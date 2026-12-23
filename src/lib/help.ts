@@ -10,6 +10,7 @@ export const helpProblems = {
   wrong_pack: { route: 'dth_service', category: 'wrong_pack', en: 'Wrong pack activated', ta: 'தவறான திட்டம்' },
   missing_channels: { route: 'dth_service', category: 'missing_channels', en: 'Channels missing', ta: 'சேனல்கள் இல்லை' },
   company_billing: { route: 'dth_service', category: 'company_billing', en: 'Company billing / balance', ta: 'நிறுவனக் கட்டணம் / இருப்பு' },
+  new_connection: { route: 'free', category: 'new_connection', en: 'New connection / installation', ta: 'புதிய இணைப்பு / நிறுவல்' },
 } as const;
 export const helpProblemSchema = z.enum(['other', ...Object.keys(helpProblems)]);
 export const helpInputSchema = z.object({ requestKey: z.string().uuid(), phone: phoneSchema, brand: z.string().max(50).default(''),

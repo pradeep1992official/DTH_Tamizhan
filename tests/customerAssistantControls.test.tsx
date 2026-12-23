@@ -13,8 +13,15 @@ import { RechargeAssistant } from '../src/components/RechargeAssistant';
 function nodes(tree: any): any[] { if (Array.isArray(tree)) return tree.flatMap(nodes); if (!React.isValidElement(tree)) return []; return [tree, ...nodes((tree.props as any).children)]; }
 function text(tree: any): string { if (Array.isArray(tree)) return tree.map(text).join(''); if (React.isValidElement(tree)) return text((tree.props as any).children); return typeof tree === 'string' ? tree : ''; }
 const checkout = vi.fn();
-const render = () => { h.cursor = 0; return RechargeAssistant({ currentLang: 'en', onCheckout: checkout }); };
-beforeEach(() => { h.state = []; checkout.mockReset(); vi.stubGlobal('document', { body: {} }); });
+const openAuth = vi.fn();
+const render = (isAuthenticated = true) => { h.cursor = 0; return RechargeAssistant({ currentLang: 'en', isAuthenticated, onOpenAuth: openAuth, onCheckout: checkout }); };
+beforeEach(() => { h.state = []; checkout.mockReset(); openAuth.mockReset(); vi.stubGlobal('document', { body: {} }); });
+it('opens sign-in for guests instead of starting an unauthenticated assistant session', () => {
+  const tree = render(false);
+  nodes(tree).find(node => node.props.className === 'recharge-chat-launcher').props.onClick();
+  expect(openAuth).toHaveBeenCalledOnce();
+  expect(h.state[0]).toBe(false);
+});
 it('keeps the selected pack through Escape dismissal and reopening without triggering checkout', () => {
   let tree = render();
   nodes(tree).find(node => node.props.className === 'recharge-chat-launcher').props.onClick();

@@ -560,7 +560,7 @@ export const translations = {
     adminOperations: 'நிர்வாக செயல்பாடுகள்',
     customersTab: 'வாடிக்கையாளர்கள்',
     pendingOrdersTab: 'நிலுவை ஆர்டர்கள்',
-    rechargesTab: 'ரீசார்ஜ் வரலாறு',
+    rechargesTab: 'ரீசார்ஜ் விவரங்கள்',
     packsTab: 'பேக் பட்டியல்',
     paymentsTab: 'பணப்பரிவர்த்தனைகள்',
     reportsTab: 'அறிக்கைகள் & தணிக்கை',

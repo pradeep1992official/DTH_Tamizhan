@@ -21,7 +21,7 @@ discoveryRouter.get('/site.webmanifest', (_req, res) => {
   if (!rechargeEnabled()) { manifest.start_url = '/new-connection'; manifest.description = 'New DTH connections, set-top boxes and installation.'; }
   res.setHeader('Cache-Control', 'no-store'); res.type('application/manifest+json').send(JSON.stringify(manifest));
 });
-export function sitemapPaths(enabled: boolean) { return ['/', '/new-connection', '/service-request', '/areas', '/operators', ...operatorPages.map(operatorPagePath), '/help', '/faq', '/locations', ...serviceLocations.map(locationPath), ...faqGuides.map(guide => '/faq/' + guide.slug), ...POLICY_ROUTES.map(p => p.path), ...(enabled ? ['/recharge', '/plans', '/recharge-packs', ...rechargeOfferPaths] : [])]; }
+export function sitemapPaths(enabled: boolean) { return ['/', '/new-connection', '/areas', '/operators', ...operatorPages.map(operatorPagePath), '/help', '/faq', '/locations', ...serviceLocations.map(locationPath), ...faqGuides.map(guide => '/faq/' + guide.slug), ...POLICY_ROUTES.map(p => p.path), ...(enabled ? ['/recharge', '/plans', '/recharge-packs', ...rechargeOfferPaths] : [])]; }
 const xml = (s: string) => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[c]!);
 discoveryRouter.get('/sitemap.xml', async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');

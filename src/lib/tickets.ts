@@ -4,7 +4,7 @@ export const fullAddressSchema = z.string().max(500).transform(stripTicketHtml).
 export const pinCodeSchema = z.string().trim().regex(/^[1-9]\d{5}$/, 'Enter a valid six-digit Indian PIN code.');
 export function savedPinCode(ticket: { pinCode?: string; fullAddress?: string }) { return ticket.pinCode !== undefined ? ticket.pinCode : ticket.fullAddress?.match(/\b[1-9]\d{5}\b/)?.[0] || ''; }
 
-export const supportCategories = ['recharge_failed', 'payment_deducted', 'refund', 'account', 'website_issue', 'other'] as const;
+export const supportCategories = ['recharge_failed', 'payment_deducted', 'refund', 'account', 'website_issue', 'new_connection', 'other'] as const;
 export const serviceCategories = ['no_signal', 'wrong_pack', 'missing_channels', 'box_issue', 'company_billing', 'other'] as const;
 export const phoneSchema = z.string().regex(/^[6-9]\d{9}$/, 'Enter a valid 10-digit Indian mobile number.');
 export const ticketInputSchema = z.object({

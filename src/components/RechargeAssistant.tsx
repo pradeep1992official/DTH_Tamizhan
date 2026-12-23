@@ -52,9 +52,11 @@ function AssistantAvatarIcon() {
   </svg>;
 }
 
-export function RechargeAssistant({ currentLang, displayName, onCheckout }: {
+export function RechargeAssistant({ currentLang, displayName, isAuthenticated, onOpenAuth, onCheckout }: {
   currentLang: Language;
   displayName?: string;
+  isAuthenticated: boolean;
+  onOpenAuth: () => void;
   onCheckout: (plan: DthPlan, box: DthConnection, operator: DthOperator) => void;
 }) {
   const navigate = useNavigate();
@@ -161,7 +163,7 @@ export function RechargeAssistant({ currentLang, displayName, onCheckout }: {
     navigate('/help', { state: { ticketPrefill: { issueCategory: draft.draft.category === 'wrong_operator' ? 'other' : draft.draft.category, description: `${draft.draft.subject}: ${draft.draft.message}`.slice(0, 1000) } } });
   }
   const notices: Record<string, string> = {
-    history: text('You can view past recharges, payment status and receipts in Recharge History.', 'ரீசார்ஜ் வரலாறு பக்கத்தில் முந்தைய ரீசார்ஜ்கள், கட்டண நிலை மற்றும் ரசீதுகளைப் பார்க்கலாம்.'),
+    history: text('You can view past recharges, payment status and receipts in Recharge History.', 'ரீசார்ஜ் விவரங்கள் பக்கத்தில் முந்தைய ரீசார்ஜ்கள், கட்டண நிலை மற்றும் ரசீதுகளைப் பார்க்கலாம்.'),
     price: text('What amount would you like to recharge? Or tell me HD/SD and the duration, and I’ll find the price for this box’s operator.', 'எவ்வளவு தொகைக்கு ரீசார்ஜ் செய்ய வேண்டும்? அல்லது HD/SD மற்றும் காலத்தைக் கூறவும்; இந்த பாக்ஸின் நிறுவனத்திற்கான விலையைக் கண்டறிவேன்.'),
     operator_mismatch: text('That company does not match this box. Choose a box from that company, or tell me to use this box’s operator.', 'அந்த நிறுவனம் இந்த பாக்ஸுடன் பொருந்தவில்லை. அந்த நிறுவனத்தின் பாக்ஸைத் தேர்வு செய்யவும் அல்லது இந்த பாக்ஸின் நிறுவனத்தைக் குறிப்பிடவும்.'),
     invalid_amount: text('Enter an amount from ₹10 to ₹20,000, with up to two decimal places.', '₹10 முதல் ₹20,000 வரை தொகையை உள்ளிடவும். அதிகபட்சம் இரண்டு தசம இடங்கள்.'),
@@ -203,7 +205,7 @@ export function RechargeAssistant({ currentLang, displayName, onCheckout }: {
   }, []);
   const paymentPrice = (amount: number) => `₹${new Intl.NumberFormat(currentLang === 'ta' ? 'ta-IN' : 'en-IN', { maximumFractionDigits: 2 }).format(amount)}`;
   return createPortal(<>
-    {createPortal(<button type="button" className="recharge-chat-launcher" aria-haspopup="dialog" aria-controls="recharge-chat-panel" aria-expanded={open} onClick={() => setOpen(true)}>
+    {createPortal(<button type="button" className="recharge-chat-launcher" aria-haspopup="dialog" aria-controls="recharge-chat-panel" aria-expanded={open} onClick={() => { if (!isAuthenticated) { onOpenAuth(); return; } setOpen(true); }}>
       <AssistantAvatarIcon /><span>DTH AI</span>
     </button>, launcherHost || document.body)}
     <dialog ref={panelRef} id="recharge-chat-panel" className="recharge-chat-panel" aria-labelledby="recharge-chat-title"

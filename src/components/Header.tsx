@@ -1,7 +1,6 @@
 import { clientRechargeEnabled } from '../lib/rechargeFeature';
 import { Link } from 'react-router-dom';
-import { WhatsappLogo, House, Lightning, SquaresFour, Television, Lifebuoy, Translate, Wrench } from '../lib/icons';
-import { BUSINESS_DETAILS } from '../lib/trustContent';
+import { House, Lightning, SquaresFour, Television, Lifebuoy, Wrench } from '../lib/icons';
 import React, { useState, useRef, useEffect } from 'react';
 import {
   User,
@@ -12,7 +11,6 @@ import {
   UserCheck,
   Sliders,
   Clock,
-  Phone,
   Ticket,
   Calendar,
   Layers,
@@ -164,13 +162,8 @@ export const Header: React.FC<HeaderProps> = ({
             <summary>{currentLang === 'ta' ? 'உதவி' : 'Help'} <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" /></summary>
             <div className="header-support-panel">
               <strong>{currentLang === 'ta' ? 'உதவி வேண்டுமா?' : 'Need a hand?'}</strong>
-              <span className="header-support-number">{BUSINESS_DETAILS.phone}</span>
-              <div className="header-support-actions">
-                <a href={`tel:${BUSINESS_DETAILS.phone.replace(/[^+0-9]/g, '')}`}><Phone size={17} aria-hidden="true" />{currentLang === 'ta' ? 'அழைக்கவும்' : 'Call us'}</a>
-                <a href={`https://wa.me/${BUSINESS_DETAILS.phone.replace(/\D/g, '')}`} target="_blank" rel="noopener noreferrer"><WhatsappLogo size={18} aria-hidden="true" />WhatsApp</a>
-              </div>
-              <p className="header-support-hours"><Clock size={15} aria-hidden="true" /><span>{currentLang === 'ta' ? 'திங்கள்–வெள்ளி · காலை 10:00–மாலை 6:00 (IST)' : 'Mon–Fri · 10:00 am–6:00 pm IST'}</span></p>
-              <Link className="header-support-contact" to="/contact">{currentLang === 'ta' ? 'தொடர்பு விவரங்கள்' : 'Contact details'}<ChevronRight size={15} aria-hidden="true" /></Link>
+              <p className="header-support-hours">{currentLang === 'ta' ? 'கட்டணம், ரீசார்ஜ், டிவி மற்றும் புதிய இணைப்புக்கு உதவி பெறுங்கள்.' : 'Get help with payments, recharges, TV and new connections.'}</p>
+              <Link className="header-support-contact" to="/help">{currentLang === 'ta' ? 'உதவி பெற' : 'Open Get Help'}<ChevronRight size={15} aria-hidden="true" /></Link>
               <Link className="header-technician-link" to="/technician/signup" onClick={() => { if (supportRef.current) supportRef.current.open = false; }}><Wrench size={18} aria-hidden="true" /><span>{currentLang === 'ta' ? 'தொழில்நுட்ப நிபுணராக இணையவும்' : 'Join as a technician'}</span><ChevronRight size={15} aria-hidden="true" /></Link>
             </div>
           </details>
@@ -255,14 +248,14 @@ export const Header: React.FC<HeaderProps> = ({
 
                 {/* Account links; recharge tools are grouped separately. */}
                 <div className="profile-menu-group">
-                  <button id="dropdown-account-btn" type="button" onClick={() => { setIsProfileDropdownOpen(false); onTabChange('account'); }} className="w-full px-4 py-2 text-left flex items-center gap-2.5"><User className="w-4 h-4" aria-hidden="true" /><span>{currentLang === 'ta' ? t.uiYourAccount : 'My account'}</span></button>
+                  <button id="dropdown-account-btn" type="button" onClick={() => { setIsProfileDropdownOpen(false); onTabChange('account'); }} className="w-full px-4 py-2 text-left flex items-center gap-2.5"><User className="w-4 h-4" aria-hidden="true" /><span>{t.uiYourAccount}</span></button>
                   <button id="dropdown-bookings-btn" type="button" onClick={() => { setIsProfileDropdownOpen(false); onTabChange('bookings'); }} aria-current={activeTab === 'bookings' ? 'page' : undefined} className="w-full px-4 py-2 text-left flex items-center gap-2.5"><Calendar className="w-4 h-4" aria-hidden="true" /><span>{t.ctTitle}</span></button>
                   <Link to="/my-tickets" className="profile-tickets-link" onClick={() => setIsProfileDropdownOpen(false)}><Ticket className="w-4 h-4" aria-hidden="true" /><span>{currentLang === 'ta' ? 'எனது ஆதரவுக் கோரிக்கைகள்' : 'My Support Requests'}</span></Link>
                 </div>
                 {recharge && <div className="profile-menu-group profile-recharge-tools">
                   <button id="dropdown-plans-btn" type="button" onClick={() => { setIsProfileDropdownOpen(false); onTabChange('plans'); }} className="w-full px-4 py-2 text-left flex items-center gap-2.5"><Layers className="w-4 h-4" aria-hidden="true" /><span>{t.navPlans}</span></button>
                   <button id="dropdown-view-profile-btn" type="button" onClick={() => { setIsProfileDropdownOpen(false); if (!user) onOpenAuth(); else onTabChange('connections'); }} className="w-full px-4 py-2 text-left flex items-center gap-2.5"><UserCheck className="w-4 h-4" aria-hidden="true" /><span>{t.navConnections}</span></button>
-                  <button id="dropdown-history-btn" type="button" onClick={() => { setIsProfileDropdownOpen(false); onTabChange('history'); }} className="w-full px-4 py-2 text-left flex items-center gap-2.5"><Clock className="w-4 h-4" aria-hidden="true" /><span>{currentLang === 'ta' ? 'ரீசார்ஜ் வரலாறு' : 'Recharge History'}</span></button>
+                  <button id="dropdown-history-btn" type="button" onClick={() => { setIsProfileDropdownOpen(false); onTabChange('history'); }} className="w-full px-4 py-2 text-left flex items-center gap-2.5"><Clock className="w-4 h-4" aria-hidden="true" /><span>{currentLang === 'ta' ? 'ரீசார்ஜ் விவரங்கள்' : 'Recharge History'}</span></button>
                 </div>}
 
                 </>
@@ -342,13 +335,6 @@ export const Header: React.FC<HeaderProps> = ({
         <Link to="/new-connection" onClick={() => setIsMobileMenuOpen(false)} aria-current={activeTab === 'new-connection' ? 'page' : undefined}><Television size={20} aria-hidden="true" />{t.ncNav}</Link>
         <Link to="/help" onClick={() => setIsMobileMenuOpen(false)} aria-current={activeTab === 'help' ? 'page' : undefined}><Lifebuoy size={20} aria-hidden="true" />{currentLang === 'ta' ? '\u0b89\u0ba4\u0bb5\u0bbf \u0baa\u0bc6\u0bb1' : 'Get Help'}</Link>
         <Link className="mobile-technician-link" to="/technician/signup" onClick={() => setIsMobileMenuOpen(false)}><Wrench size={20} aria-hidden="true" />{currentLang === 'ta' ? 'தொழில்நுட்ப நிபுணராக இணையவும்' : 'Join as a technician'}</Link>
-        <div className="mobile-language-footer"><span><Translate size={18} aria-hidden="true" />{t.uiLanguage}</span>
-        <div className="header-language mobile-language" role="group" aria-label={t.uiLanguage}>
-          <button type="button" lang="ta" aria-pressed={currentLang === 'ta'} onClick={() => onLanguageChange('ta')}>தமிழ்</button>
-          <span aria-hidden="true">|</span>
-          <button type="button" lang="en" aria-pressed={currentLang === 'en'} onClick={() => onLanguageChange('en')}>EN</button>
-        </div>
-        </div>
       </nav>
     </header>
   );

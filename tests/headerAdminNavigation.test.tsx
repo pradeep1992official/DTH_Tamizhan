@@ -63,11 +63,17 @@ describe('header account and utility controls', () => {
     tamil.props.onClick();
     expect(props.onLanguageChange).toHaveBeenCalledWith('ta');
   });
-  it('offers phone and WhatsApp destinations inside the support disclosure', () => {
+  it('keeps the language selector in the header on every mobile page', () => {
+    props.activeTab = 'account';
+    const headerActions = nodes(render()).find(node => node.props.className === 'header-actions');
+    expect(React.Children.toArray(headerActions.props.children).some(child =>
+      React.isValidElement<{ className?: string }>(child) && child.props.className === 'header-language',
+    )).toBe(true);
+  });
+  it('routes help requests from the support disclosure to the unified support hub', () => {
     const support = nodes(render()).find(node => node.type === 'details');
-    expect(nodes(support).some(node => node.props.href?.startsWith('tel:'))).toBe(true);
-    expect(nodes(support).some(node => node.props.href?.startsWith('https://wa.me/'))).toBe(true);
-    expect(nodes(support).some(node => node.type === 'span' && String(node.props.children).includes('10:00 am'))).toBe(true);
+    expect(nodes(support).some(node => node.props.to === '/help')).toBe(true);
+    expect(nodes(support).some(node => node.props.to === '/technician/signup')).toBe(true);
   });
   it('marks new-connection navigation current in both navigation layouts', () => {
     props.activeTab = 'new-connection';

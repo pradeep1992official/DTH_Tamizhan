@@ -120,7 +120,7 @@ export function LaunchHomeContent({ currentLang: lang, catalog, user, isSignedIn
         {openService?.hasSupportReply && <Link className="is-reply" to={`/my-tickets?ticket=${encodeURIComponent(openService.id)}`}><span>{say('Support team replied', 'உதவிக் குழு பதிலளித்துள்ளது')}</span><ArrowRight aria-hidden="true" /></Link>}
       </section>}
       <div className="home-mobile-contact">
-        <a href={`tel:${BUSINESS_DETAILS.phone.replace(/[^+\d]/g, '')}`}><Phone size={18} aria-hidden="true" />{say('Call Us', 'அழைக்கவும்')}</a>
+        <a href={`tel:${BUSINESS_DETAILS.phone.replace(/[^+\d]/g, '')}`}><Phone size={18} aria-hidden="true" />{say('Call Us', 'அழைக்க')}</a>
       </div>
     </section>
     <section className="launch-hero home-services-hero home-welcome-hero" aria-labelledby="launch-hero-title">
@@ -142,7 +142,7 @@ export function LaunchHomeContent({ currentLang: lang, catalog, user, isSignedIn
               <div className="home-task-bottom"><Link className="home-task-action" to="/new-connection">{say('Get New Connection', 'புதிய இணைப்பைப் பெறுங்கள்')}<ArrowRight size={16} aria-hidden="true" /></Link></div>
             </HomeServiceCard>
             <HomeServiceCard id="home-help" title={say('Need help', 'உதவி வேண்டுமா?')} description={say('Let’s get it sorted together.', 'ஒன்றாகச் சரிசெய்வோம்.')} icon={<Wrench size={26} aria-hidden="true" />}>
-<div className="home-task-detail"><p>{say('Report a problem, move your connection or get help with a booking.', 'சிக்கல், இணைப்பு இடமாற்றம் அல்லது பதிவு தொடர்பான உதவி பெறவும்.')}</p></div><div className="home-task-bottom"><Link className="home-task-action" to="/service-request">{say('Get help', 'உதவி பெறவும்')}<ArrowRight size={16} aria-hidden="true" /></Link></div></HomeServiceCard>
+<div className="home-task-detail"><p>{say('Report a problem, move your connection or get help with a booking.', 'சிக்கல், இணைப்பு இடமாற்றம் அல்லது பதிவு தொடர்பான உதவி பெறவும்.')}</p></div><div className="home-task-bottom"><Link className="home-task-action" to="/help">{say('Get help', 'உதவி பெறவும்')}<ArrowRight size={16} aria-hidden="true" /></Link></div></HomeServiceCard>
           </div>
         </section>
         {isSignedIn && user && (openBooking || openService) && <div className="home-friendly-updates" aria-label={say('Your updates', 'உங்கள் தகவல்கள்')}>

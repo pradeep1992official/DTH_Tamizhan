@@ -13,6 +13,33 @@ import { ticketApi } from '../lib/ticketApi';
 import { ticketAuthHeaders } from '../lib/ticketAppCheck';
 import { auth } from '../lib/firebase';
 import { loadCheckout } from './RazorpayCheckout';
+import { combineCustomerHistoryTransactions, type HistoryTransaction } from '../lib/customerHistoryTransactions';
+import { BUSINESS_DETAILS } from '../lib/trustContent';
+import { Phone, WhatsappLogo } from '../lib/icons';
+
+const helpChoices: { value: string; keys: readonly string[]; icon: string; en: string; ta: string }[] = [
+  { value: 'payment_deducted', keys: ['payment_deducted', 'recharge_failed'], icon: '💳', en: 'Money deducted / Recharge failed', ta: 'பணம் பிடிக்கப்பட்டது / ரீசார்ஜ் தோல்வி' },
+  { value: 'no_signal', keys: ['no_signal', 'wrong_pack', 'missing_channels', 'company_billing'], icon: '📡', en: 'No signal / TV not working', ta: 'சிக்னல் இல்லை / டிவி இயங்கவில்லை' },
+  { value: 'new_connection', keys: ['new_connection'], icon: '📦', en: 'New connection / Installation', ta: 'புதிய இணைப்பு / நிறுவல்' },
+  { value: 'refund', keys: ['refund'], icon: '↩️', en: 'Refund request', ta: 'பணத்திருப்பல் கோரிக்கை' },
+  { value: 'account', keys: ['account'], icon: '👤', en: 'Account problem', ta: 'கணக்கு பிரச்சனை' },
+  { value: 'other', keys: ['other', 'website_issue'], icon: '💬', en: 'Something else', ta: 'வேறு ஏதாவது' },
+];
+const operatorNames: Record<string, string> = { airtel_dth: 'Airtel Digital TV', sun_direct: 'Sun Direct', tata_play: 'Tata Play', dish_tv: 'Dish TV', d2h: 'D2H' };
+const supportPhone = BUSINESS_DETAILS.phone.replace(/[^+0-9]/g, '');
+const whatsappPhone = BUSINESS_DETAILS.phone.replace(/\D/g, '');
+const rupeeFormat = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 0, maximumFractionDigits: 2 });
+function transactionOptionLabel(transaction: HistoryTransaction, language: Language) {
+  const timestamp = new Date(transaction.createdAt);
+  const date = Number.isNaN(timestamp.getTime()) ? '' : timestamp.toLocaleString(language === 'ta' ? 'ta-IN' : 'en-IN', {
+    timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short',
+  });
+  const operator = operatorNames[transaction.operator] || transaction.order?.operatorName || transaction.operator;
+  const amount = transaction.currency === 'INR'
+    ? rupeeFormat.format(transaction.amount)
+    : `${transaction.currency} ${transaction.amount.toLocaleString(language === 'ta' ? 'ta-IN' : 'en-IN')}`;
+  return [date, operator, amount, transaction.packName].filter(Boolean).join(' · ');
+}
 
 export function HelpPage({ user, currentLang, onOpenAuth }: { user: UserProfile | null; currentLang: Language; onOpenAuth: () => void }) {
   const location = useLocation(); const parsed = helpPrefillSchema.safeParse(location.state?.ticketPrefill); const prefill = parsed.success ? parsed.data : undefined;
@@ -26,21 +53,42 @@ export function HelpPage({ user, currentLang, onOpenAuth }: { user: UserProfile 
   const [fullAddress, setFullAddress] = useState(prefill?.fullAddress || '');
   const [pinCode, setPinCode] = useState(prefill?.pinCode || ''); const [addressAttempted, setAddressAttempted] = useState(false);
   function validateAddress() { setAddressAttempted(true); return fullAddressSchema.safeParse(fullAddress).success && pinCodeSchema.safeParse(pinCode).success; }
-  const [brands, setBrands] = useState<ServiceBrand[]>([]); const [orders, setOrders] = useState<{ orderId: string; packName: string }[]>([]);
+  const [brands, setBrands] = useState<ServiceBrand[]>([]); const [transactions, setTransactions] = useState<HistoryTransaction[]>([]);
+  const [selectedOrderId, setSelectedOrderId] = useState(prefill?.orderId || '');
+  const [historyLoading, setHistoryLoading] = useState(false); const [historyError, setHistoryError] = useState(false);
   const [ticket, setTicket] = useState<Ticket | null>(null); const [error, setError] = useState(''); const [notice, setNotice] = useState(location.state?.cancelled ? say('Request cancelled.', 'கோரிக்கை ரத்து செய்யப்பட்டது.') : ''); const [busy, setBusy] = useState(false);
   const [subscriberId, setSubscriberId] = useState(prefill?.subscriberId || ''); const [terms, setTerms] = useState(false); const [payment, setPayment] = useState<Record<string, string> | null>(null);
   const [review, setReview] = useState<Record<string, unknown> | null>(null);
   const requestKey = useRef(crypto.randomUUID()); const locked = useRef(false);
   const brand = brands.find(item => item.id === brandId); const dth = helpProblems[problem as keyof typeof helpProblems]?.route === 'dth_service';
+  const paymentProblem = ['recharge_failed', 'payment_deducted', 'refund'].includes(problem);
   const serviceFeeNotice = <section aria-label={say('Complaint registration fee', 'புகார் பதிவுக் கட்டணம்')} className="help-fee-notice" aria-live="polite">
     <p className="font-semibold">{say('₹50 to register the complaint', 'புகார் பதிவு செய்ய ₹50')}</p>
     <p className="text-sm">{say('This optional fee pays for DTH Tamizhan to register your complaint with your DTH provider. The DTH provider handles repairs and resolution; the fee does not guarantee a fix or a resolution time.', 'உங்கள் DTH நிறுவனத்திடம் DTH Tamizhan புகார் பதிவு செய்வதற்கான விருப்பக் கட்டணம் இது. பழுது நீக்கம் மற்றும் தீர்வை DTH நிறுவனமே கையாளும்; இந்தக் கட்டணம் தீர்வையோ தீர்வுக்கான நேரத்தையோ உறுதி செய்யாது.')}</p>
     <p className="text-sm">{say('For free help, contact your DTH provider directly. Full ₹50 refund if we do not place your complaint within 24 hours of verified payment.', 'இலவச உதவிக்கு உங்கள் DTH நிறுவனத்தை நேரடியாக அணுகவும். கட்டணம் உறுதியான 24 மணிநேரத்திற்குள் புகார் பதிவு செய்யாவிட்டால் ₹50 முழுவதும் திருப்பித் தரப்படும்.')}</p>
   </section>;
+  const supportOptions = <nav className="help-contact-options" aria-label={say('More support options', 'கூடுதல் உதவி வழிகள்')}>
+    <Link to="/my-tickets" className="help-track-requests">{say('Track my support requests', 'எனது ஆதரவுக் கோரிக்கைகளைக் கண்காணிக்கவும்')}</Link>
+    <a href={`tel:${supportPhone}`}><Phone size={18} aria-hidden="true" />{say('Call us', 'அழைக்க')}</a>
+    <a href={`https://wa.me/${whatsappPhone}`} target="_blank" rel="noopener noreferrer"><WhatsappLogo size={18} aria-hidden="true" />WhatsApp</a>
+    <span className="help-support-hours">{say('Mon–Fri · 10:00 am–6:00 pm IST', 'திங்கள்–வெள்ளி · காலை 10:00–மாலை 6:00 (IST)')}</span>
+  </nav>;
   useEffect(() => { let active = true;
     if (user && typeof location.state?.ticketId === 'string') ticketApi(`/${encodeURIComponent(location.state.ticketId)}`).then(data => { if (active && auth?.currentUser?.uid === user.uid) { setTicket(data.ticket); setBrandId(data.ticket.brand); setSubscriberId(data.ticket.subscriberId); setFullAddress(data.ticket.fullAddress || ''); setPinCode(savedPinCode(data.ticket)); } }).catch(() => { if (active) setError('Ticket could not be loaded.'); });
     fetch('/api/service-brands', { cache: 'no-store' }).then(async response => { if (!response.ok) throw new Error(); const data = await response.json(); if (active) setBrands(serviceBrandsSchema.parse(data.brands).filter(brand => brand.enabled)); }).catch(() => { if (active) setError(say('Brands could not be loaded. Please refresh.', 'நிறுவனங்களை ஏற்ற முடியவில்லை. மீண்டும் முயலவும்.')); });
-    if (user && recharge) void (async () => { try { const response = await fetch('/api/my/history?limit=100', { headers: await paymentAuthHeaders(), cache: 'no-store' }); if (!response.ok) return; const data = await response.json(); if (active && auth?.currentUser?.uid === user.uid) setOrders(data.orders || []); } catch { /* Linking a recharge is optional. */ } })();
+    setTransactions([]); setHistoryError(false); setHistoryLoading(!!user);
+    if (user) void (async () => {
+      try {
+        const response = await fetch('/api/my/history?limit=100', { headers: await paymentAuthHeaders(), cache: 'no-store' });
+        if (!response.ok) throw new Error('History could not be loaded.');
+        const data = await response.json();
+        if (active && auth?.currentUser?.uid === user.uid) setTransactions(combineCustomerHistoryTransactions(data.orders || [], data.payments || []));
+      } catch {
+        if (active && auth?.currentUser?.uid === user.uid) setHistoryError(true);
+      } finally {
+        if (active) setHistoryLoading(false);
+      }
+    })();
     return () => { active = false; };
   }, [user?.uid]);
   async function verify(value: Record<string, string>) {
@@ -55,16 +103,26 @@ export function HelpPage({ user, currentLang, onOpenAuth }: { user: UserProfile 
     locked.current = true; setBusy(true); setError('');
     try {
       await ticketApi(`/${ticket.id}/cancel`, {});
-      setTicket(null); setReview(null); setProblem(''); setDescription(''); setBrandId(''); setSubscriberId(''); setFullAddress(''); setPinCode(''); setTerms(false); setPayment(null); setAddressAttempted(false);
+      setTicket(null); setReview(null); setProblem(''); setDescription(''); setBrandId(''); setSubscriberId(''); setFullAddress(''); setPinCode(''); setSelectedOrderId(''); setTerms(false); setPayment(null); setAddressAttempted(false);
       requestKey.current = crypto.randomUUID(); setNotice(say('Request cancelled.', 'கோரிக்கை ரத்து செய்யப்பட்டது.'));
       navigate('/help', { replace: true, state: { cancelled: true } });
     } catch (error) { setError(error instanceof Error ? error.message : say('Cancellation could not be confirmed. Please retry.', 'ரத்துசெய்ததை உறுதிப்படுத்த முடியவில்லை. மீண்டும் முயலவும்.')); }
     finally { locked.current = false; setBusy(false); }
   }
   return <section aria-label={say('Get Help', '\u0b89\u0ba4\u0bb5\u0bbf')} className="help-page">
-    <header className="help-page-header"><div><span className="help-page-eyebrow">{say('Customer support', 'வாடிக்கையாளர் உதவி')}</span><h1>{say('Get Help', 'உதவி பெறுங்கள்')}</h1></div><Link to="/my-tickets">{say('My Support Requests', 'எனது ஆதரவுக் கோரிக்கைகள்')}</Link></header>
+    <header className="help-page-header"><div><span className="help-page-eyebrow">{say('Customer support', 'வாடிக்கையாளர் உதவி')}</span><h1>{say('Get Help', 'உதவி பெற')}</h1></div></header>
     {error && <p role="alert" className="help-status help-status-error">{error}</p>}{notice && <p role="status" className="help-status">{notice}</p>}
-    {!user ? <button className="admin-primary help-signin" onClick={onOpenAuth}>{say('Sign in to continue', 'தொடர உள்நுழையவும்')}</button> : !ticket ? <form className="help-support-form" onSubmit={async event => {
+    {!ticket && <section className="help-problem-picker" aria-labelledby="help-question-title">
+      <h2 id="help-question-title">{say('How can we help you?', 'நாங்கள் எப்படி உதவலாம்?')}</h2>
+      <div className="help-problem-grid">{helpChoices.map(choice => <button key={choice.value} type="button" className={`help-problem-choice${choice.keys.includes(problem) ? ' is-selected' : ''}`} aria-pressed={choice.keys.includes(problem)} onClick={() => {
+        setProblem(choice.value); if (choice.value !== 'other') setDescription('');
+        if (!user) navigate('/help', { replace: true, state: { ...location.state, ticketPrefill: { ...(prefill || {}), issueCategory: choice.value } } });
+      }}>
+        <span className="help-problem-icon" aria-hidden="true">{choice.icon}</span><span>{choice.value === 'payment_deducted' && !recharge ? say('Money deducted', 'பணம் பிடிக்கப்பட்டது') : say(choice.en, choice.ta)}</span>
+      </button>)}</div>
+    </section>}
+    {!user && supportOptions}
+    {!user ? <button className="admin-primary help-signin" onClick={onOpenAuth}>{say(problem ? 'Sign in to submit your request' : 'Sign in to continue', problem ? 'உங்கள் கோரிக்கையைச் சமர்ப்பிக்க உள்நுழையவும்' : 'தொடர உள்நுழையவும்')}</button> : !ticket && !problem ? <p className="help-select-prompt">{say('Choose a topic above to start a support request.', 'உதவிக் கோரிக்கையைத் தொடங்க மேலே ஒரு தலைப்பைத் தேர்ந்தெடுக்கவும்.')}</p> : !ticket ? <form className="help-support-form" onSubmit={async event => {
       event.preventDefault(); if (locked.current || !problem) return;
       if (dth && !validateAddress()) return;
       const values = new FormData(event.currentTarget);
@@ -79,14 +137,17 @@ export function HelpPage({ user, currentLang, onOpenAuth }: { user: UserProfile 
       <fieldset hidden={!!review} disabled={busy || !!review} className="help-form-fields">
       <label className="block">{say('Phone', 'தொலைபேசி')}<input name="phone" autoComplete="tel-national" inputMode="tel" pattern="[6-9][0-9]{9}" maxLength={10} required defaultValue={prefill?.phone || user.phoneNumber?.replace(/^\+91/, '')} className="mt-1 block w-full border border-rule rounded-xl p-3" /></label>
       <label className="block">{say('Brand', 'நிறுவனம்')}<select value={brandId} onChange={event => setBrandId(event.target.value)} required={dth} className="mt-1 block w-full border border-rule rounded-xl p-3"><option value="">{say('Select brand', 'நிறுவனத்தைத் தேர்ந்தெடுக்கவும்')}</option>{brands.map(brand => <option key={brand.id} value={brand.id}>{brand.displayName}</option>)}</select></label>
-      <fieldset><legend className="mb-2 font-medium">{say("What's the problem?", 'என்ன பிரச்சனை?')}</legend><div className="flex flex-wrap gap-2">{[...visibleProblems, 'other'].map(key => <button key={key} type="button" aria-pressed={problem === key} onClick={() => { setProblem(key); if (key !== 'other') setDescription(''); }} className={`min-h-11 rounded-full border px-3 py-2 text-sm ${problem === key ? 'bg-brand text-white border-brand' : 'border-rule'}`}>{key === 'other' ? say('Something else', 'வேறு பிரச்சனை') : helpProblems[key as keyof typeof helpProblems][currentLang === 'ta' ? 'ta' : 'en']}</button>)}</div></fieldset>
       {problem !== 'other' && description && <div className="rounded-lg border border-rule p-3 text-sm"><p className="whitespace-pre-wrap">{description}</p><button type="button" className="underline mt-2" onClick={() => setProblem('other')}>{say('Edit details', 'விவரங்களைத் திருத்தவும்')}</button></div>}
       {dth && serviceFeeNotice}
       {dth && <label className="block">{brand?.subscriberIdLabel || say('Subscriber ID', 'வாடிக்கையாளர் எண்')}<input inputMode="numeric" pattern="[0-9]+" required minLength={brand?.minLength} maxLength={brand?.maxLength || 25} value={subscriberId} onChange={event => setSubscriberId(event.target.value)} placeholder={brand?.placeholder} className="mt-1 block w-full border border-rule rounded-xl p-3" /></label>}
       {dth && <CustomerDthLookup operator={brandId} subscriberId={subscriberId} user={user} currentLang={currentLang} onOpenAuth={onOpenAuth} />}
       {dth && <HelpAddressFields address={fullAddress} pinCode={pinCode} onAddressChange={setFullAddress} onPinChange={setPinCode} language={currentLang} showErrors={addressAttempted} />}
       {problem === 'other' && <label className="block">{say('Tell us briefly', 'சுருக்கமாகக் கூறுங்கள்')}<textarea name="description" required minLength={5} maxLength={1000} rows={4} value={description} onChange={event => setDescription(event.target.value)} className="mt-1 block w-full border border-rule rounded-xl p-3" /><span className="text-xs text-muted">{description.length}/1000</span></label>}
-      {recharge && ['recharge_failed', 'payment_deducted', 'refund'].includes(problem) && <label className="block">{say('Recent recharge (optional)', 'சமீபத்திய ரீசார்ஜ் (விருப்பம்)')}<select name="orderId" defaultValue={prefill?.orderId} className="mt-1 block w-full border border-rule rounded-xl p-3"><option value="">{say('No linked order', 'இணைக்கப்பட்ட ஆர்டர் இல்லை')}</option>{orders.map(order => <option key={order.orderId} value={order.orderId}>{order.orderId} - {order.packName}</option>)}</select></label>}
+      {paymentProblem && <div className="help-recent-transactions"><label className="block">{say('Recent transaction (optional)', 'சமீபத்திய பரிவர்த்தனை (விருப்பம்)')}<select name="orderId" value={selectedOrderId} onChange={event => setSelectedOrderId(event.target.value)} className="mt-1 block w-full border border-rule rounded-xl p-3"><option value="">{say('No linked transaction', 'பரிவர்த்தனையை இணைக்க வேண்டாம்')}</option>{selectedOrderId && !transactions.some(transaction => transaction.orderId === selectedOrderId) && <option value={selectedOrderId}>{say('Previously selected transaction', 'முன்பு தேர்ந்தெடுத்த பரிவர்த்தனை')} · {selectedOrderId}</option>}{transactions.filter(transaction => transaction.orderId).map(transaction => <option key={transaction.id} value={transaction.orderId}>{transactionOptionLabel(transaction, currentLang)}</option>)}</select></label>
+        {historyLoading && <p role="status">{say('Loading recent transactions…', 'சமீபத்திய பரிவர்த்தனைகள் ஏற்றப்படுகின்றன…')}</p>}
+        {historyError && <p role="alert" className="help-history-error">{say('Recent transactions could not be loaded. You can still submit without linking one.', 'சமீபத்திய பரிவர்த்தனைகளை ஏற்ற முடியவில்லை. இணைக்காமல் கோரிக்கையைச் சமர்ப்பிக்கலாம்.')}</p>}
+        {!historyLoading && !historyError && !transactions.some(transaction => transaction.orderId) && <p>{say('No recent transactions found. You can still submit without linking one.', 'சமீபத்திய பரிவர்த்தனைகள் இல்லை. இணைக்காமல் கோரிக்கையைச் சமர்ப்பிக்கலாம்.')}</p>}
+      </div>}
       <div hidden aria-hidden="true"><input name="website" tabIndex={-1} autoComplete="off" /></div>
       </fieldset>
       {review && <section className="space-y-3" aria-label="Review support request">
@@ -129,5 +190,6 @@ export function HelpPage({ user, currentLang, onOpenAuth }: { user: UserProfile 
       {!paymentConfirmed && !payment && !ticket.payment.paidAt && ['open', 'in_progress', 'pending_payment', 'expired'].includes(ticket.status) && <button type="button" className="admin-quiet w-full min-h-11" disabled={busy} onClick={() => void cancel()}>{say('Cancel request', 'கோரிக்கையை ரத்து செய்')}</button>}
         <p className="text-xs text-muted">{say('Disclaimer:', 'பொறுப்புத் துறப்பு:')} {say('For free help, contact your DTH provider’s customer care directly.', 'இலவச உதவிக்கு உங்கள் DTH நிறுவனத்தின் வாடிக்கையாளர் சேவையை நேரடியாகத் தொடர்புகொள்ளவும்.')}</p>
     </section>}
+    {user && supportOptions}
   </section>;
 }

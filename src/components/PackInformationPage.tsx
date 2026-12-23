@@ -45,7 +45,7 @@ export function PackInformationPage({ items, data, item, recharge = false }: { r
         </> : <>
           <p>Pack information is in English. Prices and channel lists come from the published catalog. These pages cover new connections; recharge tariffs may differ.</p>
           {brands.map(brand => <section key={brand.id}><h2>{brand.name} packs</h2>{brand.description && <p>{brand.description}</p>}<ul className="faq-index">{items.filter(entry => entry.brand.id === brand.id).map(entry => <li key={entry.pack.id}><a href={packInformationPath(entry)}>{entry.pack.name}</a><p>{entry.pack.type} pack{entry.pack.language ? `, ${entry.pack.language}` : ''}; {entry.counts.channelCount} listed channels. View prices and available validity options.</p></li>)}</ul></section>)}
-          {!items.length && <p>No connection packs are currently published. <a href="/contact">Contact our team</a> for available options.</p>}
+          {!items.length && <p>No connection packs are currently published. <a href="/help">Get Help</a> to ask about available options.</p>}
         </>}
         <ServiceJourneyLinks recharge={recharge} />
         <ShortFaq entries={packPageFaqs(item)} />

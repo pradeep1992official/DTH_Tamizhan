@@ -10,6 +10,6 @@ export function ServiceJourneyLinks({ recharge = false }: { recharge?: boolean }
       <a href="/account/bookings"><span>My account</span><strong>Track your booking</strong><b aria-hidden="true">→</b></a>
       <a href="/help"><span>Support</span><strong>Get connection or payment help</strong><b aria-hidden="true">→</b></a>
     </nav>
-    <p className="service-journey-policy">Before confirming, read the <a href="/terms">terms of use</a>, <a href="/refund-policy">cancellation and refund policy</a> and <a href="/privacy-policy">privacy policy</a>. <a href="/contact">Contact Us</a>.</p>
+    <p className="service-journey-policy">Before confirming, read the <a href="/terms">terms of use</a>, <a href="/refund-policy">cancellation and refund policy</a> and <a href="/privacy-policy">privacy policy</a>. <a href="/help">Get Help</a>.</p>
   </section>;
 }

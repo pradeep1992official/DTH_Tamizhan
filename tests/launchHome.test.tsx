@@ -37,7 +37,7 @@ it.each([false, true])('shows My Bookings only in the signed-in mobile shortcuts
   const hero = desktop.split('id="home-details"')[0];
   expect(mobile.includes('My Bookings')).toBe(isSignedIn);
   expect(hero).not.toContain('My Bookings');
-  expect(hero).toContain('href="/recharge"'); expect(hero).toContain('href="/new-connection"'); expect(hero).toContain('href="/service-request"');
+  expect(hero).toContain('href="/recharge"'); expect(hero).toContain('href="/new-connection"'); expect(hero).toContain('href="/help"');
   expect(hero.includes('>Sign in')).toBe(!isSignedIn);
 });
 
@@ -124,7 +124,7 @@ it('shows friendly owner updates and suppresses the expiry banner outside the se
 });
 it('renders Tamil task cards and all three action destinations', () => {
   const html = renderToStaticMarkup(<MemoryRouter><LaunchHomeContent currentLang="ta" catalog={seedCatalog()} /></MemoryRouter>);
-  expect(html.match(/class="home-task-card\b[^"]*"/g)).toHaveLength(3); expect(html).toMatch(/[\u0B80-\u0BFF]/); expect(html).toContain('href="/service-request"');
+  expect(html.match(/class="home-task-card\b[^"]*"/g)).toHaveLength(3); expect(html).toMatch(/[\u0B80-\u0BFF]/); expect(html).toContain('href="/help"');
 });
 it.each(['en', 'ta'] as const)('welcomes a customer by title-cased first name in %s', lang => {
   const html = renderToStaticMarkup(<MemoryRouter><LaunchHomeContent currentLang={lang} catalog={null} user={{ ...customer, displayName: '  pRADEEP Kumar ' }} /></MemoryRouter>);

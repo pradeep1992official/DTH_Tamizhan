@@ -23,7 +23,7 @@ it('removes desktop/mobile recharge, pack and saved-box navigation in both langu
   }
 });
 it('makes the home hero about new connections, with working booking/catalog links', () => {
-  const en = render(<LaunchHome currentLang="en" />); expect(en).toContain('Vanakkam! Let&#x27;s get your TV sorted.'); expect(en).toContain('Need help'); expect(en).toContain('href="/new-connection"'); expect(en).toContain('href="/service-request"'); expect(en).toContain('href="/recharge"');
+  const en = render(<LaunchHome currentLang="en" />); expect(en).toContain('Vanakkam! Let&#x27;s get your TV sorted.'); expect(en).toContain('Need help'); expect(en).toContain('href="/new-connection"'); expect(en).toContain('href="/help"'); expect(en).toContain('href="/recharge"');
   expect(render(<LaunchHome currentLang="ta" />)).toMatch(/[\u0B80-\u0BFF]/);
 });
 it('keeps past recharges hidden from the account while preserving booking access', () => {
