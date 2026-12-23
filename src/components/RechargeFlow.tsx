@@ -43,6 +43,7 @@ interface RechargeFlowProps {
   prefillConnection?: DthConnection | null;
   initialPlanId?: string | null;
   requestCustomTopUp?: boolean;
+  quickRecharge?: boolean;
   selectedOpId: DthOperatorId;
   onSelectOpId: (opId: DthOperatorId) => void;
   currentTheme: OperatorTheme;
@@ -57,6 +58,7 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
   prefillConnection,
   initialPlanId,
   requestCustomTopUp = false,
+  quickRecharge = false,
   selectedOpId,
   onSelectOpId,
   currentTheme,
@@ -86,9 +88,9 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
   const [catalogError, setCatalogError] = useState<string | null>(null);
   const [planTab, setPlanTab] = useState<'recommended' | 'change_plan'>('recommended');
   // Default view state: 6 Months default selection
-  const [hdDuration, setHdDuration] = useState<1 | 3 | 6 | 12>(6);
+  const [hdDuration, setHdDuration] = useState<1 | 3 | 6 | 12>(quickRecharge ? 1 : 6);
   const [sdDuration, setSdDuration] = useState<1 | 3 | 6 | 12>(6);
-  const [selectedPackType, setSelectedPackType] = useState<'HD' | 'SD' | 'CUSTOM'>('HD');
+  const [selectedPackType, setSelectedPackType] = useState<'HD' | 'SD' | 'CUSTOM'>(requestCustomTopUp ? 'CUSTOM' : 'HD');
   useEffect(() => { if (requestCustomTopUp) { setPlanTab('recommended'); setSelectedPackType('CUSTOM'); } }, [requestCustomTopUp]);
 
   // Change Plan tab state
@@ -104,7 +106,8 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
   useEffect(() => {
     setCustomSelectedPlan(null); setCustomAmount(''); setAmountTouched(false);
     setPlanTab('recommended'); setSelectedPackType(requestCustomTopUp ? 'CUSTOM' : 'HD');
-  }, [selectedOpId]);
+    if (quickRecharge) setHdDuration(1);
+  }, [selectedOpId, quickRecharge]);
 
 
   const visibleOperators = operators;
@@ -241,6 +244,10 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
   }
   useEffect(() => {
     if (isCatalogLoading || initialPlanId || requestCustomTopUp) return;
+    if (quickRecharge && selectedPackType === 'HD' && hdDuration === 1 && !hasDurationPlan('HD', 1)) {
+      selectType('CUSTOM');
+      return;
+    }
     if (selectedPackType === 'HD' && !hasHDOptions && hasSDOptions) { selectType('SD'); return; }
     if (selectedPackType === 'HD' || selectedPackType === 'SD') {
       const duration = selectedPackType === 'HD' ? hdDuration : sdDuration;

@@ -402,7 +402,7 @@ export function MainApp() {
     setPrefillPlanId(null);
     setPrefillConn(conn);
     handleSelectOpId(conn.operator);
-    navigate('/recharge');
+    navigate('/recharge', { state: { quickRecharge: true } });
   };
 
   const handleAddConnection = async (conn: Omit<DthConnection, 'id' | 'createdAt'> | DthConnection) => {
@@ -553,6 +553,7 @@ export function MainApp() {
                 user={user}
                 onInitiatePayment={handleInitiatePayment}
                 requestCustomTopUp={requestCustomTopUp}
+                quickRecharge={location.state?.quickRecharge === true}
                 prefillConnection={prefillConn}
                 initialPlanId={prefillPlanId}
                 selectedOpId={selectedOpId}
