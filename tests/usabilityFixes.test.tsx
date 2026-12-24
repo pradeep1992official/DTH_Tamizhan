@@ -40,7 +40,7 @@ it('names recharge history search and filter controls independently of placehold
   for (const control of controls) expect(control.props['aria-label']).toBeTruthy();
 });
 it('uses custom top-up with no stale HD duration when the selected operator has no catalogue', () => {
-  h.state[2] = [{ id: 'dish_tv', name: 'Dish TV' }]; h.state[5] = []; h.state[6] = false;
+  h.state[0] = [{ id: 'dish_tv', name: 'Dish TV' }]; h.state[4] = []; h.state[5] = false;
   const tree = render(RechargeFlow, { selectedOpId: 'dish_tv', onSelectOpId: vi.fn(), currentTheme: theme, currentLang: 'en', user: null, onInitiatePayment: vi.fn() });
   expect(text(tree)).not.toContain('HD pack');
   expect(text(tree)).not.toContain('6 months');

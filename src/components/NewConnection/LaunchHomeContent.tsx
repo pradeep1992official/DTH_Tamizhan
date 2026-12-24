@@ -102,11 +102,7 @@ export function LaunchHomeContent({ currentLang: lang, catalog, user, isSignedIn
             {recentDate && Number.isFinite(recentDate.getTime()) && <> · {dateFormat.format(recentDate)}</>}
           </p>
         </div>
-        {onRechargeConnection ? <button className="home-task-action" type="button" onClick={() => onRechargeConnection({
-          id: recent.orderId, user_id: recent.user_id, operator: recent.operator, operatorName: recent.operatorName,
-          smartCardNumber: recent.smartCardNumber, nickname: recent.operatorName, createdAt: recent.createdAt,
-        })}>{say('Recharge again', 'மீண்டும் ரீசார்ஜ் செய்யவும்')}<ArrowRight size={18} aria-hidden="true" /></button>
-          : <Link className="home-task-action" to="/recharge">{say('Recharge again', 'மீண்டும் ரீசார்ஜ் செய்யவும்')}<ArrowRight size={18} aria-hidden="true" /></Link>}
+        <Link className="home-task-action" to={`/recharge?operator=${encodeURIComponent(recent.operator)}`} state={{ previousRecharge: recent }}>{say('View recharge options', 'ரீசார்ஜ் விருப்பங்களைப் பார்க்கவும்')}<ArrowRight size={18} aria-hidden="true" /></Link>
       </section>}
       {isSignedIn && (openBooking || recent || openService?.hasSupportReply) && <section className="home-mobile-activity">
         <h2>{say('Recent activity', 'சமீபத்திய செயல்பாடுகள்')}</h2>

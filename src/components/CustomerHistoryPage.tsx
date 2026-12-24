@@ -10,6 +10,7 @@ import { formatPrice } from '../lib/catalog';
 import { paymentMethodLabel } from '../lib/customerMessages';
 import { AlertCircle, CheckCircle2, Clock, Download, RefreshCw, ChevronDown, Lifebuoy } from '../lib/icons';
 import { combineCustomerHistoryTransactions, type HistoryTransaction } from '../lib/customerHistoryTransactions';
+import type { PreviousRecharge } from '../lib/rechargeRecommendations';
 import './CustomerHistoryPage.css';
 
 type History = ReturnType<typeof customerHistory> & { nextCursor?: string | null };
@@ -118,6 +119,10 @@ export function CustomerHistoryPage({ user, currentLang, onOpenAuth }: { user: U
             const packName = transaction.packName || text('Recharge', 'ரீசார்ஜ்');
             const amount = transaction.currency === 'INR' ? formatPrice(transaction.amount, currentLang) : `${transaction.currency} ${transaction.amount}`;
             const rechargePath = operatorNames[transaction.operator] ? `/recharge?operator=${encodeURIComponent(transaction.operator)}` : '/recharge';
+            const order = transaction.order;
+            const previousRecharge: PreviousRecharge | undefined = order && order.rechargeStatus === 'completed' && !transaction.testMode && order.smartCardNumber
+              ? { ...order, user_id: user.uid, packId: order.packId || '' }
+              : undefined;
             return <article key={transaction.id} className="customer-history-transaction">
               <div className="customer-history-transaction-heading">
                 <div><h3>{operatorName}</h3><time dateTime={transaction.createdAt}>{date(transaction.createdAt)}</time></div>
@@ -131,7 +136,7 @@ export function CustomerHistoryPage({ user, currentLang, onOpenAuth }: { user: U
               </ul>
               <div className="customer-history-transaction-actions">
                 {paymentId && <button type="button" disabled={!!downloading} onClick={() => void download(paymentId)} aria-label={`${text('Download receipt', 'ரசீதைப் பதிவிறக்கவும்')} ${paymentId}`}><Download size={16} />{downloading === paymentId ? text('Preparing…', 'தயாராகிறது…') : text('Receipt', 'ரசீது')}</button>}
-                <Link className="customer-history-recharge-again" to={rechargePath}><RefreshCw size={16} aria-hidden="true" />{text('Recharge again', 'மீண்டும் ரீசார்ஜ் செய்யவும்')}</Link>
+                {previousRecharge && recharge && <Link className="customer-history-recharge-again" to={rechargePath} state={{ previousRecharge }}><RefreshCw size={16} aria-hidden="true" />{text('View recharge options', 'ரீசார்ஜ் விருப்பங்களைப் பார்க்கவும்')}</Link>}
                 <Link to="/help" state={transaction.order?.rechargeStatus === 'failed' ? { ticketPrefill: { issueCategory: 'recharge_failed', orderId: transaction.order.orderId, brand: transaction.operator } } : undefined}><Lifebuoy size={16} aria-hidden="true" />{text('Help', 'உதவி')}</Link>
               </div>
               <details className="customer-history-transaction-details">

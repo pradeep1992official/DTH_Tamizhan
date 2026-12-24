@@ -653,6 +653,20 @@ html[lang="ta"] :is(.task-language,.tabular-nums) { unicode-bidi: isolate; }
 .recharge-checkout-breakdown .recharge-checkout-discount { color: var(--color-brand); font-weight: 600; }
 .recharge-checkout-breakdown .recharge-checkout-discount dt { color: inherit; }
 .recharge-page .recharge-workbench { max-width: 760px; margin-inline: auto; gap: 20px; }
+.recharge-connection-fields { display: grid; min-width: 0; gap: 20px; }
+.recharge-connection-fields > summary { cursor: pointer; color: var(--color-brand); font-weight: 600; }
+.recharge-repeat-summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; }
+.recharge-repeat-summary > strong { flex-basis: 100%; }
+.recharge-repeat-options, .recharge-repeat-options fieldset { display: grid; min-width: 0; gap: 10px; }
+.recharge-repeat-option { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 12px; padding: 12px; border: 1px solid var(--color-rule); border-radius: 10px; cursor: pointer; }
+.recharge-repeat-option:has(input:checked) { border-color: var(--color-brand); background: var(--color-accent-soft); }
+.recharge-repeat-option input { margin-top: 4px; accent-color: var(--color-brand); }
+.recharge-repeat-duration, .recharge-repeat-price { display: grid; gap: 4px; }
+.recharge-repeat-duration .recharge-recommended-pill { justify-self: start; }
+.recharge-repeat-price { text-align: end; }
+.recharge-repeat-option small { color: var(--color-muted); }
+.recharge-repeat-actions { display: flex; flex-wrap: wrap; gap: 8px 18px; }
+.recharge-repeat-actions button { min-height: 44px; color: var(--color-brand); text-decoration: underline; text-underline-offset: 3px; }
 .recharge-page .recharge-operator { padding: 0; border: 0; }
 .recharge-workbench .recharge-subscriber,
 .recharge-plans.recharge-simple-box { padding: 24px; border: 1px solid var(--color-rule); border-radius: 12px; background: var(--color-paper); gap: 20px; width: 100%; min-width: 0; box-sizing: border-box; margin: 0; box-shadow: none; }

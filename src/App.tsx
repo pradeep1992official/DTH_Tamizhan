@@ -21,6 +21,7 @@ import { BUSINESS_DETAILS, POLICY_ROUTES } from './lib/trustContent';
 import { businessDetails } from './lib/policyTranslations';
 import { subscriberError } from './lib/subscriberValidation';
 import { calculateConnectionExpiry, getPackDuration } from './lib/connectionExpiry';
+import type { PreviousRecharge } from './lib/rechargeRecommendations';
 import React, { useState, useEffect, useRef } from 'react';
 import { Lifebuoy, House, CreditCard, History, User } from './lib/icons';
 import {
@@ -229,6 +230,8 @@ export function MainApp() {
 
   const [lastCompletedOrder, setLastCompletedOrder] = useState<RechargeOrder | null>(null);
   const [prefillConn, setPrefillConn] = useState<DthConnection | null>(null);
+  const repeatOrder = location.state?.previousRecharge as PreviousRecharge | undefined;
+  const previousRecharge = user && repeatOrder?.user_id === user.uid ? repeatOrder : undefined;
   const [prefillPlanId, setPrefillPlanId] = useState<string | null>(null);
   useEffect(() => {
     if (location.pathname === '/recharge') {
@@ -552,7 +555,7 @@ export function MainApp() {
             element={
               recharge ? (
               <RechargeFlow
-                key={rechargeAnotherConnection ? 'new-connection-recharge' : 'recharge'}
+                key={rechargeAnotherConnection ? 'new-connection-recharge' : previousRecharge ? location.key : 'recharge'}
                 onOpenAuth={() => setIsAuthOpen(true)}
                 currentLang={currentLang}
                 onLanguageChange={handleLanguageChange}
@@ -560,8 +563,9 @@ export function MainApp() {
                 onInitiatePayment={handleInitiatePayment}
                 requestCustomTopUp={requestCustomTopUp}
                 quickRecharge={location.state?.quickRecharge === true}
-                prefillConnection={rechargeAnotherConnection ? null : prefillConn}
-                initialPlanId={rechargeAnotherConnection ? null : prefillPlanId}
+                prefillConnection={rechargeAnotherConnection || previousRecharge ? null : prefillConn}
+                previousRecharge={rechargeAnotherConnection ? undefined : previousRecharge}
+                initialPlanId={rechargeAnotherConnection || previousRecharge ? null : prefillPlanId}
                 selectedOpId={selectedOpId}
                 onSelectOpId={handleSelectOpId}
                 currentTheme={currentTheme}

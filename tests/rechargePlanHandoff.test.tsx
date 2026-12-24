@@ -8,12 +8,14 @@ import {RechargeFlow} from '../src/components/RechargeFlow';
 import { CustomerDthLookup } from '../src/components/CustomerDthLookup';
 import { Select, SelectContent } from '../src/components/ui/select';
 import {getOperatorTheme} from '../src/lib/theme';
+import { rechargeRecommendations, type PreviousRecharge } from '../src/lib/rechargeRecommendations';
+import type { PlanCatalogItem } from '../src/types';
 const prefillFixture = { operator: 'tata_play', smartCardNumber: '1234567890' } as any;
 const base={operator:'tata_play',amount:300,plan_name:'Test pack',channel_list:[],genre_tags:['tamil'],channel_count:50,hd_channel_count:10};
 const plans=[{...base,id:'default',pack_type:'HD',duration_months:6},{...base,id:'chosen-sd',plan_name:'Chosen SD pack',pack_type:'SD',duration_months:1},{...base,id:'chosen-hd',plan_name:'Chosen HD pack',pack_type:'HD',duration_months:3}];
 const nodes=(t:any):any[]=>Array.isArray(t)?t.flatMap(nodes):React.isValidElement(t)?[t,...nodes((t.props as any).children)]:[];
-function draw(id:string){f.i=0;f.r=0;f.e=0;return nodes(RechargeFlow({currentLang:'en',user:{uid:'owner'} as any,initialPlanId:id,prefillConnection:prefillFixture,selectedOpId:'tata_play',onSelectOpId:()=>{},onInitiatePayment:f.pay,currentTheme:getOperatorTheme('tata_play')}))}
-function settle(id:string){let tree=draw(id);for(let n=0;n<6&&f.pending.length;n++){for(const fn of f.pending.splice(0))fn();tree=draw(id)}return tree}
+function draw(id:string, previousRecharge?: PreviousRecharge){f.i=0;f.r=0;f.e=0;return nodes(RechargeFlow({currentLang:'en',user:{uid:'owner'} as any,initialPlanId:id,prefillConnection:prefillFixture,previousRecharge,selectedOpId:'tata_play',onSelectOpId:()=>{},onInitiatePayment:f.pay,currentTheme:getOperatorTheme('tata_play')}))}
+function settle(id:string, previousRecharge?: PreviousRecharge){let tree=draw(id, previousRecharge);for(let n=0;n<6&&f.pending.length;n++){for(const fn of f.pending.splice(0))fn();tree=draw(id, previousRecharge)}return tree}
 beforeEach(()=>{f.states=[];f.refs=[];f.effects=[];f.pending=[];vi.clearAllMocks();vi.stubGlobal('window',{addEventListener:()=>{},removeEventListener:()=>{}});vi.stubGlobal('fetch',vi.fn(async()=>({json:async()=>({success:true,operators:[{id:'tata_play',name:'Tata Play',isEnabled:true}]})})));});
 afterEach(()=>vi.unstubAllGlobals());
 it.each(['chosen-sd','chosen-hd'])('restores %s after async catalogue arrival and pays for that exact plan',async id=>{settle(id);await new Promise(resolve=>setTimeout(resolve,0));f.catalog(plans);const tree=settle(id);const button=tree.find(n=>n.props.id==='proceed-to-pay-btn');expect(button.props.disabled).toBe(false);button.props.onClick();expect(f.pay.mock.calls[0][0]).toMatchObject({id,price:300,duration_months:id==='chosen-sd'?1:3});expect(f.pay.mock.calls[0][3]).toBe('1234567890')});
@@ -102,4 +104,52 @@ it('uses a viewport-constrained dropdown and preserves the selected pack at chec
   tree.find(node => node.type === Select).props.onValueChange('alternate-hd');
   tree = settle('default'); tree.find(node => node.props.id === 'proceed-to-pay-btn').props.onClick();
   expect(f.pay.mock.calls[0][0]).toMatchObject({ id: 'alternate-hd', price: 350 });
+});
+
+const previous: PreviousRecharge = {
+  orderId: 'previous', user_id: 'owner', operator: 'tata_play', operatorName: 'Tata Play',
+  smartCardNumber: '1234567890', amount: 279, packId: 'pack-1', packName: 'Family SD',
+  packValidity: '1 month', createdAt: '2026-12-01',
+};
+const repeatPlans: PlanCatalogItem[] = [
+  { ...base, operator: 'tata_play', plan_name: 'Family SD', pack_type: 'SD', plan_family: 'family', updated_at: '', updated_by: '', is_recommended: false, id: 'pack-1', duration_months: 1, amount: 279 },
+];
+for (const [duration_months, amount] of [[3, 799], [6, 1366], [12, 2599]] as const) {
+  repeatPlans.push({ ...repeatPlans[0], id: `pack-${duration_months}`, duration_months, amount });
+}
+
+it.each([[1, 6], [3, 6], [6, 12], [12, 12]])('uses %s-month history to recommend %s months', (previousMonths, expectedMonths) => {
+  const result = rechargeRecommendations(repeatPlans, { ...previous, packId: `pack-${previousMonths}` });
+  expect(result.recommendedId).toBe(`pack-${expectedMonths}`);
+  expect(result.options.map(({ savings, bestValue }) => [savings, bestValue])).toEqual([
+    [0, false], [38, false], [308, false], [749, true],
+  ]);
+});
+
+it('handles custom amounts and discontinued packs without using unrelated prices as a savings baseline', () => {
+  expect(rechargeRecommendations(repeatPlans, { ...previous, packId: 'custom' }).recommendedId).toBe('pack-1');
+  const substitute = { ...repeatPlans[2], id: 'substitute', plan_name: 'Family Plus SD', plan_family: 'plus' };
+  const unrelatedMonthly = { ...repeatPlans[0], plan_name: 'Sports SD', amount: 600 };
+  const result = rechargeRecommendations([substitute, unrelatedMonthly], { ...previous, packId: 'removed', packValidity: '6 months', amount: 1366 });
+  expect(result).toMatchObject({ unavailable: true, recommendedId: 'substitute' });
+  expect(result.options.map(({ savings, bestValue }) => [savings, bestValue])).toEqual([[0, false], [0, false]]);
+  const expensiveAnnual = { ...repeatPlans[3], amount: 3000 };
+  expect(rechargeRecommendations([...repeatPlans.slice(0, 3), expensiveAnnual], previous).options.at(-1)?.bestValue).toBe(false);
+});
+
+it('lets the customer override the recommendation and review the chosen pack for the original subscriber', async () => {
+  settle('', previous);
+  await new Promise(resolve => setTimeout(resolve, 0));
+  f.catalog(repeatPlans);
+  let tree = settle('', previous);
+  let choices = tree.filter(node => node.props.name === 'repeat-recharge-plan');
+  expect(choices.map(node => node.props.checked)).toEqual([false, false, true, false]);
+  choices[0].props.onChange();
+  tree = settle('', previous);
+  choices = tree.filter(node => node.props.name === 'repeat-recharge-plan');
+  expect(choices[0].props.checked).toBe(true);
+  expect(f.pay).not.toHaveBeenCalled();
+  tree.find(node => node.props.id === 'proceed-to-pay-btn').props.onClick();
+  expect(f.pay.mock.calls[0][0]).toMatchObject({ id: 'pack-1', duration_months: 1, price: 279 });
+  expect(f.pay.mock.calls[0][3]).toBe(previous.smartCardNumber);
 });

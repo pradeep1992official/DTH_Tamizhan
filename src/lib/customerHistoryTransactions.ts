@@ -3,7 +3,8 @@ import type { customerHistory } from '../../server/models/customerHistory';
 type HistoryData = ReturnType<typeof customerHistory>;
 export type HistoryOrder = Pick<HistoryData['orders'][number],
   'orderId' | 'paymentId' | 'operator' | 'operatorName' | 'smartCardNumber' | 'amount' | 'packName' | 'packValidity' |
-  'paymentMethod' | 'paymentStatus' | 'rechargeStatus' | 'operatorRefId' | 'createdAt' | 'testMode'>;
+  'paymentMethod' | 'paymentStatus' | 'rechargeStatus' | 'operatorRefId' | 'createdAt' | 'testMode'> &
+  Partial<Pick<HistoryData['orders'][number], 'packId'>>;
 export type HistoryPayment = Pick<HistoryData['payments'][number],
   'id' | 'orderId' | 'operator' | 'smartCardNumber' | 'packName' | 'amount' | 'currency' | 'status' |
   'paymentMethod' | 'createdAt' | 'testMode'>;
