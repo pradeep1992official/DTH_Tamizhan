@@ -1,12 +1,12 @@
 import React from 'react';
-import { beforeEach, expect, it, vi } from 'vitest';
-const h = vi.hoisted(() => ({ state: [] as any[], cursor: 0 }));
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+const h = vi.hoisted(() => ({ state: [] as any[], cursor: 0, portal: vi.fn((tree: any, _host: unknown) => tree) }));
 vi.mock('react', async original => ({ ...await original<any>(),
   useState: (initial: any) => { const i = h.cursor++; if (!(i in h.state)) h.state[i] = typeof initial === 'function' ? initial() : initial;
     return [h.state[i], (value: any) => { h.state[i] = typeof value === 'function' ? value(h.state[i]) : value; }]; },
   useRef: (value: any) => ({ current: value }), useEffect: () => {},
 }));
-vi.mock('react-dom', () => ({ createPortal: (tree: any) => tree }));
+vi.mock('react-dom', () => ({ createPortal: h.portal }));
 vi.mock('react-router-dom', () => ({ useNavigate: () => vi.fn() }));
 vi.mock('../src/lib/firebase', () => ({ auth: null, db: null }));
 import { RechargeAssistant } from '../src/components/RechargeAssistant';
@@ -15,7 +15,25 @@ function text(tree: any): string { if (Array.isArray(tree)) return tree.map(text
 const checkout = vi.fn();
 const openAuth = vi.fn();
 const render = (isAuthenticated = true) => { h.cursor = 0; return RechargeAssistant({ currentLang: 'en', isAuthenticated, onOpenAuth: openAuth, onCheckout: checkout }); };
-beforeEach(() => { h.state = []; checkout.mockReset(); openAuth.mockReset(); vi.stubGlobal('document', { body: {} }); });
+beforeEach(() => {
+  h.state = []; h.portal.mockClear(); checkout.mockReset(); openAuth.mockReset();
+  vi.stubGlobal('window', { matchMedia: () => ({ matches: true }) });
+  vi.stubGlobal('document', { body: {}, getElementById: (id: string) => id });
+});
+afterEach(() => vi.unstubAllGlobals());
+it.each([[true, 'mobile-assistance-control'], [false, 'desktop-assistance-control']] as const)(
+  'renders one launcher in the %s viewport slot', (mobile, slot) => {
+    vi.stubGlobal('window', { matchMedia: () => ({ matches: mobile }) });
+    const tree = render();
+    const launchers = nodes(tree).filter(node => node.props.className === 'recharge-chat-launcher');
+    expect(launchers).toHaveLength(1);
+    expect(h.portal).toHaveBeenCalledWith(launchers[0], slot);
+    launchers[0].props.onClick();
+    const open = render();
+    expect(text(open)).toContain('Quick Recharge with AI');
+    expect(text(open)).toContain('Ask in Tamil, English or Tanglish.');
+  },
+);
 it('opens sign-in for guests instead of starting an unauthenticated assistant session', () => {
   const tree = render(false);
   nodes(tree).find(node => node.props.className === 'recharge-chat-launcher').props.onClick();

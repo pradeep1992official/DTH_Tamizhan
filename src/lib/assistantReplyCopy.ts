@@ -16,6 +16,8 @@ export const tanglishRechargeNotices: Record<string, string> = {
   awaiting_payment: 'Payment-ku ready. Keezha pack-ai check pannunga. Payment verify aanadhukku appuram admin recharge process pannuvaar.',
 };
 const tanglishCopy: Record<string, string> = {
+  'Quick Recharge with AI': 'AI-oda seekirama recharge pannunga',
+  'Ask in Tamil, English or Tanglish.': 'Tamil, English illa Tanglish-la kelunga.',
   'Hi': 'Vanakkam',
   'How can I help you recharge today?': 'Innaikku recharge panna eppadi help pannalaam?',
   'Thinking…': 'Yosikkuren…',

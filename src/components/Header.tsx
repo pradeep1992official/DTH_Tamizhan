@@ -24,6 +24,7 @@ import { OperatorTheme } from '../lib/theme';
 
 interface HeaderProps {
   recharge?: boolean;
+  showRechargeAssistant?: boolean;
   currentLang: Language;
   onLanguageChange: (lang: Language) => void;
   user: UserProfile | null;
@@ -38,6 +39,7 @@ interface HeaderProps {
 export const Header: React.FC<HeaderProps> = ({
   currentLang,
   recharge = clientRechargeEnabled(),
+  showRechargeAssistant = false,
   onLanguageChange,
   user,
   onOpenAuth,
@@ -151,6 +153,7 @@ export const Header: React.FC<HeaderProps> = ({
         <div className="header-actions" ref={dropdownRef} onBlur={event => {
           if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget as Node)) setIsProfileDropdownOpen(false);
         }}>
+          {showRechargeAssistant && <div id="desktop-assistance-control" />}
           <details ref={supportRef} className="header-support" onToggle={event => { if (event.currentTarget.open) setIsProfileDropdownOpen(false); }} onBlur={event => {
             if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget as Node)) event.currentTarget.open = false;
           }} onKeyDown={event => {

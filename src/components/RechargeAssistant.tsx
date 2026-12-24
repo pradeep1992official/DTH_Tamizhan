@@ -36,20 +36,9 @@ interface Reply {
   topUpAmount?: number;
 }
 
-function AssistantAvatarIcon() {
-  return <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
-    <path d="M7 13V8" stroke="#252934" strokeWidth="1.8" strokeLinecap="round" />
-    <circle cx="7" cy="6" r="2" fill="#4B9EE8" stroke="#252934" strokeWidth="1.3" />
-    <path d="M7 14a9 9 0 0 1 18 0v5a9 9 0 0 1-18 0v-5Z" fill="#E8EEF7" stroke="#252934" strokeWidth="1.8" />
-    <rect x="4" y="14" width="4" height="8" rx="2" fill="#D6E0EF" stroke="#252934" strokeWidth="1.5" />
-    <rect x="24" y="14" width="4" height="8" rx="2" fill="#D6E0EF" stroke="#252934" strokeWidth="1.5" />
-    <rect x="9.5" y="11" width="13" height="12" rx="5" fill="#F8FAFD" stroke="#252934" strokeWidth="1.5" />
-    <circle cx="13.5" cy="16" r="1.1" fill="#252934" />
-    <circle cx="18.5" cy="16" r="1.1" fill="#252934" />
-    <path d="M13.5 19a3 3 0 0 0 5 0" stroke="#252934" strokeWidth="1.3" strokeLinecap="round" />
-    <path d="M25 19v3a3 3 0 0 1-3 3h-2" stroke="#252934" strokeWidth="1.8" strokeLinecap="round" />
-    <rect x="17.5" y="23.5" width="4" height="3" rx="1.5" fill="#4B9EE8" stroke="#252934" strokeWidth="1.2" />
-  </svg>;
+const mobileDockQuery = '(max-width: 800px)';
+function launcherSlot(mobile: boolean) {
+  return document.getElementById(mobile ? 'mobile-assistance-control' : 'desktop-assistance-control');
 }
 
 export function RechargeAssistant({ currentLang, displayName, isAuthenticated, onOpenAuth, onCheckout }: {
@@ -71,9 +60,11 @@ export function RechargeAssistant({ currentLang, displayName, isAuthenticated, o
   const [selectedPlanId, setSelectedPlanId] = useState('');
   const [languageChoice, setLanguageChoice] = useState<AssistantLanguageChoice>('auto');
   const replyLanguage = reply?.language || resolveAssistantLanguage(messages, languageChoice, currentLang);
+  const uiLanguage = languageChoice === 'auto' ? replyLanguage : languageChoice;
+  const catalogLanguage = uiLanguage === 'ta' ? 'ta' : 'en';
   const inputLanguage = resolveAssistantLanguage(draft ? [...messages, draft] : messages, languageChoice, currentLang);
   const voiceLanguage = inputLanguage === 'en' ? 'en' : 'ta';
-  const text = (en: string, ta: string) => replyLanguage === 'ta' ? ta : replyLanguage === 'tanglish' ? tanglishUiText(en) : en;
+  const text = (en: string, ta: string) => uiLanguage === 'ta' ? ta : uiLanguage === 'tanglish' ? tanglishUiText(en) : en;
   const [listening, setListening] = useState(false);
   const [voiceError, setVoiceError] = useState('');
   const voiceRef = useRef<VoiceRecognition | null>(null);
@@ -196,18 +187,28 @@ export function RechargeAssistant({ currentLang, displayName, isAuthenticated, o
       return `${previous.box?.nickname || ''} · ₹${previous.topUpAmount}. ${text('Ready for payment.', 'கட்டணத்திற்குத் தயார்.')}`;
     return notices[previous.state] || text('I found the recharge details. Please review the latest summary below.', 'ரீசார்ஜ் விவரங்கள் கிடைத்தன. கீழே உள்ள சமீபத்திய விவரங்களைச் சரிபார்க்கவும்.');
   };
-  const [launcherHost, setLauncherHost] = useState<HTMLElement | null>(null);
+  const [launcherHost, setLauncherHost] = useState<HTMLElement | null>(() =>
+    typeof window === 'undefined' ? null : launcherSlot(window.matchMedia(mobileDockQuery).matches));
   useEffect(() => {
-    const mobile = window.matchMedia('(max-width: 800px)');
-    const syncHost = () => setLauncherHost(mobile.matches ? document.getElementById('mobile-assistance-control') : null);
+    const mobile = window.matchMedia(mobileDockQuery);
+    const syncHost = () => setLauncherHost(launcherSlot(mobile.matches));
     syncHost(); mobile.addEventListener('change', syncHost);
     return () => mobile.removeEventListener('change', syncHost);
   }, []);
-  const paymentPrice = (amount: number) => `₹${new Intl.NumberFormat(currentLang === 'ta' ? 'ta-IN' : 'en-IN', { maximumFractionDigits: 2 }).format(amount)}`;
+  const paymentPrice = (amount: number) => `₹${new Intl.NumberFormat(catalogLanguage === 'ta' ? 'ta-IN' : 'en-IN', { maximumFractionDigits: 2 }).format(amount)}`;
+  if (typeof document === 'undefined') return null;
   return createPortal(<>
-    {createPortal(<button type="button" className="recharge-chat-launcher" aria-haspopup="dialog" aria-controls="recharge-chat-panel" aria-expanded={open} onClick={() => { if (!isAuthenticated) { onOpenAuth(); return; } setOpen(true); }}>
-      <AssistantAvatarIcon /><span>DTH AI</span>
-    </button>, launcherHost || document.body)}
+    {launcherHost && createPortal(<button type="button" className="recharge-chat-launcher" aria-haspopup="dialog" aria-controls="recharge-chat-panel" aria-expanded={open} onClick={() => { if (!isAuthenticated) { onOpenAuth(); return; } setOpen(true); }}>
+      <span className="recharge-chat-launcher-icon">
+        <svg width="25" height="25" viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <rect x="6" y="18" width="36" height="25" rx="4.2" />
+          <path d="M6 25H2.5A1.2 1.2 0 0 0 1.3 26.2v8.6A1.2 1.2 0 0 0 2.5 36H6M42 25h3.5a1.2 1.2 0 0 1 1.2 1.2v8.6a1.2 1.2 0 0 1-1.2 1.2H42M24 18v-7M19 37q5 2 10 0" />
+          <circle cx="24" cy="8" r="2.9" />
+          <circle cx="16.5" cy="27.5" r="2.9" />
+          <circle cx="31.5" cy="27.5" r="2.9" />
+        </svg>
+      </span><span>DTH AI</span>
+    </button>, launcherHost)}
     <dialog ref={panelRef} id="recharge-chat-panel" className="recharge-chat-panel" aria-labelledby="recharge-chat-title"
       onCancel={() => setOpen(false)} onClose={() => setOpen(false)} onClick={event => { if (event.target === event.currentTarget) {
         const bounds = event.currentTarget.getBoundingClientRect();
@@ -215,7 +216,7 @@ export function RechargeAssistant({ currentLang, displayName, isAuthenticated, o
       } }}>
     {open && <div className="recharge-chat-layout">
       <header className="recharge-chat-header">
-        <div><h2 id="recharge-chat-title" className="font-semibold">{text('Recharge assistant', 'ரீசார்ஜ் உதவியாளர்')}</h2><p className="text-sm text-muted">{text('My Connections. A simpler recharge.', 'எனது இணைப்புகள். எளிதான ரீசார்ஜ்.')}</p></div>
+        <h2 id="recharge-chat-title" className="font-semibold">DTH AI</h2>
         <div className="recharge-chat-header-actions">
           <button type="button" className="recharge-chat-new" disabled={busy || listening} onClick={() => { setMessages([]); setPastReplies({}); confirmedBox.current = undefined; setReply(null); setDraft(''); setError(''); setVoiceError(''); setSelectedPlanId(''); }}>{text('New request', 'புதிய கோரிக்கை')}</button>
           <button type="button" className="recharge-chat-close" onClick={() => setOpen(false)} aria-label={text('Close chat', 'உரையாடலை மூடு')}><X size={22} weight="bold" /></button>
@@ -223,8 +224,10 @@ export function RechargeAssistant({ currentLang, displayName, isAuthenticated, o
       </header>
       <div ref={conversationRef} className={`recharge-chat-conversation space-y-3${!messages.length ? ' is-empty' : ''}`}>
       {!messages.length && <div className="recharge-chat-greeting">
+        <h3>{text('Quick Recharge with AI', 'AI மூலம் விரைவான ரீசார்ஜ்')}</h3>
         <p>{text('Hi', 'வணக்கம்')}{displayName?.trim() ? `, ${displayName.trim().split(/\s+/)[0]}` : ''}</p>
         <span>{text('How can I help you recharge today?', 'இன்று ரீசார்ஜ் செய்ய எப்படி உதவலாம்?')}</span>
+        <span>{text('Ask in Tamil, English or Tanglish.', 'தமிழ், ஆங்கிலம் அல்லது தங்கிலீஷில் கேளுங்கள்.')}</span>
       </div>}
       {messages.length > 0 && <div className="flex flex-col gap-3">{messages.map((message, i) => <React.Fragment key={i}>
         <div className="recharge-chat-user self-end max-w-[90%] rounded-xl px-4 py-2"><p className="text-sm">{message}</p></div>
@@ -279,10 +282,10 @@ export function RechargeAssistant({ currentLang, displayName, isAuthenticated, o
       }}>{box.nickname} · {box.operatorName} · …{box.lastFour}</button>)}
       {!selectedPlan && reply?.plans?.map(plan => <label key={plan.id} className="border border-rule rounded-lg p-3 flex items-center gap-3 cursor-pointer">
         <input type="radio" name="assistant-pack" value={plan.id} checked={selectedPlanId === plan.id} onChange={() => setSelectedPlanId(plan.id)} />
-        <span>{currentLang === 'ta' ? plan.tamilName || plan.plan_name : plan.plan_name} · {formatDuration(plan.duration_months, currentLang)} · {formatPrice(plan.amount, currentLang)}</span>
+        <span>{catalogLanguage === 'ta' ? plan.tamilName || plan.plan_name : plan.plan_name} · {formatDuration(plan.duration_months, catalogLanguage)} · {formatPrice(plan.amount, catalogLanguage)}</span>
       </label>)}
       {selectedPlan && reply?.box && <div className="space-y-3">
-        <p className="font-medium">{reply.box.nickname} · {currentLang === 'ta' ? selectedPlan.tamilName || selectedPlan.plan_name : selectedPlan.plan_name} · {formatDuration(selectedPlan.duration_months, currentLang)} · {paymentPrice(selectedPlan.amount)}. {text('Ready for payment.', 'கட்டணத்திற்குத் தயார்.')}</p>
+        <p className="font-medium">{reply.box.nickname} · {catalogLanguage === 'ta' ? selectedPlan.tamilName || selectedPlan.plan_name : selectedPlan.plan_name} · {formatDuration(selectedPlan.duration_months, catalogLanguage)} · {paymentPrice(selectedPlan.amount)}. {text('Ready for payment.', 'கட்டணத்திற்குத் தயார்.')}</p>
         <p className="text-sm text-muted">{reply.box.operatorName} · …{reply.box.smartCardNumber.slice(-4)}</p>
         <button type="button" className="recharge-chat-pay rounded-lg px-5 py-3 font-semibold" onClick={() => {
           if (!reply.box || !reply.operator) return;
@@ -309,7 +312,7 @@ export function RechargeAssistant({ currentLang, displayName, isAuthenticated, o
       </div>}
       </div>
       <div className="recharge-chat-composer">
-      <AssistantVoiceControls language={replyLanguage} choice={languageChoice} disabled={busy || listening} onChoice={setLanguageChoice} />
+      <AssistantVoiceControls language={uiLanguage} choice={languageChoice} disabled={busy || listening} onChoice={setLanguageChoice} />
       <form className="recharge-chat-input-wrap" onSubmit={event => { event.preventDefault(); if (!draft.trim() || busy || listening) return;
         if (/\b(?:recharge|new box|my|for .+box)\b|\d{8,11}/i.test(draft)) confirmedBox.current = undefined;
         const next = [...messages, draft.trim()]; setMessages(next); setDraft(''); void send(next); }}>

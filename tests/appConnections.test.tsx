@@ -79,3 +79,11 @@ it('offers a different saved box or a new ID and clears saved context on general
   f.location = { pathname: '/recharge', search: '', state: undefined };
   expect(route('/recharge').props.prefillConnection).toBeNull();
 });
+
+it('puts the assistant slot between manual Recharge and History in the dock', () => {
+  const navigation = draw().find(node => node.props.className === 'customer-mobile-nav');
+  const items = React.Children.toArray(navigation.props.children).map(child => (child as React.ReactElement<any>).props);
+  expect(items.map(item => item.to || item.id)).toEqual([
+    '/', '/recharge', 'mobile-assistance-control', '/history', '/account',
+  ]);
+});

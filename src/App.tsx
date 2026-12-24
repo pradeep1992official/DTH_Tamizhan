@@ -23,7 +23,7 @@ import { subscriberError } from './lib/subscriberValidation';
 import { calculateConnectionExpiry, getPackDuration } from './lib/connectionExpiry';
 import type { PreviousRecharge } from './lib/rechargeRecommendations';
 import React, { useState, useEffect, useRef } from 'react';
-import { Lifebuoy, House, CreditCard, History, User } from './lib/icons';
+import { Lifebuoy, House, Television, History, User } from './lib/icons';
 import {
   BrowserRouter,
   Routes,
@@ -520,6 +520,7 @@ export function MainApp() {
       <a href="#main-content" className="skip-link">{t.uiSkipContent}</a>
       <Header
         recharge={recharge}
+        showRechargeAssistant={recharge && showCustomerNavigation}
         currentLang={currentLang}
         onLanguageChange={handleLanguageChange}
         user={user}
@@ -689,10 +690,10 @@ export function MainApp() {
         </Link>}
         <nav className="customer-mobile-nav" aria-label={t.uiMainNavigation}>
           <Link to="/" aria-current={activeMobileTab === 'home' ? 'page' : undefined}><House size={21} aria-hidden="true" />{currentLang === 'ta' ? 'முகப்பு' : 'Home'}</Link>
-          {recharge && <Link to="/recharge" aria-current={activeMobileTab === 'recharge' ? 'page' : undefined}><CreditCard size={21} aria-hidden="true" />{currentLang === 'ta' ? 'ரீசார்ஜ்' : 'Recharge'}</Link>}
+          {recharge && <Link to="/recharge" aria-current={activeMobileTab === 'recharge' ? 'page' : undefined}><Television size={21} aria-hidden="true" />{currentLang === 'ta' ? 'ரீசார்ஜ்' : 'Recharge'}</Link>}
+          {recharge && <div id="mobile-assistance-control" className="mobile-assistance-slot" />}
           <Link to="/history" aria-label={currentLang === 'ta' ? 'ரீசார்ஜ் விவரங்கள்' : 'Recharge History'} title={currentLang === 'ta' ? 'ரீசார்ஜ் விவரங்கள்' : 'Recharge History'} aria-current={activeMobileTab === 'history' ? 'page' : undefined}><History size={21} aria-hidden="true" /><span className="customer-mobile-history-label">{currentLang === 'ta' ? 'வரலாறு' : 'History'}</span></Link>
-          <Link to="/account" aria-current={activeMobileTab === 'account' ? 'page' : undefined}><User size={21} aria-hidden="true" />{currentLang === 'ta' ? 'எனது கணக்கு' : 'My Account'}</Link>
-          <div id="mobile-assistance-control" className="mobile-assistance-slot" />
+          <Link to="/account" aria-current={activeMobileTab === 'account' ? 'page' : undefined}><User size={21} aria-hidden="true" />{currentLang === 'ta' ? 'கணக்கு' : 'Account'}</Link>
         </nav>
       </div>}
 

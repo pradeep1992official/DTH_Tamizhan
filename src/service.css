@@ -1529,30 +1529,37 @@ html[lang="ta"] :is(.task-language,.tabular-nums) { unicode-bidi: isolate; }
   .home-mobile-activity svg { width: 16px; margin-inline-start: auto; color: var(--color-brand); }
   .home-mobile-contact, .customer-mobile-nav { display: flex; justify-content: space-evenly; border-top: 1px solid var(--color-rule); }
   .home-mobile-contact a, .customer-mobile-nav a { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; color: var(--color-brand); font-size: 14px; }
-  .has-customer-mobile-nav { --customer-nav-offset: calc(57px + env(safe-area-inset-bottom, 0px)); padding-bottom: var(--customer-nav-offset); }
+  .has-customer-mobile-nav { --customer-nav-height: 56px; --customer-nav-offset: calc(var(--customer-nav-height) + 1px + env(safe-area-inset-bottom, 0px)); padding-bottom: var(--customer-nav-offset); }
+  .has-customer-mobile-nav:has(.mobile-assistance-slot) { --customer-nav-height: 64px; }
   .has-customer-mobile-nav .recharge-simple-total #proceed-to-pay-btn { scroll-margin-bottom: calc(var(--customer-nav-offset) + 12px); }
   .has-customer-mobile-nav :is(.recharge-checkout.is-sticky, .connection-compare-bar, .connection-pack-select-bar) { bottom: calc(var(--customer-nav-offset) + 8px); }
-  .has-customer-mobile-nav .mobile-assistance-slot:empty { display: none; }
-  .customer-mobile-nav .mobile-assistance-slot { flex: 1; min-width: 0; }
+  #desktop-assistance-control { display: none; }
+  .customer-mobile-nav .mobile-assistance-slot { flex: 1 1 0; min-width: 0; }
   .customer-mobile-nav .recharge-chat-launcher {
-    position: static;
     flex-direction: column;
     justify-content: center;
     gap: 3px;
     width: 100%;
-    min-height: 56px;
+    min-height: var(--customer-nav-height);
     padding: 3px;
     border: 0;
     border-radius: 0;
     background: transparent;
-    color: #252934;
+    color: #68162f;
     box-shadow: none;
     font-size: 12px;
     line-height: 1.1;
     text-align: center;
   }
-  .customer-mobile-nav .recharge-chat-launcher[aria-expanded="true"] { background: #E8EEF7; }
-  .customer-mobile-nav .recharge-chat-launcher > span { white-space: normal; }
+  .customer-mobile-nav .recharge-chat-launcher-icon {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    background: #68162f;
+    color: #fff;
+  }
+  .customer-mobile-nav .recharge-chat-launcher:is(:hover,[aria-expanded="true"]) { background: transparent; box-shadow: none; }
+  .customer-mobile-nav .recharge-chat-launcher:is(:hover,[aria-expanded="true"]) .recharge-chat-launcher-icon { background: #511124; }
   .customer-mobile-dock {
     display: block;
     position: fixed;
@@ -1563,7 +1570,7 @@ html[lang="ta"] :is(.task-language,.tabular-nums) { unicode-bidi: isolate; }
     padding: 0 max(12px, env(safe-area-inset-right, 0px)) env(safe-area-inset-bottom, 0px) max(12px, env(safe-area-inset-left, 0px));
     background: var(--color-paper);
   }
-  .customer-mobile-nav a { flex: 1; flex-direction: column; gap: 3px; min-height: 56px; font-size: 12px; }
+  .customer-mobile-nav a { flex: 1 1 0; min-width: 0; flex-direction: column; gap: 3px; min-height: var(--customer-nav-height); font-size: 12px; text-align: center; }
   .customer-mobile-nav .customer-mobile-history-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; }
   .customer-mobile-nav a[aria-current="page"] { font-weight: 750; background: var(--color-accent-soft); }
   .customer-mobile-help {
