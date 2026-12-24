@@ -47,12 +47,13 @@ export function notifyRewardsSettingsChanged() {
 export function useRewardsSettings() {
   const [settings, setSettings] = useState({ ...defaultRewardsSettings, enabled: false });
   const [ready, setReady] = useState(false);
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
-    return subscribeRewardsSettings(value => { setSettings(value); setReady(true); }, () => {
-      setSettings({ ...defaultRewardsSettings, enabled: false }); setReady(false);
+    return subscribeRewardsSettings(value => { setSettings(value); setReady(true); setFailed(false); }, () => {
+      setSettings({ ...defaultRewardsSettings, enabled: false }); setReady(false); setFailed(true);
     });
   }, []);
-  return { settings, ready };
+  return { settings, ready, failed };
 }
 const referralKey = 'dth:signup-referral';
 export function savedReferralCode() {

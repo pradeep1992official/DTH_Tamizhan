@@ -39,9 +39,13 @@ export type EquipmentOffer = z.infer<typeof equipmentSchema> & { id: string };
 export type NewConnectionSettings = z.infer<typeof settingsSchema>;
 export interface CatalogData { brands: Brand[]; packs: Pack[]; channels: Channel[]; equipment: EquipmentOffer[]; settings: NewConnectionSettings }
 export function catalogSlug(value: string) { return value.normalize('NFKC').trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, ''); }
-export function packCounts(ids: string[], channels: Pick<Channel, 'id' | 'isHD' | 'isPay'>[]) {
+export function packCounts(ids: string[], channels: Pick<Channel, 'id' | 'active' | 'isHD' | 'isPay'>[], requireKnownChannels = true) {
   const byId = new Map(channels.map(c => [c.id, c]));
-  const selected = [...new Set(ids)].map(id => { const channel = byId.get(id); if (!channel) throw new Error(`Unknown channel: ${id}`); return channel; });
+  const selected = [...new Set(ids)].flatMap(id => {
+    const channel = byId.get(id);
+    if (!channel && requireKnownChannels) throw new Error(`Unknown channel: ${id}`);
+    return channel?.active ? [channel] : [];
+  });
   return { channelCount: selected.length, payChannelCount: selected.filter(c => c.isPay).length, freeChannelCount: selected.filter(c => !c.isPay).length, hdChannelCount: selected.filter(c => c.isHD).length };
 }
 export function monthlyPrice(options: { validityDays: number; validityMonths?: number; price: number }[]) {

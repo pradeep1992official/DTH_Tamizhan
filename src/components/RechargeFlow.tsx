@@ -9,7 +9,7 @@ import { formatMessage, localizeCustomerError } from '../lib/customerMessages';
 import { TOP_UP_LIMITS, parseTopUpAmount, validateTopUpAmount } from '../lib/topUpAmount';
 import { RechargeHelp } from './RechargeHelp';
 import { CustomerDthLookup, type CustomerDthLookupState } from './CustomerDthLookup';
-import { formatPrice, formatDuration, formatMonthlyEquivalent } from '../lib/catalog';
+import { formatPrice, formatDuration, monthlyEquivalent } from '../lib/catalog';
 import { isCustomRecharge, rechargeRecommendations, type PreviousRecharge } from '../lib/rechargeRecommendations';
 import { subscriberError, subscriberRule, subscriberLabel, subscriberPlaceholder, normalizeSubscriberId } from '../lib/subscriberValidation';
 import React, { useState, useEffect, useRef } from 'react';
@@ -38,6 +38,7 @@ import { HeroIllustrativeGraphic, OperatorCardLogo } from './BrandAssets';
 interface RechargeFlowProps {
   currentLang: Language;
   user: UserProfile | null;
+  savedConnections?: readonly DthConnection[];
   onOpenAuth?: () => void;
   onInitiatePayment: (plan: DthPlan | { name: string; price: number; validityDays: number; pack_type?: string; duration_months?: number }, subscriber: SubscriberDetails | null, operator: DthOperator, smartCard: string, saveBox: boolean) => void;
   prefillConnection?: Pick<DthConnection, 'operator' | 'smartCardNumber'> | null;
@@ -53,6 +54,7 @@ interface RechargeFlowProps {
 export const RechargeFlow: React.FC<RechargeFlowProps> = ({
   currentLang,
   user,
+  savedConnections = [],
   onOpenAuth,
   onInitiatePayment,
   prefillConnection,
@@ -116,6 +118,7 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
   const [browseAllPacks, setBrowseAllPacks] = useState(false);
   const [repeatSelection, setRepeatSelection] = useState<string | null>(previousCustomAmount ? 'custom' : null);
   const [dismissedPlanId, setDismissedPlanId] = useState<string | null>(null);
+  const [prefillReady, setPrefillReady] = useState(!prefilledConnection);
   const initialPlanId = requestedPlanId === dismissedPlanId ? null : requestedPlanId;
   function changeOperator(opId: DthOperatorId) {
     if (!isSameDthOperatorGroup(opId, selectedOpId) && requestedPlanId) setDismissedPlanId(requestedPlanId);
@@ -213,6 +216,7 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
       setValidationError(error);
       if (error) focusSubscriber();
     }
+    setPrefillReady(true);
   }, [prefillConnection, previousRecharge]);
 
   const currentOp = visibleOperators.find((o) => o.id === selectedOpId);
@@ -278,12 +282,22 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
   }, [catalogPlans, selectedOpId, isCatalogLoading]);
 
   // Active chosen plan calculation
-  const repeatMatches = previousRecharge && isSameDthOperatorGroup(previousRecharge.operator, selectedOpId) &&
-    normalizeSubscriberId(previousRecharge.smartCardNumber) === normalizeSubscriberId(smartCardNumber);
+  const matchesConnection = (connection: Pick<DthConnection, 'operator' | 'smartCardNumber'>) =>
+    isSameDthOperatorGroup(connection.operator, selectedOpId) &&
+    normalizeSubscriberId(connection.smartCardNumber) === normalizeSubscriberId(smartCardNumber);
+  const alreadySaved = (quickRecharge && prefillConnection && matchesConnection(prefillConnection)) ||
+    savedConnections.some(connection => connection.user_id === user?.uid && matchesConnection(connection));
+  const canSaveConnection = !!user && !alreadySaved;
+  const repeatMatches = previousRecharge && matchesConnection(previousRecharge);
   const showOptions = Boolean(repeatMatches && !browseAllPacks);
+  const { settings: rewardsSettings, ready: rewardsReady, failed: rewardsFailed } = useRewardsSettings();
   const suggestions = showOptions && previousRecharge && !isCatalogLoading && !catalogError
-    ? rechargeRecommendations(catalogPlans.filter(plan => isSameDthOperatorGroup(plan.operator, selectedOpId)), previousRecharge)
+    ? rechargeRecommendations(catalogPlans.filter(plan => isSameDthOperatorGroup(plan.operator, selectedOpId)),
+      previousRecharge, rewardsReady ? rewardsSettings : null)
     : null;
+  const hasUnpricedOptions = suggestions?.options.some(option => option.payable === null);
+  const loadingRecommendations = Boolean((previousRecharge && !prefillReady) ||
+    (showOptions && (isCatalogLoading || (hasUnpricedOptions && !rewardsReady && !rewardsFailed))));
   const selectedOption = suggestions?.options.find(({ plan }) =>
     plan.id === (repeatSelection || suggestions.previousPlanId || suggestions.recommendedId));
   const customMode = showOptions ? repeatSelection === 'custom' || noCatalog : effectivePackType === 'CUSTOM';
@@ -293,22 +307,24 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
       ? operatorCatalog.find(plan => plan.id === customSelectedPlan.id) || null
       : null);
 
-  const { settings: rewardsSettings, ready: rewardsReady } = useRewardsSettings();
   const instantDiscount = activePlan && rewardsReady && !customMode
     ? rechargeDiscountPaise(activePlan.duration_months, Math.round(activePlan.amount * 100), rewardsSettings) / 100 : 0;
   const payablePrice = customMode
     ? (validCustomAmount ?? NaN)
-    : (activePlan?.amount ?? 0) - instantDiscount;
-  const canProceed = customMode ? validCustomAmount !== null : activePlan !== null;
+    : showOptions ? selectedOption?.payable ?? NaN : (activePlan?.amount ?? 0) - instantDiscount;
+  const canProceed = customMode ? validCustomAmount !== null : activePlan !== null && Number.isFinite(payablePrice);
+  const cardPrice = new Intl.NumberFormat(currentLang === 'ta' ? 'ta-IN' : 'en-IN', {
+    style: 'currency', currency: 'INR', minimumFractionDigits: 0, maximumFractionDigits: 2,
+  });
 
   const handlePayClick = () => {
-    if (isLookupBlocked(lookupGuardRef.current)) return;
+    if (loadingRecommendations || isLookupBlocked(lookupGuardRef.current)) return;
     if (customMode && amountError) {
       setAmountTouched(true);
       document.getElementById('custom-amount-input')?.focus();
       return;
     }
-    if (!currentOp) return;
+    if (!currentOp || (!customMode && !Number.isFinite(payablePrice))) return;
     const cleanCard = normalizeSubscriberId(smartCardNumber);
     const idError = subscriberError(selectedOpId, cleanCard, false, currentLang);
     if (idError) {
@@ -343,7 +359,7 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
         null,
         provider,
         cleanCard,
-        saveConnection
+        !alreadySaved && saveConnection
       );
     } else if (activePlan) {
       onInitiatePayment(
@@ -365,7 +381,7 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
         null,
         provider,
         cleanCard,
-        saveConnection
+        !alreadySaved && saveConnection
       );
     }
   };
@@ -550,30 +566,41 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
             {!prefilledConnection && <span className="recharge-step-number">3</span>}
             <span>{say('Choose your recharge', 'ரீசார்ஜைத் தேர்ந்தெடுக்கவும்')}</span>
           </h2>
+          {loadingRecommendations ? <div className="recharge-options-placeholder" aria-busy="true">
+            <p role="status">{say('Loading recharge options…', 'ரீசார்ஜ் விருப்பங்கள் ஏற்றப்படுகின்றன…')}</p>
+          </div> : <>
           {showOptions ? <div className="recharge-repeat-options">
             {suggestions?.unavailable && <p role="status">{suggestions.options.length
               ? say('Your previous pack is no longer available. Here are similar packs you can choose from.', 'உங்கள் முந்தைய பேக் இப்போது கிடைக்கவில்லை. இதே போன்ற பேக்குகளைத் தேர்வு செய்யலாம்.')
               : say('Your previous pack is no longer available.', 'உங்கள் முந்தைய பேக் இப்போது கிடைக்கவில்லை.')}</p>}
             {!!suggestions?.options.length && <fieldset>
               <legend className="sr-only">{say('Choose your recharge', 'ரீசார்ஜைத் தேர்வு செய்யவும்')}</legend>
-              {suggestions.options.map(({ plan, savings, bestValue }) => <label className="recharge-repeat-option" key={plan.id}>
+              {suggestions.options.map(({ plan, payable, savings, bestValue }) => <label className="recharge-repeat-option" key={plan.id}>
+                {((!hasUnpricedOptions && suggestions.recommendedId === plan.id) || bestValue) && <span className="recharge-repeat-badges">
+                  {!hasUnpricedOptions && suggestions.recommendedId === plan.id && <span className="recharge-recommended-pill">{t.recommendedBadge}</span>}
+                  {bestValue && <span className="recharge-recommended-pill">{say('Best value', 'சிறந்த மதிப்பு')}</span>}
+                </span>}
                 <input type="radio" name="repeat-recharge-plan" checked={!customMode && activePlan?.id === plan.id} onChange={() => setRepeatSelection(plan.id)} />
                 <span className="recharge-repeat-duration">
                   <strong>{formatDuration(plan.duration_months, currentLang)}</strong>
                   <small>{plan.plan_name}</small>
-                  {suggestions.recommendedId === plan.id && <span className="recharge-recommended-pill">{t.recommendedBadge}</span>}
-                  {bestValue && <span className="recharge-recommended-pill">{say('Best value', 'சிறந்த மதிப்பு')}</span>}
                 </span>
                 <span className="recharge-repeat-price">
-                  <strong>{formatPrice(plan.amount, currentLang)}</strong>
-                  <small>{formatMonthlyEquivalent(plan.amount, plan.duration_months, currentLang)}</small>
-                  {savings > 0 && <small>{say('Save', 'சேமிப்பு')} {formatPrice(savings, currentLang)}</small>}
+                  {payable === null ? <small>{rewardsFailed ? say('Price unavailable', 'விலை கிடைக்கவில்லை') : say('Checking price…', 'விலை சரிபார்க்கப்படுகிறது…')}</small>
+                    : <strong>{cardPrice.format(payable)}</strong>}
+                  {payable !== null && plan.duration_months > 1 && payable > 0 &&
+                    <small>{cardPrice.format(monthlyEquivalent(payable, plan.duration_months))} {t.perMonth}</small>}
+                  {savings > 0 && <small>{say('Save', 'சேமிப்பு')} {cardPrice.format(savings)}</small>}
                 </span>
               </label>)}
             </fieldset>}
-            {suggestions?.options.some(option => option.savings > 0) && <p className="text-sm text-muted">{say('Savings are compared with renewing the same pack monthly.', 'அதே பேக்கை மாதந்தோறும் புதுப்பிக்கும் விலையுடன் சேமிப்பு ஒப்பிடப்படுகிறது.')}</p>}
+            {suggestions?.monthlyBaseline != null && suggestions.options.some(option => option.savings > 0) &&
+              <p className="text-sm text-muted">{say(
+                `Savings are compared with renewing the same ${cardPrice.format(suggestions.monthlyBaseline)} monthly pack.`,
+                `அதே பேக்கை மாதந்தோறும் ${cardPrice.format(suggestions.monthlyBaseline)} செலுத்திப் புதுப்பிப்பதுடன் சேமிப்பு ஒப்பிடப்படுகிறது.`,
+              )}</p>}
             <div className="recharge-repeat-actions">
-              <button type="button" aria-expanded={customMode} aria-controls={customMode ? 'custom-recharge-card' : undefined} onClick={() => setRepeatSelection('custom')}>{say('Enter a different amount', 'வேறு தொகையை உள்ளிடவும்')}</button>
+              <button type="button" aria-expanded={customMode} aria-controls={customMode ? 'custom-recharge-card' : undefined} onClick={() => setRepeatSelection('custom')}>{say('Enter custom amount', 'விருப்பத் தொகையை உள்ளிடவும்')}</button>
               {!noCatalog && <button type="button" onClick={() => { setBrowseAllPacks(true); setRepeatSelection(null); }}>{say('Browse all packs', 'அனைத்து பேக்குகளையும் பார்க்கவும்')}</button>}
             </div>
           </div> : <div className="recharge-simple-types" role="group" aria-label={currentLang === 'ta' ? 'பேக் வகை' : 'Pack type'}>
@@ -601,18 +628,17 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
             <div className="recharge-simple-field">
               <span id="recharge-validity-label" className="recharge-validity-label">{currentLang === 'ta' ? '\u0b9a\u0bc6\u0bb2\u0bcd\u0bb2\u0bc1\u0baa\u0b9f\u0bbf\u0b95\u0bcd \u0b95\u0bbe\u0bb2\u0bae\u0bcd' : 'Validity'}</span>
               <div id="recharge-validity" className="recharge-validity-options" role="group" aria-labelledby="recharge-validity-label">
-                {([1, 3, 6, 12] as const).map(duration => {
-                  const available = hasDurationPlan(effectivePackType, duration);
-                  return <button key={duration} type="button" data-duration={duration}
+                {([1, 3, 6, 12] as const).filter(duration => hasDurationPlan(effectivePackType, duration)).map(duration => (
+                  <button key={duration} type="button" data-duration={duration}
                     aria-label={formatDuration(duration, currentLang)}
-                    aria-pressed={available && selectedDuration === duration} disabled={!available}
+                    aria-pressed={selectedDuration === duration}
                     onClick={() => {
                       setPlanTab('recommended'); setCustomSelectedPlan(null);
                       if (effectivePackType === 'HD') setHdDuration(duration); else setSdDuration(duration);
                     }}>
                     <strong>{duration}</strong><span>{duration === 1 ? t.month : t.months}</span>
-                  </button>;
-                })}
+                  </button>
+                ))}
               </div>
             </div>
             {matchingPlans.length > 0 && <div className="recharge-simple-field">
@@ -647,7 +673,7 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
               </span>
             </div>
         {/* Save Connection Checkbox for Logged In User */}
-        {user && (
+        {canSaveConnection && (
           <div className="checkout-save-connection">
             <label className={`flex items-center gap-2.5 text-xs cursor-pointer ${currentTheme.subText}`}>
               <input
@@ -690,7 +716,7 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
             ) : (
               <>
                 <CreditCard className="w-4 h-4" />
-                <span>{showOptions && activePlan
+                <span>{showOptions && activePlan && Number.isFinite(payablePrice)
                   ? `${say('Continue with', 'தொடரவும்')} ${formatDuration(activePlan.duration_months, currentLang)} — ${formatPrice(payablePrice, currentLang)}`
                   : say('Review recharge', 'ரீசார்ஜைச் சரிபார்க்கவும்')}</span>
 
@@ -698,6 +724,7 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
             )}
           </button>
         </div>
+        </>}
         </section>
       </div>
       <RechargeDiscountOffers lang={currentLang} />

@@ -14,7 +14,7 @@ const mockDb = vi.hoisted(() => ({
 }));
 vi.mock('../server/middleware/auth', () => ({ getAdminFirestore: () => mockDb }));
 vi.mock('../server/persistence', () => ({ readCollection: async (path: string) => [...store].filter(([key]) => key.startsWith(`${path}/`)).map(([key, value]) => ({ id: key.split('/')[1], ...value })) }));
-import { catalogIdentity, mutateCatalog, readNewConnectionCatalog, wipeSampleCatalog } from '../server/models/newConnectionCatalog';
+import { catalogIdentity, mutateCatalog, readNewConnectionCatalog, reconcilePackChannelCounts, wipeSampleCatalog } from '../server/models/newConnectionCatalog';
 import { clearPublicConnectionSettings, readPublicConnectionSettings } from '../server/models/publicConnectionSettings';
 
 beforeEach(() => { store.clear(); clearPublicConnectionSettings(); });
@@ -25,7 +25,7 @@ it('invalidates public settings only after the settings mutation commits', async
   await mutateCatalog('settings', { terms: 'After' });
   expect((await readPublicConnectionSettings()).terms).toBe('After');
 });
-const channel = (name: string, isHD = false, isPay = false) => channelSchema.parse({ name, language: 'Tamil', genre: 'News', isHD, isPay });
+const channel = (name: string, isHD = false, isPay = false) => channelSchema.parse({ name, language: 'Tamil', genre: 'News', isHD, isPay, active: true });
 async function setup() {
   const brand = (await mutateCatalog('brands', { name: 'Brand', slug: 'brand' })).item;
   const a = (await mutateCatalog('channels', channel('One', true, true))).item;
@@ -56,7 +56,7 @@ describe('catalog validation and CSV', () => {
     expect(settingsSchema.parse({}).advanceMode).toBe('none');
   });
   it('deduplicates channel membership and rejects missing channel references', () => {
-    expect(packCounts(['one', 'one', 'two'], [{ id: 'one', isHD: true, isPay: true }, { id: 'two', isHD: false, isPay: false }])).toEqual({ channelCount: 2, hdChannelCount: 1, payChannelCount: 1, freeChannelCount: 1 });
+    expect(packCounts(['one', 'one', 'two'], [{ id: 'one', active: true, isHD: true, isPay: true }, { id: 'two', active: true, isHD: false, isPay: false }])).toEqual({ channelCount: 2, hdChannelCount: 1, payChannelCount: 1, freeChannelCount: 1 });
     expect(() => packCounts(['missing'], [])).toThrow();
   });
 });
@@ -67,6 +67,19 @@ describe('catalog mutation integrity (mocked persistence)', () => {
     expect(store.get(`dthPacks/${pack.id}`).updatedAt).toBeInstanceOf(Timestamp);
     await mutateCatalog('channels', { ...a, isHD: false, isPay: false }, { id: a.id });
     expect((await readNewConnectionCatalog()).packs[0]).toMatchObject({ hdChannelCount: 0, payChannelCount: 0, freeChannelCount: 2 });
+  });
+  it('reconciles stale counts without changing membership or price verification', async () => {
+    const { a, pack } = await setup();
+    const path = `dthPacks/${pack.id}`;
+    const stored = store.get(path);
+    const channelPath = `dthChannels/${a.id}`;
+    store.set(channelPath, { ...store.get(channelPath), active: false });
+    const counts = { channelCount: 1, hdChannelCount: 0, payChannelCount: 0, freeChannelCount: 1 };
+    expect(await reconcilePackChannelCounts([pack.id])).toMatchObject([{ counts }]);
+    expect(store.get(path)).toEqual(stored);
+    await reconcilePackChannelCounts([pack.id], true);
+    expect(store.get(path)).toEqual({ ...stored, ...counts });
+    expect(await reconcilePackChannelCounts([pack.id])).toEqual([]);
   });
   it('upserts the same normalized name/brand and rejects explicit name collisions', async () => {
     const { pack } = await setup();
@@ -80,6 +93,7 @@ describe('catalog mutation integrity (mocked persistence)', () => {
     const { brand, a, pack } = await setup();
     expect((await mutateCatalog('brands', {}, { id: brand.id, action: 'delete' })).softDeleted).toBe(true);
     expect((await mutateCatalog('channels', {}, { id: a.id, action: 'delete' })).softDeleted).toBe(true);
+    expect((await readNewConnectionCatalog()).packs[0]).toMatchObject({ channelCount: 1, hdChannelCount: 0, payChannelCount: 0, freeChannelCount: 1 });
     const offer = (await mutateCatalog('equipment', { brandId: brand.id, name: 'Offer', boxType: 'HD', hardwarePrice: 1000, installationCharge: 100, includedFirstPackId: pack.id })).item;
     expect((await mutateCatalog('packs', {}, { id: pack.id, action: 'delete' })).softDeleted).toBe(true);
     await mutateCatalog('equipment', {}, { id: offer.id, action: 'delete' });

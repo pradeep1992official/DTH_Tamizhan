@@ -87,3 +87,14 @@ it('puts the assistant slot between manual Recharge and History in the dock', ()
     '/', '/recharge', 'mobile-assistance-control', '/history', '/account',
   ]);
 });
+
+it('shows a homepage placeholder until account restoration resolves', () => {
+  f.location = { pathname: '/', search: '', state: undefined };
+  f.states = []; f.refs = []; f.effects = []; f.pending = [];
+  expect(route('/').props.className).toBe('home-session-placeholder');
+  for (const effect of f.pending.splice(0)) effect();
+  expect(route('/').props.isSignedIn).toBe(true);
+  f.auth.currentUser = null;
+  reportAccount(null);
+  expect(route('/').props.isSignedIn).toBe(false);
+});

@@ -19,7 +19,7 @@ const PolicyPage = React.lazy(() => import('./components/PolicyPage').then(modul
 import { LegalFooterLinks } from './components/LegalFooterLinks';
 import { BUSINESS_DETAILS, POLICY_ROUTES } from './lib/trustContent';
 import { businessDetails } from './lib/policyTranslations';
-import { subscriberError } from './lib/subscriberValidation';
+import { normalizeSubscriberId, subscriberError } from './lib/subscriberValidation';
 import { calculateConnectionExpiry, getPackDuration } from './lib/connectionExpiry';
 import type { PreviousRecharge } from './lib/rechargeRecommendations';
 import React, { useState, useEffect, useRef } from 'react';
@@ -57,6 +57,7 @@ import {
   BrowsePlan,
   AdminTabId,
   canonicalizeDthOperatorId,
+  isSameDthOperatorGroup,
 } from './types';
 import { translations } from './lib/translations';
 import { getOperatorTheme, OPERATOR_THEMES } from './lib/theme';
@@ -240,7 +241,7 @@ export function MainApp() {
     try { localStorage.removeItem('dth_tamizhan_user'); } catch {}
     if (!auth) { setAuthInitializing(false); return; }
     return observeAccountSession(auth, db, profile => {
-      setAuthInitializing(false); setSessionError(''); setUser(profile);
+      setAuthInitializing(!profile && !!auth?.currentUser); setSessionError(''); setUser(profile);
       if (!profile) {
         setConnections([]); setConnectionOwner(null); setConnectionError('');
         setIsPaymentOpen(false); setIsReceiptOpen(false); setIsNewDishOpen(false);
@@ -367,7 +368,8 @@ export function MainApp() {
     setLastCompletedOrder(completedOrder);
     setIsReceiptOpen(true);
 
-    const existingBox = connections.find((c) => c.operator === completedOrder.operator && c.smartCardNumber === completedOrder.smartCardNumber);
+    const existingBox = connections.find(connection => isSameDthOperatorGroup(connection.operator, completedOrder.operator) &&
+      normalizeSubscriberId(connection.smartCardNumber) === normalizeSubscriberId(completedOrder.smartCardNumber));
     if (user && completedOrder.user_id === user.uid && (activeSaveBox || existingBox)) {
       const rechargeDate = completedOrder.createdAt;
       const packDurationMonths = Number(activePaymentPlan?.duration_months) || getPackDuration(completedOrder.packValidity) || (Number(activePaymentPlan?.validityDays) / 30) || undefined;
@@ -544,7 +546,12 @@ export function MainApp() {
           <Route path="/faq" element={<FaqPage path={location.pathname} currentLang={currentLang} />} />
           <Route path="/faq/:slug" element={pageMetadata(location.pathname).status === 404 ? <ErrorPage status={404} currentLang={currentLang} /> : <FaqPage path={location.pathname} currentLang={currentLang} />} />
           <Route path="/new-connection/*" element={<NewConnectionPages currentLang={currentLang} user={user} onOpenAuth={() => setIsAuthOpen(true)} />} />
-          <Route path="/" element={rechargeReturnTarget(location.search).startsWith('/history') ? <Navigate to={rechargeReturnTarget(location.search)} replace /> : <LaunchHome currentLang={currentLang} user={user} isSignedIn={!!user} recharge={recharge} connections={connections} onOpenAuth={() => setIsAuthOpen(true)} onRechargeConnection={handleQuickRechargeFromSaved} />} />
+          <Route path="/" element={rechargeReturnTarget(location.search).startsWith('/history')
+            ? <Navigate to={rechargeReturnTarget(location.search)} replace />
+            : authInitializing ? <section className="home-session-placeholder" aria-busy="true">
+              <p role="status">{currentLang === 'ta' ? 'முகப்பு ஏற்றப்படுகிறது…' : 'Loading your home page…'}</p>
+            </section>
+              : <LaunchHome currentLang={currentLang} user={user} isSignedIn={!!user} recharge={recharge} connections={connections} onOpenAuth={() => setIsAuthOpen(true)} onRechargeConnection={handleQuickRechargeFromSaved} />} />
           <Route
             path="/recharge"
             element={
@@ -569,6 +576,7 @@ export function MainApp() {
                 onOpenAuth={() => setIsAuthOpen(true)}
                 currentLang={currentLang}
                 user={user}
+                savedConnections={connections}
                 onInitiatePayment={handleInitiatePayment}
                 requestCustomTopUp={requestCustomTopUp}
                 quickRecharge={!!prefillConn && rechargeEntry?.quickRecharge === true}

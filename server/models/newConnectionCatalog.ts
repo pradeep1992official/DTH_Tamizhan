@@ -79,9 +79,13 @@ export async function mutateCatalog(kind: CatalogKind | 'settings', input: unkno
         if (kind === 'packs' && data.equipment.some(e => e.includedFirstPackId === currentOptions.id && e.brandId !== value.brandId)) throw new Error('Remove this pack from equipment offers before changing its brand');
       }
       tx.set(db.collection(catalogCollections[kind]).doc(currentOptions.id!), restoreDates(value));
-      if (kind === 'channels') {
-        const channels = [...data.channels.filter(c => c.id !== currentOptions.id), { ...value, id: currentOptions.id } as Channel];
-        for (const pack of data.packs.filter(p => p.channelIds.includes(currentOptions.id!))) tx.update(db.collection(catalogCollections.packs).doc(pack.id), { ...packCounts(pack.channelIds, channels), updatedAt: now });
+    }
+    if (kind === 'channels' && currentOptions.id) {
+      const id = currentOptions.id;
+      const channels = data.channels.filter(channel => channel.id !== id);
+      if (value) channels.push({ ...value, id } as Channel);
+      for (const pack of data.packs.filter(pack => pack.channelIds.includes(id))) {
+        tx.update(db.collection(catalogCollections.packs).doc(pack.id), { ...packCounts(pack.channelIds, channels, false), updatedAt: now });
       }
     }
     tx.set(fence, { updatedAt: now });
@@ -94,6 +98,30 @@ export async function mutateCatalog(kind: CatalogKind | 'settings', input: unkno
 function restoreDates(value: any) {
   for (const key of ['updatedAt', 'priceLastVerifiedAt']) if (typeof value[key] === 'string') value[key] = Timestamp.fromDate(new Date(value[key]));
   return value;
+}
+
+export async function reconcilePackChannelCounts(packIds: readonly string[], write = false) {
+  const db = getAdminFirestore();
+  const changes = await db.runTransaction(async tx => {
+    const fence = db.doc(lockPath);
+    await tx.get(fence);
+    const data = await readNewConnectionCatalog();
+    const packs = new Map(data.packs.map(pack => [pack.id, pack]));
+    const updates = [...new Set(packIds)].flatMap(id => {
+      const pack = packs.get(id);
+      if (!pack) throw new Error(`Unknown pack: ${id}`);
+      const counts = packCounts(pack.channelIds, data.channels, false);
+      return (Object.keys(counts) as (keyof typeof counts)[]).some(key => pack[key] !== counts[key])
+        ? [{ id, name: pack.name, counts }] : [];
+    });
+    if (write && updates.length) {
+      for (const { id, counts } of updates) tx.update(db.collection(catalogCollections.packs).doc(id), counts);
+      tx.set(fence, { updatedAt: Timestamp.now() });
+    }
+    return updates;
+  });
+  if (write && changes.length) clearPublicConnectionCatalog();
+  return changes;
 }
 
 export async function wipeSampleCatalog() {

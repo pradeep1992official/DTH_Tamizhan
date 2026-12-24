@@ -1,5 +1,6 @@
 import type { PlanCatalogItem, RechargeOrder } from '../types';
 import { getPackDuration } from './connectionExpiry';
+import { rechargeDiscountPaise, type RewardsSettings } from './rewards';
 
 export type PreviousRecharge = Pick<RechargeOrder,
   'orderId' | 'user_id' | 'operator' | 'operatorName' | 'smartCardNumber' | 'amount' | 'packId' | 'packName' | 'packValidity' | 'createdAt'>;
@@ -13,7 +14,7 @@ const monthlyPrice = (plan: PlanCatalogItem) => plan.amount / plan.duration_mont
 export const isCustomRecharge = (previous: PreviousRecharge) =>
   previous.packId === 'custom' || /\bcustom\b|own amount|விருப்பத் தொகை/i.test(previous.packName);
 
-export function rechargeRecommendations(plans: PlanCatalogItem[], previous: PreviousRecharge) {
+export function rechargeRecommendations(plans: PlanCatalogItem[], previous: PreviousRecharge, rewards: RewardsSettings | null) {
   const available = plans.filter(plan => Number.isFinite(plan.amount) && plan.amount > 0);
   const custom = isCustomRecharge(previous);
   const duration = custom ? 1 : getPackDuration(previous.packValidity || '') || getPackDuration(previous.packName || '');
@@ -49,24 +50,42 @@ export function rechargeRecommendations(plans: PlanCatalogItem[], previous: Prev
   const baseline = byDuration.get(1);
   const alternativeMonthly = baseline || closest(monthlyPlans);
   if (alternativeMonthly) byDuration.set(1, alternativeMonthly);
+  const payablePaise = (plan: PlanCatalogItem) => {
+    const original = Math.round(plan.amount * 100);
+    if (plan.duration_months !== 6 && plan.duration_months !== 12) return original;
+    return rewards ? original - rechargeDiscountPaise(plan.duration_months, original, rewards) : null;
+  };
+  const monthlyBaseline = baseline ? payablePaise(baseline) : null;
+  const options = [...byDuration.values()].sort((left, right) => left.duration_months - right.duration_months).map(plan => ({
+    plan,
+    payable: payablePaise(plan),
+  }));
   const target = exact?.duration_months || duration;
-  const preferences = custom ? [1] : unavailable ? [duration || 1] :
+  const sixMonth = options.find(({ plan }) => plan.duration_months === 6);
+  const sixMonthSaves = sixMonth?.payable != null && monthlyBaseline != null && sixMonth.payable < 6 * monthlyBaseline;
+  const preferences = custom ? (sixMonthSaves ? [6, 1] : [1]) : unavailable ? [duration || 1] :
     target === 1 ? [6, 3, 1] : target === 3 ? [6, 3] :
       target === 6 || target === 12 ? [12, 6] : [6, 3, 1];
-  const recommended = preferences.map(months => byDuration.get(months)).find(Boolean) || anchor;
-  const annual = byDuration.get(12);
-  const bestValue = annual && baseline && monthlyPrice(annual) < baseline.amount &&
-    [...byDuration.values()].every(plan => plan === annual || monthlyPrice(annual) < monthlyPrice(plan));
+  const recommended = preferences.map(months => options.find(({ plan, payable }) =>
+    plan.duration_months === months && (unavailable || monthlyBaseline == null ||
+      payable != null && payable <= months * monthlyBaseline))?.plan).find(Boolean) || exact || baseline || anchor;
+  const annual = options.find(({ plan }) => plan.duration_months === 12);
+  const annualPayable = annual?.payable;
+  const bestValue = annualPayable != null && monthlyBaseline != null && annualPayable < 12 * monthlyBaseline &&
+    options.every(option => option === annual || option.payable != null &&
+      annualPayable * option.plan.duration_months < 12 * option.payable);
 
   return {
     unavailable,
+    monthlyBaseline: monthlyBaseline == null ? null : monthlyBaseline / 100,
     previousPlanId: exact?.id,
     recommendedId: recommended?.id,
-    options: [...byDuration.values()].sort((left, right) => left.duration_months - right.duration_months).map(plan => ({
+    options: options.map(({ plan, payable }) => ({
       plan,
-      bestValue: Boolean(bestValue && plan === annual),
-      savings: baseline && plan.duration_months > 1
-        ? Math.max(0, Math.round(baseline.amount * 100) * plan.duration_months - Math.round(plan.amount * 100)) / 100
+      payable: payable == null ? null : payable / 100,
+      bestValue: bestValue && plan === annual?.plan,
+      savings: monthlyBaseline != null && payable != null && plan.duration_months > 1
+        ? Math.max(0, monthlyBaseline * plan.duration_months - payable) / 100
         : 0,
     })),
   };
