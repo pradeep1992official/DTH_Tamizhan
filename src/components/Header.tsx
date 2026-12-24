@@ -333,10 +333,10 @@ export const Header: React.FC<HeaderProps> = ({
       {/* Mobile Navigation Tab Bar */}
       <nav id="header-mobile-navigation" aria-label={t.uiMainNavigation} className={`mobile-navigation header-mobile-menu ${isMobileMenuOpen ? 'is-open' : ''}`}>
         <Link to="/" onClick={() => setIsMobileMenuOpen(false)} aria-current={activeTab === 'home' ? 'page' : undefined}><House size={20} aria-hidden="true" />{currentLang === 'ta' ? 'முகப்பு' : 'Home'}</Link>
-        {recharge && <Link to="/recharge" onClick={() => setIsMobileMenuOpen(false)} aria-current={activeTab === 'recharge' ? 'page' : undefined}><Lightning size={20} aria-hidden="true" />{t.navRecharge}</Link>}
-        {recharge && <Link to="/plans" onClick={() => setIsMobileMenuOpen(false)} aria-current={activeTab === 'plans' ? 'page' : undefined}><SquaresFour size={20} aria-hidden="true" />{t.navPlans}</Link>}
-        <Link to="/new-connection" onClick={() => setIsMobileMenuOpen(false)} aria-current={activeTab === 'new-connection' ? 'page' : undefined}><Television size={20} aria-hidden="true" />{t.ncNav}</Link>
-        <Link to="/help" onClick={() => setIsMobileMenuOpen(false)} aria-current={activeTab === 'help' ? 'page' : undefined}><Lifebuoy size={20} aria-hidden="true" />{currentLang === 'ta' ? '\u0b89\u0ba4\u0bb5\u0bbf \u0baa\u0bc6\u0bb1' : 'Get Help'}</Link>
+        {recharge && <Link to="/recharge" onClick={() => setIsMobileMenuOpen(false)} aria-current={activeTab === 'recharge' ? 'page' : undefined}><Lightning size={20} aria-hidden="true" />{currentLang === 'ta' ? 'ரீசார்ஜ்' : t.navRecharge}</Link>}
+        {recharge && <Link to="/plans" onClick={() => setIsMobileMenuOpen(false)} aria-current={activeTab === 'plans' ? 'page' : undefined}><SquaresFour size={20} aria-hidden="true" />{currentLang === 'ta' ? 'பேக்குகள்' : t.navPlans}</Link>}
+        <Link to="/new-connection" onClick={() => setIsMobileMenuOpen(false)} aria-current={activeTab === 'new-connection' ? 'page' : undefined}><Television size={20} aria-hidden="true" />{currentLang === 'ta' ? 'புதிய இணைப்பு' : t.ncNav}</Link>
+        <Link to="/help" onClick={() => setIsMobileMenuOpen(false)} aria-current={activeTab === 'help' ? 'page' : undefined}><Lifebuoy size={20} aria-hidden="true" />{currentLang === 'ta' ? 'உதவி' : 'Get Help'}</Link>
         <Link className="mobile-technician-link" to="/technician/signup" onClick={() => setIsMobileMenuOpen(false)}><Wrench size={20} aria-hidden="true" />{currentLang === 'ta' ? 'தொழில்நுட்ப நிபுணராக இணையவும்' : 'Join as a technician'}</Link>
       </nav>
     </header>

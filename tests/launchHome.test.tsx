@@ -128,10 +128,19 @@ it('renders Tamil task cards and all three action destinations', () => {
 });
 it.each(['en', 'ta'] as const)('welcomes a customer by title-cased first name in %s', lang => {
   const html = renderToStaticMarkup(<MemoryRouter><LaunchHomeContent currentLang={lang} catalog={null} user={{ ...customer, displayName: '  pRADEEP Kumar ' }} /></MemoryRouter>);
-  expect(html).toContain(lang === 'ta' ? 'Vanakkam, Pradeep' : 'Welcome back, Pradeep');
+  expect(html).toContain(lang === 'ta' ? 'வணக்கம், Pradeep!' : 'Welcome back, Pradeep');
   expect(html).not.toContain('Kumar');
   expect(html).not.toContain('home-saved-connection');
   expect(html.match(/class="home-task-action is-primary"/g)).toHaveLength(1);
+});
+it('uses short Tamil shortcut labels on the signed-in mobile home', () => {
+  const tree = LaunchHomeContent({ currentLang: 'ta', catalog: null, recharge: true, user: { ...customer, displayName: 'Pradeep' } });
+  const title = nodes(tree).find(node => node.props.id === 'home-mobile-title');
+  const shortcuts = nodes(tree).find(node => node.props.className === 'home-mobile-actions is-signed-in');
+  expect(title.props.children).toBe('வணக்கம், Pradeep!');
+  expect(nodes(shortcuts).filter(node => node.type === 'span').map(node => node.props.children)).toEqual([
+    'புதிய இணைப்பு', 'பேக்குகள்', 'முன்பதிவுகள்', 'உதவி',
+  ]);
 });
 it('shows the history transaction date even when the recharge completed later', () => {
   const transactionDate = '2026-11-28T12:00:00Z';

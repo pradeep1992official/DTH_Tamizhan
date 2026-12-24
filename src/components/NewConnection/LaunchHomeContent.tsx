@@ -53,7 +53,8 @@ export function LaunchHomeContent({ currentLang: lang, catalog, user, isSignedIn
     ? Date.parse(calculateConnectionExpiry(matchingPack.completedAt, packMonths) ?? '') : NaN;
   const showCurrentPack = matchingPack && packExpiry > now;
   const firstName = user?.displayName?.trim().split(/\s+/)[0]?.toLocaleLowerCase(lang === 'ta' ? 'ta-IN' : 'en-IN').replace(/(^|[-’'])[\p{L}]/gu, letter => letter.toLocaleUpperCase()) || '';
-  const greeting = isSignedIn ? say('Welcome back', 'Vanakkam') + (firstName ? ', ' + firstName : '') : say("Vanakkam! Let's get your TV sorted.", 'வணக்கம்! உங்கள் TV-க்கு உதவுகிறோம்.');
+  const tamilGreeting = firstName ? `வணக்கம், ${firstName}!` : 'வணக்கம்!';
+  const greeting = isSignedIn ? say(firstName ? `Welcome back, ${firstName}` : 'Welcome back', tamilGreeting) : say("Vanakkam! Let's get your TV sorted.", 'வணக்கம்! உங்கள் TV-க்கு உதவுகிறோம்.');
   const lastRecharge = matchingPack && recentDate && Number.isFinite(recentDate.getTime()) ? dateFormat.format(recentDate) : '';
   const operatorName = connection?.operatorName || operators.find(op => op.id === connection?.operator)?.name || '';
   const daysLeft = connection?.expiryDate ? (Date.parse(connection.expiryDate) - now) / 86400000 : NaN;
@@ -75,7 +76,7 @@ export function LaunchHomeContent({ currentLang: lang, catalog, user, isSignedIn
   return <>
     <section className="home-mobile" aria-labelledby="home-mobile-title">
       <h1 id="home-mobile-title">{isSignedIn
-        ? (firstName ? `Vanakkam, ${firstName}!` : 'Vanakkam!')
+        ? say(firstName ? `Vanakkam, ${firstName}!` : 'Vanakkam!', tamilGreeting)
         : say('How can we help you today?', 'இன்று உங்களுக்கு எப்படி உதவலாம்?')}</h1>
       {isSignedIn && recharge && <section className="home-mobile-connection">
         {connection && <div>
@@ -90,11 +91,11 @@ export function LaunchHomeContent({ currentLang: lang, catalog, user, isSignedIn
         {anotherConnectionAction}
       </section>}
       <nav className={`home-mobile-actions${isSignedIn ? ' is-signed-in' : ''}`} aria-label={say('DTH services', 'DTH சேவைகள்')}>
-        {!isSignedIn && recharge && <Link className="home-mobile-primary" to="/recharge"><CreditCard aria-hidden="true" />{say('Recharge DTH', 'DTH ரீசார்ஜ்')}<ArrowRight aria-hidden="true" /></Link>}
-        <Link to="/new-connection"><Tv aria-hidden="true" />{isSignedIn ? say('New Connection', 'புதிய இணைப்பு') : say('Get a new connection', 'புதிய இணைப்பு பெறவும்')}<ArrowRight aria-hidden="true" /></Link>
-        {isSignedIn && recharge && <Link to="/plans"><Search aria-hidden="true" />{say('View Packs', 'பேக்குகளைப் பாருங்கள்')}<ArrowRight aria-hidden="true" /></Link>}
-        {isSignedIn && <Link to="/account/bookings"><FileCheck2 aria-hidden="true" />{say('My Bookings', 'என் பதிவுகள்')}<ArrowRight aria-hidden="true" /></Link>}
-        <Link to="/help"><Wrench aria-hidden="true" />{say('Get Help', 'உதவி பெறவும்')}<ArrowRight aria-hidden="true" /></Link>
+        {!isSignedIn && recharge && <Link className="home-mobile-primary" to="/recharge"><CreditCard aria-hidden="true" /><span>{say('Recharge DTH', 'ரீசார்ஜ்')}</span><ArrowRight aria-hidden="true" /></Link>}
+        <Link to="/new-connection"><Tv aria-hidden="true" /><span>{say(isSignedIn ? 'New Connection' : 'Get a new connection', 'புதிய இணைப்பு')}</span><ArrowRight aria-hidden="true" /></Link>
+        {isSignedIn && recharge && <Link to="/plans"><Search aria-hidden="true" /><span>{say('View Packs', 'பேக்குகள்')}</span><ArrowRight aria-hidden="true" /></Link>}
+        {isSignedIn && <Link to="/account/bookings"><FileCheck2 aria-hidden="true" /><span>{say('My Bookings', 'முன்பதிவுகள்')}</span><ArrowRight aria-hidden="true" /></Link>}
+        <Link to="/help"><Wrench aria-hidden="true" /><span>{say('Get Help', 'உதவி')}</span><ArrowRight aria-hidden="true" /></Link>
       </nav>
       {recent && <section className="home-mobile-connection home-mobile-last-recharge">
         <div>
