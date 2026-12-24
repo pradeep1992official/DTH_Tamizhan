@@ -10,9 +10,9 @@ export function PaymentEnvironmentBanner({ currentLang }: { currentLang: Languag
       .catch(() => {});
     return () => controller.abort();
   }, []);
-  if (testMode === false) return null;
+  if (testMode !== true) return null;
   return <aside role="status" className="payment-environment-banner" lang={currentLang}>
-    <strong>{testMode === null ? (currentLang === 'ta' ? 'கட்டணச் சூழல் சரிபார்க்கப்படுகிறது' : 'Checking payment environment') : (currentLang === 'ta' ? 'சோதனை முறை' : 'Sandbox / Test mode')}</strong>
-    <span>{testMode === null ? (currentLang === 'ta' ? 'தொடர்வதற்கு முன் கட்டணச் சூழலை உறுதிசெய்யவும்.' : 'Confirm the payment environment before proceeding.') : (currentLang === 'ta' ? 'உண்மையான பணம் பெறப்படாது. உண்மையான DTH ரீசார்ஜ் செய்யப்படாது.' : 'No real money is collected. No real DTH recharge will be placed.')}</span>
+    <strong>{currentLang === 'ta' ? 'சோதனை முறை' : 'Test mode'}</strong>
+    <span>{currentLang === 'ta' ? 'உண்மையான பணம் பெறப்படாது. உண்மையான DTH ரீசார்ஜ் செய்யப்படாது.' : 'No real money is collected. No real DTH recharge will be placed.'}</span>
   </aside>;
 }

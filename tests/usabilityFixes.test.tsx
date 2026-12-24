@@ -11,6 +11,7 @@ vi.mock('../src/lib/useAccessibleModal', () => ({ useAccessibleModal: () => ({ m
 import { PacksTab } from '../src/components/Admin/tabs/PacksTab';
 import { RechargesTab } from '../src/components/Admin/tabs/RechargesTab';
 import { RechargeFlow } from '../src/components/RechargeFlow';
+import { PaymentEnvironmentBanner } from '../src/components/PaymentEnvironmentBanner';
 import { PlanSuggestions } from '../src/components/BrowsePlans/PlanSuggestions';
 import { OperatorCatalogNotice } from '../src/components/OperatorCatalogNotice';
 import { getOperatorTheme } from '../src/lib/theme';
@@ -21,6 +22,13 @@ function text(tree: any): string { if (Array.isArray(tree)) return tree.map(text
 const render = (component: any, props: any) => { h.cursor = 0; return component(props); };
 const theme = getOperatorTheme('dish_tv');
 beforeEach(() => { h.state = []; vi.unstubAllGlobals(); });
+it('shows a payment environment notice only for confirmed test mode', () => {
+  expect(render(PaymentEnvironmentBanner, { currentLang: 'en' })).toBeNull();
+  h.state[0] = false;
+  expect(render(PaymentEnvironmentBanner, { currentLang: 'en' })).toBeNull();
+  h.state[0] = true;
+  expect(text(render(PaymentEnvironmentBanner, { currentLang: 'en' }))).toContain('No real money is collected.');
+});
 it('associates pack editor fields and channel entry with real labels', () => {
   const props = { plans: [], plansLoading: false, plansError: null, onRefresh: vi.fn(), user: { uid: 'admin' }, currentTheme: theme, currentLang: 'en', showToast: vi.fn(), onPlansUpdated: vi.fn() };
   const first = render(PacksTab, props);

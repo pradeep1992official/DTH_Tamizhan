@@ -37,7 +37,6 @@ import { HeroIllustrativeGraphic, OperatorCardLogo } from './BrandAssets';
 
 interface RechargeFlowProps {
   currentLang: Language;
-  onLanguageChange?: (lang: Language) => void;
   user: UserProfile | null;
   onOpenAuth?: () => void;
   onInitiatePayment: (plan: DthPlan | { name: string; price: number; validityDays: number; pack_type?: string; duration_months?: number }, subscriber: SubscriberDetails | null, operator: DthOperator, smartCard: string, saveBox: boolean) => void;
@@ -53,7 +52,6 @@ interface RechargeFlowProps {
 
 export const RechargeFlow: React.FC<RechargeFlowProps> = ({
   currentLang,
-  onLanguageChange,
   user,
   onOpenAuth,
   onInitiatePayment,
@@ -68,11 +66,12 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
 }) => {
   const t = translations[currentLang];
   const [operators, setOperators] = useState<DthOperator[]>([]);
-  const [smartCardNumber, setSmartCardNumber] = useState(previousRecharge?.smartCardNumber || '');
+  const prefilledConnection = previousRecharge || prefillConnection;
+  const [smartCardNumber, setSmartCardNumber] = useState(prefilledConnection?.smartCardNumber || '');
   const say = (en: string, ta: string) => currentLang === 'ta' ? ta : en;
-  const ConnectionFields = previousRecharge ? 'details' : 'div';
+  const ConnectionFields = prefilledConnection ? 'details' : 'div';
   function focusSubscriber() {
-    const details = document.getElementById('repeat-recharge-connection');
+    const details = document.getElementById('recharge-connection-details');
     if (details instanceof HTMLDetailsElement) details.open = true;
     document.getElementById('smart-card-input')?.focus();
   }
@@ -206,7 +205,7 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
 
   // Handle prefill from saved connection
   useEffect(() => {
-    const connection = previousRecharge || prefillConnection;
+    const connection = prefilledConnection;
     if (connection) {
       onSelectOpId(canonicalizeDthOperatorId(connection.operator));
       setSmartCardNumber(connection.smartCardNumber);
@@ -216,7 +215,7 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
     }
   }, [prefillConnection, previousRecharge]);
 
-  const currentOp = visibleOperators.find((o) => o.id === selectedOpId) || visibleOperators[0];
+  const currentOp = visibleOperators.find((o) => o.id === selectedOpId);
 
 
 
@@ -378,9 +377,6 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
       <div
         className={`page-heading recharge-heading`}
       >
-            {onLanguageChange && <div className="task-language" role="group" aria-label={t.uiTaskLanguage}>
-              {(['en', 'ta'] as const).map(lang => <button key={lang} type="button" lang={lang} aria-pressed={currentLang === lang} onClick={() => onLanguageChange(lang)}>{lang === 'en' ? 'English' : 'தமிழ்'}</button>)}
-            </div>}
         <div className="recharge-heading-copy relative z-10 max-w-3xl space-y-3.5">
           <div className="recharge-title-row">
           <h1 className={`text-2xl font-bold tracking-tight leading-tight ${currentTheme.fontHeadingClass} ${currentTheme.heroTitleColor}`}>
@@ -389,10 +385,10 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
 
           </div>
 
-          {repeatMatches && previousRecharge && <div className="recharge-repeat-summary">
-            <strong>{currentOp?.name || previousRecharge.operatorName}</strong>
-            <span>{say('Customer ID', 'வாடிக்கையாளர் எண்')} •••• {previousRecharge.smartCardNumber.slice(-4)}</span>
-            <span>{say('Last recharge', 'கடைசி ரீசார்ஜ்')} {formatPrice(previousRecharge.amount, currentLang)}</span>
+          {prefilledConnection && <div className="recharge-repeat-summary">
+            <strong>{currentOp?.name || getOperatorTheme(selectedOpId).name}</strong>
+            <span>{say('Customer ID', 'வாடிக்கையாளர் எண்')} •••• {smartCardNumber.slice(-4)}</span>
+            {repeatMatches && previousRecharge && <span>{say('Last recharge', 'கடைசி ரீசார்ஜ்')} {formatPrice(previousRecharge.amount, currentLang)}</span>}
           </div>}
         </div>
 
@@ -405,8 +401,8 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
       {/* Main Recharge Form Box */}
       <div className={`recharge-workbench`}>
 
-        <ConnectionFields className="recharge-connection-fields" id={previousRecharge ? 'repeat-recharge-connection' : undefined}>
-        {previousRecharge && <summary>{say('View or edit connection details', 'இணைப்பு விவரங்களைப் பார்க்கவும் அல்லது மாற்றவும்')}</summary>}
+        <ConnectionFields className="recharge-connection-fields" id={prefilledConnection ? 'recharge-connection-details' : undefined}>
+        {prefilledConnection && <summary>{say('Change connection details', 'இணைப்பு விவரங்களை மாற்றவும்')}</summary>}
         {/* Step 1: Select Operator */}
         <section className="recharge-operator">
           <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
@@ -551,7 +547,7 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
 
         <section className="recharge-plans recharge-simple-box" aria-labelledby="choose-recharge-title">
           <h2 id="choose-recharge-title" className="text-base font-bold flex items-center gap-2">
-            {!repeatMatches && <span className="recharge-step-number">3</span>}
+            {!prefilledConnection && <span className="recharge-step-number">3</span>}
             <span>{say('Choose your recharge', 'ரீசார்ஜைத் தேர்ந்தெடுக்கவும்')}</span>
           </h2>
           {showOptions ? <div className="recharge-repeat-options">
@@ -677,11 +673,11 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
             id="proceed-to-pay-btn"
             type="button"
             onClick={handlePayClick}
-            disabled={currentOp?.isEnabled === false || !canProceed || lookupBlocked}
+            disabled={!currentOp || currentOp.isEnabled === false || !canProceed || lookupBlocked}
             className={`w-full sm:w-auto px-10 py-3.5 font-bold text-sm transition-colors flex items-center justify-center gap-2 ${
               currentOp?.isEnabled === false
                 ? 'bg-error-soft text-error  border border-rule cursor-not-allowed'
-                : !canProceed || lookupBlocked
+                : !currentOp || !canProceed || lookupBlocked
                   ? 'bg-ink text-muted border border-rule-strong cursor-not-allowed'
                 : ` active:scale-[0.99] ${currentTheme.ctaButtonClass}`
             }`}

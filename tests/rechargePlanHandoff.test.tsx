@@ -32,6 +32,8 @@ it('switches from HD to SD in the compact selector and uses an available duratio
   let tree = settle('');
   expect(tree.some(node => node.props.id === 'recommended-packs-tab' || node.props.id === 'change-plan-tab')).toBe(false);
   const types = tree.find(node => node.props.className === 'recharge-simple-types');
+  expect(tree.some(node => node.props.id === 'recharge-validity')).toBe(true);
+  expect(tree.some(node => node.type === Select)).toBe(true);
   nodes(types).find(node => node.type === 'button' && node.props.children === 'SD').props.onClick();
   tree = settle('');
   expect(nodes(tree.find(node => node.props.id === 'recharge-validity')).find(node => node.props['data-duration'] === 1).props['aria-pressed']).toBe(true);
@@ -93,6 +95,16 @@ it('shows four validity boxes, disables unavailable durations, and changes the s
   choices.find(node => node.props['data-duration'] === 3).props.onClick();
   tree = settle(''); tree.find(node => node.props.id === 'proceed-to-pay-btn').props.onClick();
   expect(f.pay.mock.calls[0][0]).toMatchObject({ id: 'chosen-hd', duration_months: 3 });
+});
+
+it('starts with a collapsed connection editor for a saved box and keeps account lookup mounted', async () => {
+  settle(''); await new Promise(resolve => setTimeout(resolve, 0));
+  const tree = settle('');
+  const fields = tree.find(node => node.type === 'details' && node.props.id === 'recharge-connection-details');
+  expect(fields).toBeDefined();
+  expect(fields.props.open).toBeUndefined();
+  expect(nodes(fields).some(node => node.type === CustomerDthLookup)).toBe(true);
+  expect(tree.some(node => node.props.className === 'task-language')).toBe(false);
 });
 it('uses a viewport-constrained dropdown and preserves the selected pack at checkout', async () => {
   settle('default'); await new Promise(resolve => setTimeout(resolve, 0));

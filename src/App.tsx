@@ -568,7 +568,6 @@ export function MainApp() {
                 key={`${user?.uid || 'guest'}:${location.key}`}
                 onOpenAuth={() => setIsAuthOpen(true)}
                 currentLang={currentLang}
-                onLanguageChange={handleLanguageChange}
                 user={user}
                 onInitiatePayment={handleInitiatePayment}
                 requestCustomTopUp={requestCustomTopUp}
