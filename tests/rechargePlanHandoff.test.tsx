@@ -209,6 +209,25 @@ it('prefills the exact previous custom recharge amount for review', async () => 
   expect(f.pay.mock.calls[0][0]).toMatchObject({ price: 345 });
 });
 
+it('shows an invalid previous top-up as history and leaves the new amount empty', async () => {
+  const custom = { ...previous, packId: 'custom', amount: 10 };
+  settle('', custom);
+  await new Promise(resolve => setTimeout(resolve, 0));
+  f.catalog(repeatPlans);
+  let tree = settle('', custom);
+  const amount = tree.find(node => node.props.id === 'custom-amount-input');
+  expect(amount.props.value).toBe('');
+  expect(tree.some(node => React.Children.toArray(node.props.children).includes('Rs. 10'))).toBe(true);
+  expect(tree.some(node => typeof node.props.children === 'string' && node.props.children.includes('₹50 minimum'))).toBe(true);
+  expect(tree.some(node => node.props.children === 'Recommended')).toBe(true);
+  expect(tree.find(node => node.props.id === 'proceed-to-pay-btn').props.disabled).toBe(true);
+  amount.props.onChange({ target: { value: '50' } });
+  tree = settle('', custom);
+  expect(tree.find(node => node.props.id === 'proceed-to-pay-btn').props.disabled).toBe(false);
+  tree.find(node => node.props.id === 'proceed-to-pay-btn').props.onClick();
+  expect(f.pay.mock.calls[0][0]).toMatchObject({ price: 50 });
+});
+
 it('holds the custom amount and recommendations together until catalog and prices are ready', async () => {
   const custom = { ...previous, packId: 'custom', amount: 345 };
   f.rewardsReady = false;

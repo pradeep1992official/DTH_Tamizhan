@@ -108,7 +108,9 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
   const [customSelectedPlan, setCustomSelectedPlan] = useState<PlanCatalogItem | null>(null);
 
   // Custom amount support
-  const previousCustomAmount = previousRecharge && isCustomRecharge(previousRecharge) ? String(previousRecharge.amount) : '';
+  const previousCustom = previousRecharge && isCustomRecharge(previousRecharge);
+  const validPreviousAmount = previousCustom ? parseTopUpAmount(previousRecharge.amount) : null;
+  const previousCustomAmount = validPreviousAmount === null ? '' : String(validPreviousAmount);
   const [customAmount, setCustomAmount] = useState(previousCustomAmount);
   const [amountTouched, setAmountTouched] = useState(false);
   const amountError = validateTopUpAmount(customAmount, currentLang);
@@ -116,7 +118,7 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
   const showAmountError = amountTouched && !!amountError;
   const [saveConnection, setSaveConnection] = useState(true);
   const [browseAllPacks, setBrowseAllPacks] = useState(false);
-  const [repeatSelection, setRepeatSelection] = useState<string | null>(previousCustomAmount ? 'custom' : null);
+  const [repeatSelection, setRepeatSelection] = useState<string | null>(previousCustom ? 'custom' : null);
   const [dismissedPlanId, setDismissedPlanId] = useState<string | null>(null);
   const [prefillReady, setPrefillReady] = useState(!prefilledConnection);
   const initialPlanId = requestedPlanId === dismissedPlanId ? null : requestedPlanId;
@@ -570,6 +572,12 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
             <p role="status">{say('Loading recharge options…', 'ரீசார்ஜ் விருப்பங்கள் ஏற்றப்படுகின்றன…')}</p>
           </div> : <>
           {showOptions ? <div className="recharge-repeat-options">
+            {previousCustom && validPreviousAmount === null && <p className="text-sm text-muted">{previousRecharge.amount < TOP_UP_LIMITS.min
+              ? say(
+                `Your previous amount is below the current ${cardPrice.format(TOP_UP_LIMITS.min)} minimum. Choose a pack or enter a new amount.`,
+                `உங்கள் முந்தைய தொகை தற்போதைய குறைந்தபட்சமான ${cardPrice.format(TOP_UP_LIMITS.min)}-ஐ விடக் குறைவு. ஒரு பேக்கைத் தேர்ந்தெடுக்கவும் அல்லது புதிய தொகையை உள்ளிடவும்.`,
+              )
+              : validateTopUpAmount(previousRecharge.amount, currentLang)}</p>}
             {suggestions?.unavailable && <p role="status">{suggestions.options.length
               ? say('Your previous pack is no longer available. Here are similar packs you can choose from.', 'உங்கள் முந்தைய பேக் இப்போது கிடைக்கவில்லை. இதே போன்ற பேக்குகளைத் தேர்வு செய்யலாம்.')
               : say('Your previous pack is no longer available.', 'உங்கள் முந்தைய பேக் இப்போது கிடைக்கவில்லை.')}</p>}

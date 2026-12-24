@@ -1,6 +1,7 @@
 import type { PlanCatalogItem, RechargeOrder } from '../types';
 import { getPackDuration } from './connectionExpiry';
 import { rechargeDiscountPaise, type RewardsSettings } from './rewards';
+import { parseTopUpAmount } from './topUpAmount';
 
 export type PreviousRecharge = Pick<RechargeOrder,
   'orderId' | 'user_id' | 'operator' | 'operatorName' | 'smartCardNumber' | 'amount' | 'packId' | 'packName' | 'packValidity' | 'createdAt'>;
@@ -23,7 +24,7 @@ export function rechargeRecommendations(plans: PlanCatalogItem[], previous: Prev
   const exact = custom ? undefined : available.find(plan => recordedId
     ? plan.id === previous.packId
     : plan.duration_months === duration && normalizeName(plan.plan_name) === previousName);
-  const previousMonthly = previous.amount / (duration || 1);
+  const previousMonthly = custom ? parseTopUpAmount(previous.amount) : previous.amount / (duration || 1);
   const quality = previousName.match(/\b(hd|sd)\b/)?.[1]?.toUpperCase();
   const related = (plan: PlanCatalogItem) => {
     const name = normalizeName(plan.plan_name);
@@ -32,7 +33,9 @@ export function rechargeRecommendations(plans: PlanCatalogItem[], previous: Prev
   const closest = (candidates: PlanCatalogItem[]) => [...candidates].sort((left, right) =>
     Number(related(right)) - Number(related(left)) ||
     Number(right.pack_type === quality) - Number(left.pack_type === quality) ||
-    Math.abs(monthlyPrice(left) - previousMonthly) - Math.abs(monthlyPrice(right) - previousMonthly) ||
+    (previousMonthly === null
+      ? Number(right.is_recommended) - Number(left.is_recommended) || monthlyPrice(left) - monthlyPrice(right)
+      : Math.abs(monthlyPrice(left) - previousMonthly) - Math.abs(monthlyPrice(right) - previousMonthly)) ||
     Number(right.is_recommended) - Number(left.is_recommended) ||
     left.id.localeCompare(right.id))[0];
   const monthlyPlans = available.filter(plan => plan.duration_months === 1);
