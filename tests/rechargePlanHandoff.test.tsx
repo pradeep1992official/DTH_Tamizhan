@@ -1,7 +1,7 @@
 import React from 'react';
 vi.mock('../src/lib/useRewards', async () => { const { defaultRewardsSettings } = await import('../src/lib/rewards'); return { useRewardsSettings: () => ({ settings: defaultRewardsSettings, ready: f.rewardsReady }) }; });
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-const f=vi.hoisted(()=>({states:[] as any[],refs:[] as any[],effects:[] as any[],pending:[] as any[],i:0,r:0,e:0,catalog:null as any,pay:vi.fn(),rewardsReady:true,savedConnections:[] as any[]}));
+const f=vi.hoisted(()=>({states:[] as any[],refs:[] as any[],effects:[] as any[],pending:[] as any[],i:0,r:0,e:0,catalog:null as any,pay:vi.fn(),rewardsReady:true,savedConnections:[] as any[],quickRecharge:false}));
 vi.mock('react',async original=>({...await original<any>(),useState:(initial:any)=>{const i=f.i++;if(!(i in f.states))f.states[i]=typeof initial==='function'?initial():initial;return[f.states[i],(v:any)=>f.states[i]=typeof v==='function'?v(f.states[i]):v]},useRef:(initial:any)=>f.refs[f.r++]||={current:initial},useEffect:(fn:any,deps:any[])=>{const i=f.e++;if(!f.effects[i]||deps.some((d,j)=>!Object.is(d,f.effects[i][j]))){f.effects[i]=deps;f.pending.push(fn)}}}));
 vi.mock('../src/lib/planCatalogService',async original=>({...await original<any>(),PlanCatalogService:{subscribeToPlans:(callback:any)=>{f.catalog=callback;return()=>{}},getRecommendedPlan:(plans:any[],operator:string,type:string,duration:number)=>plans.find(p=>p.operator===operator&&p.pack_type===type&&p.duration_months===duration)}}));
 import {RechargeFlow} from '../src/components/RechargeFlow';
@@ -15,9 +15,9 @@ const prefillFixture = { operator: 'tata_play', smartCardNumber: '1234567890' } 
 const base={operator:'tata_play',amount:300,plan_name:'Test pack',channel_list:[],genre_tags:['tamil'],channel_count:50,hd_channel_count:10};
 const plans=[{...base,id:'default',pack_type:'HD',duration_months:6},{...base,id:'chosen-sd',plan_name:'Chosen SD pack',pack_type:'SD',duration_months:1},{...base,id:'chosen-hd',plan_name:'Chosen HD pack',pack_type:'HD',duration_months:3}];
 const nodes=(t:any):any[]=>Array.isArray(t)?t.flatMap(nodes):React.isValidElement(t)?[t,...nodes((t.props as any).children)]:[];
-function draw(id:string, previousRecharge?: PreviousRecharge){f.i=0;f.r=0;f.e=0;return nodes(RechargeFlow({currentLang:'en',user:{uid:'owner'} as any,savedConnections:f.savedConnections,initialPlanId:id,prefillConnection:prefillFixture,previousRecharge,selectedOpId:'tata_play',onSelectOpId:()=>{},onInitiatePayment:f.pay,currentTheme:getOperatorTheme('tata_play')}))}
+function draw(id:string, previousRecharge?: PreviousRecharge){f.i=0;f.r=0;f.e=0;return nodes(RechargeFlow({currentLang:'en',user:{uid:'owner'} as any,savedConnections:f.savedConnections,initialPlanId:id,prefillConnection:prefillFixture,previousRecharge,quickRecharge:f.quickRecharge,selectedOpId:'tata_play',onSelectOpId:()=>{},onInitiatePayment:f.pay,currentTheme:getOperatorTheme('tata_play')}))}
 function settle(id:string, previousRecharge?: PreviousRecharge){let tree=draw(id, previousRecharge);for(let n=0;n<6&&f.pending.length;n++){for(const fn of f.pending.splice(0))fn();tree=draw(id, previousRecharge)}return tree}
-beforeEach(()=>{f.states=[];f.refs=[];f.effects=[];f.pending=[];f.rewardsReady=true;f.savedConnections=[];vi.clearAllMocks();vi.stubGlobal('window',{addEventListener:()=>{},removeEventListener:()=>{}});vi.stubGlobal('fetch',vi.fn(async()=>({json:async()=>({success:true,operators:[{id:'tata_play',name:'Tata Play',isEnabled:true}]})})));});
+beforeEach(()=>{f.states=[];f.refs=[];f.effects=[];f.pending=[];f.rewardsReady=true;f.savedConnections=[];f.quickRecharge=false;vi.clearAllMocks();vi.stubGlobal('window',{addEventListener:()=>{},removeEventListener:()=>{}});vi.stubGlobal('fetch',vi.fn(async()=>({json:async()=>({success:true,operators:[{id:'tata_play',name:'Tata Play',isEnabled:true}]})})));});
 afterEach(()=>vi.unstubAllGlobals());
 it.each(['chosen-sd','chosen-hd'])('restores %s after async catalogue arrival and pays for that exact plan',async id=>{settle(id);await new Promise(resolve=>setTimeout(resolve,0));f.catalog(plans);const tree=settle(id);const button=tree.find(n=>n.props.id==='proceed-to-pay-btn');expect(button.props.disabled).toBe(false);button.props.onClick();expect(f.pay.mock.calls[0][0]).toMatchObject({id,price:300,duration_months:id==='chosen-sd'?1:3});expect(f.pay.mock.calls[0][3]).toBe('1234567890')});
 it('does not substitute the default plan when the requested plan is missing',()=>{settle('removed-plan');f.catalog(plans);const tree=settle('removed-plan');expect(tree.find(n=>n.props.id==='proceed-to-pay-btn').props.disabled).toBe(true);expect(f.pay).not.toHaveBeenCalled()});
@@ -166,6 +166,61 @@ it('omits unverified discount prices and uses catalog pricing when discounts are
   expect(noDiscounts.options.at(-1)).toMatchObject({ payable: 2791, savings: 557 });
   const costlySixMonths = { ...repeatPlans[2], amount: 1800 };
   expect(rechargeRecommendations([repeatPlans[0], costlySixMonths], previous, defaultRewardsSettings).recommendedId).toBe('pack-1');
+});
+
+it('opens a saved connection with highlighted cards and leaves selection to the customer', async () => {
+  f.quickRecharge = true;
+  settle('');
+  await new Promise(resolve => setTimeout(resolve, 0));
+  f.catalog(repeatPlans);
+  let tree = settle('');
+  expect(tree.some(node => node.props.className === 'recharge-simple-types')).toBe(false);
+  const cards = tree.filter(node => node.props.className === 'recharge-repeat-option');
+  expect(cards[2].props['data-recommended']).toBe('true');
+  expect(tree.filter(node => node.props.name === 'repeat-recharge-plan').every(node => !node.props.checked)).toBe(true);
+  expect(tree.some(node => node.props.className === 'recharge-payment-actions is-pinned')).toBe(false);
+  expect(tree.find(node => node.props.id === 'proceed-to-pay-btn').props.disabled).toBe(true);
+  tree.find(node => node.type === 'button' && React.Children.toArray(node.props.children).includes('Browse all packs')).props.onClick();
+  tree = settle('');
+  expect(tree.some(node => node.props.className === 'recharge-simple-types')).toBe(true);
+  tree.find(node => node.type === 'button' && node.props.children === 'Back to recommended packs').props.onClick();
+  tree = settle('');
+  tree.filter(node => node.props.name === 'repeat-recharge-plan')[2].props.onChange();
+  tree = settle('');
+  const summary = tree.find(node => node.props.className === 'recharge-payment-actions is-pinned');
+  expect(nodes(summary).find(node => node.props.id === 'total-payable').props.children.props.children).toContain('1,366');
+  expect(nodes(summary).filter(node => node.props.id === 'proceed-to-pay-btn')).toHaveLength(1);
+  tree.find(node => node.props.id === 'proceed-to-pay-btn').props.onClick();
+  expect(f.pay.mock.calls[0][0]).toMatchObject({ id: 'pack-6', duration_months: 6, price: 1396 });
+  expect(f.pay.mock.calls[0].slice(3)).toEqual(['1234567890', false]);
+});
+
+it('prefers the saved pack family when there is no previous transaction', () => {
+  const cheaper = { ...repeatPlans[0], id: 'other', plan_family: 'other', plan_name: 'Other SD', amount: 100, is_recommended: true };
+  const offer = rechargeRecommendations([cheaper, ...repeatPlans], undefined, defaultRewardsSettings, 'Family SD');
+  expect(offer.options.map(({ plan }) => plan.id)).toEqual(['pack-1', 'pack-3', 'pack-6', 'pack-12']);
+});
+
+it('offers longer HD packs beside a monthly-only option and requires a new pack choice', async () => {
+  f.quickRecharge = true;
+  settle('');
+  await new Promise(resolve => setTimeout(resolve, 0));
+  f.catalog([repeatPlans[0], { ...plans[0], plan_family: 'another-hd-pack' }]);
+  let tree = settle('');
+  expect(tree.filter(node => node.props.name === 'repeat-recharge-plan')).toHaveLength(1);
+  tree.find(node => node.props.className === 'recharge-hd-discovery').props.onClick();
+  tree = settle('');
+  expect(tree.filter(node => node.props['data-duration']).map(node => node.props['data-duration'])).toEqual([6]);
+  const pack = tree.find(node => node.type === Select);
+  expect(pack.props.value).toBe('');
+  expect(pack.props.disabled).toBe(false);
+  expect(tree.find(node => node.props.id === 'proceed-to-pay-btn').props.disabled).toBe(true);
+  pack.props.onValueChange('default');
+  tree = settle('');
+  expect(tree.find(node => node.props.id === 'proceed-to-pay-btn').props.disabled).toBe(false);
+  expect(f.pay).not.toHaveBeenCalled();
+  tree.find(node => node.type === 'button' && node.props.children === 'Back to recommended packs').props.onClick();
+  expect(settle('').filter(node => node.props.name === 'repeat-recharge-plan')).toHaveLength(1);
 });
 
 it('preselects the previous pack and lets the customer switch to the recommendation before review', async () => {

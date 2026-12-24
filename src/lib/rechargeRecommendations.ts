@@ -15,16 +15,16 @@ const monthlyPrice = (plan: PlanCatalogItem) => plan.amount / plan.duration_mont
 export const isCustomRecharge = (previous: PreviousRecharge) =>
   previous.packId === 'custom' || /\bcustom\b|own amount|விருப்பத் தொகை/i.test(previous.packName);
 
-export function rechargeRecommendations(plans: PlanCatalogItem[], previous: PreviousRecharge, rewards: RewardsSettings | null) {
+export function rechargeRecommendations(plans: PlanCatalogItem[], previous: PreviousRecharge | undefined, rewards: RewardsSettings | null, preferredPackName = '') {
   const available = plans.filter(plan => Number.isFinite(plan.amount) && plan.amount > 0);
-  const custom = isCustomRecharge(previous);
-  const duration = custom ? 1 : getPackDuration(previous.packValidity || '') || getPackDuration(previous.packName || '');
-  const previousName = normalizeName(previous.packName || '');
-  const recordedId = previous.packId && previous.packId !== 'legacy-unavailable';
-  const exact = custom ? undefined : available.find(plan => recordedId
+  const custom = previous && isCustomRecharge(previous);
+  const duration = custom ? 1 : getPackDuration(previous?.packValidity || '') || getPackDuration(previous?.packName || '');
+  const previousName = normalizeName(previous?.packName || preferredPackName);
+  const recordedId = previous?.packId && previous.packId !== 'legacy-unavailable';
+  const exact = !previous || custom ? undefined : available.find(plan => recordedId
     ? plan.id === previous.packId
     : plan.duration_months === duration && normalizeName(plan.plan_name) === previousName);
-  const previousMonthly = custom ? parseTopUpAmount(previous.amount) : previous.amount / (duration || 1);
+  const previousMonthly = !previous ? null : custom ? parseTopUpAmount(previous.amount) : previous.amount / (duration || 1);
   const quality = previousName.match(/\b(hd|sd)\b/)?.[1]?.toUpperCase();
   const related = (plan: PlanCatalogItem) => {
     const name = normalizeName(plan.plan_name);
@@ -39,7 +39,9 @@ export function rechargeRecommendations(plans: PlanCatalogItem[], previous: Prev
     Number(right.is_recommended) - Number(left.is_recommended) ||
     left.id.localeCompare(right.id))[0];
   const monthlyPlans = available.filter(plan => plan.duration_months === 1);
-  const anchor = exact || closest(custom && monthlyPlans.length ? monthlyPlans : available);
+  const namedOptions = !previous && available.filter(related);
+  const anchor = exact || closest(namedOptions && namedOptions.length ? namedOptions :
+    ((!previous || custom) && monthlyPlans.length ? monthlyPlans : available));
   const unavailable = !custom && Boolean(recordedId || duration) && !exact &&
     !available.some(plan => !recordedId && plan.duration_months === duration && related(plan));
   const family = anchor ? available.filter(plan => planFamily(plan) === planFamily(anchor)) : [];

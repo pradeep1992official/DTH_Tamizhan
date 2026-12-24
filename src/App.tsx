@@ -230,7 +230,7 @@ export function MainApp() {
 
   const [lastCompletedOrder, setLastCompletedOrder] = useState<RechargeOrder | null>(null);
   const rechargeEntry = location.state?.rechargeEntry as {
-    uid: string | null; connection: Pick<DthConnection, 'operator' | 'smartCardNumber'>; quickRecharge?: boolean;
+    uid: string | null; connection: Pick<DthConnection, 'operator' | 'smartCardNumber' | 'packName'>; quickRecharge?: boolean;
   } | undefined;
   const prefillConn = rechargeEntry && rechargeEntry.uid === (user?.uid ?? null) ? rechargeEntry.connection : null;
   const repeatOrder = location.state?.previousRecharge as PreviousRecharge | undefined;
@@ -401,7 +401,7 @@ export function MainApp() {
     if (!user || conn.user_id !== user.uid) return;
     handleSelectOpId(conn.operator);
     navigate('/recharge', { state: { rechargeEntry: {
-      uid: user.uid, quickRecharge: true, connection: { operator: conn.operator, smartCardNumber: conn.smartCardNumber },
+      uid: user.uid, quickRecharge: true, connection: { operator: conn.operator, smartCardNumber: conn.smartCardNumber, packName: conn.packName },
     } } });
   };
 

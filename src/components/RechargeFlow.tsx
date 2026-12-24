@@ -17,6 +17,7 @@ import {
   CheckCircle2,
   AlertCircle,
   CreditCard,
+  SquaresFour,
 } from '../lib/icons';
 import {
   DthOperator,
@@ -41,7 +42,7 @@ interface RechargeFlowProps {
   savedConnections?: readonly DthConnection[];
   onOpenAuth?: () => void;
   onInitiatePayment: (plan: DthPlan | { name: string; price: number; validityDays: number; pack_type?: string; duration_months?: number }, subscriber: SubscriberDetails | null, operator: DthOperator, smartCard: string, saveBox: boolean) => void;
-  prefillConnection?: Pick<DthConnection, 'operator' | 'smartCardNumber'> | null;
+  prefillConnection?: Pick<DthConnection, 'operator' | 'smartCardNumber' | 'packName'> | null;
   previousRecharge?: PreviousRecharge;
   initialPlanId?: string | null;
   requestCustomTopUp?: boolean;
@@ -99,7 +100,7 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
   const [catalogError, setCatalogError] = useState<string | null>(null);
   const [planTab, setPlanTab] = useState<'recommended' | 'change_plan'>('recommended');
   // Default view state: 6 Months default selection
-  const [hdDuration, setHdDuration] = useState<1 | 3 | 6 | 12>(quickRecharge ? 1 : 6);
+  const [hdDuration, setHdDuration] = useState<1 | 3 | 6 | 12>(6);
   const [sdDuration, setSdDuration] = useState<1 | 3 | 6 | 12>(6);
   const [selectedPackType, setSelectedPackType] = useState<'HD' | 'SD' | 'CUSTOM'>(requestCustomTopUp ? 'CUSTOM' : 'HD');
   useEffect(() => { if (requestCustomTopUp) { setPlanTab('recommended'); setSelectedPackType('CUSTOM'); } }, [requestCustomTopUp]);
@@ -117,7 +118,8 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
   const validCustomAmount = parseTopUpAmount(customAmount);
   const showAmountError = amountTouched && !!amountError;
   const [saveConnection, setSaveConnection] = useState(true);
-  const [browseAllPacks, setBrowseAllPacks] = useState(false);
+  const [packBrowser, setPackBrowser] = useState<'all' | 'longer-hd' | null>(null);
+  const rechargeHeading = useRef<HTMLHeadingElement>(null);
   const [repeatSelection, setRepeatSelection] = useState<string | null>(previousCustom ? 'custom' : null);
   const [dismissedPlanId, setDismissedPlanId] = useState<string | null>(null);
   const [prefillReady, setPrefillReady] = useState(!prefilledConnection);
@@ -132,8 +134,7 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
     setCustomAmount(previousRecharge && isSameDthOperatorGroup(previousRecharge.operator, selectedOpId) ? previousCustomAmount : '');
     setAmountTouched(false);
     setPlanTab('recommended'); setSelectedPackType(requestCustomTopUp ? 'CUSTOM' : 'HD');
-    if (quickRecharge) setHdDuration(1);
-  }, [selectedOpId, quickRecharge]);
+  }, [selectedOpId]);
 
 
   const visibleOperators = operators;
@@ -272,10 +273,6 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
   }
   useEffect(() => {
     if (isCatalogLoading || initialPlanId || requestCustomTopUp) return;
-    if (quickRecharge && selectedPackType === 'HD' && hdDuration === 1 && !hasDurationPlan('HD', 1)) {
-      selectType('CUSTOM');
-      return;
-    }
     if (selectedPackType === 'HD' && !hasHDOptions && hasSDOptions) { selectType('SD'); return; }
     if (selectedPackType === 'HD' || selectedPackType === 'SD') {
       const duration = selectedPackType === 'HD' ? hdDuration : sdDuration;
@@ -287,23 +284,38 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
   const matchesConnection = (connection: Pick<DthConnection, 'operator' | 'smartCardNumber'>) =>
     isSameDthOperatorGroup(connection.operator, selectedOpId) &&
     normalizeSubscriberId(connection.smartCardNumber) === normalizeSubscriberId(smartCardNumber);
-  const alreadySaved = (quickRecharge && prefillConnection && matchesConnection(prefillConnection)) ||
+  const quickMatch = quickRecharge && prefillConnection && matchesConnection(prefillConnection);
+  const alreadySaved = quickMatch ||
     savedConnections.some(connection => connection.user_id === user?.uid && matchesConnection(connection));
   const canSaveConnection = !!user && !alreadySaved;
   const repeatMatches = previousRecharge && matchesConnection(previousRecharge);
-  const showOptions = Boolean(repeatMatches && !browseAllPacks);
+  const hasGuidedOptions = Boolean(repeatMatches || quickMatch);
+  const showOptions = hasGuidedOptions && !packBrowser;
+  const browsingLongerHd = hasGuidedOptions && packBrowser === 'longer-hd';
   const { settings: rewardsSettings, ready: rewardsReady, failed: rewardsFailed } = useRewardsSettings();
-  const suggestions = showOptions && previousRecharge && !isCatalogLoading && !catalogError
+  const suggestions = showOptions && !isCatalogLoading && !catalogError
     ? rechargeRecommendations(catalogPlans.filter(plan => isSameDthOperatorGroup(plan.operator, selectedOpId)),
-      previousRecharge, rewardsReady ? rewardsSettings : null)
+      previousRecharge, rewardsReady ? rewardsSettings : null, prefillConnection?.packName)
     : null;
   const hasUnpricedOptions = suggestions?.options.some(option => option.payable === null);
-  const loadingRecommendations = Boolean((previousRecharge && !prefillReady) ||
+  const longerHdDuration = ([6, 12, 3] as const).find(duration => hasDurationPlan('HD', duration));
+  const offerLongerHd = longerHdDuration && suggestions?.options.length === 1 &&
+    suggestions.options[0].plan.duration_months === 1;
+  function openLongerHd() {
+    if (!longerHdDuration) return;
+    setSelectedPackType('HD');
+    setHdDuration(longerHdDuration);
+    setPlanTab('change_plan');
+    setCustomSelectedPlan(null);
+    setPackBrowser('longer-hd');
+    rechargeHeading.current?.focus();
+  }
+  const loadingRecommendations = Boolean(((previousRecharge || quickRecharge) && !prefillReady) ||
     (showOptions && (isCatalogLoading || (hasUnpricedOptions && !rewardsReady && !rewardsFailed))));
   const selectedOption = suggestions?.options.find(({ plan }) =>
-    plan.id === (repeatSelection || suggestions.previousPlanId || suggestions.recommendedId));
+    plan.id === (repeatSelection || (repeatMatches ? suggestions.previousPlanId || suggestions.recommendedId : undefined)));
   const customMode = showOptions ? repeatSelection === 'custom' || noCatalog : effectivePackType === 'CUSTOM';
-  const activePlan = showOptions ? (customMode ? null : selectedOption?.plan || null) : planTab === 'recommended'
+  const activePlan = showOptions ? (customMode ? null : selectedOption?.plan || null) : planTab === 'recommended' && !browsingLongerHd
     ? (effectivePackType === 'HD' ? (recHDPlan || null) : effectivePackType === 'SD' ? (recSDPlan || null) : null)
     : (customSelectedPlan && isSameDthOperatorGroup(customSelectedPlan.operator, selectedOpId)
       ? operatorCatalog.find(plan => plan.id === customSelectedPlan.id) || null
@@ -315,6 +327,7 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
     ? (validCustomAmount ?? NaN)
     : showOptions ? selectedOption?.payable ?? NaN : (activePlan?.amount ?? 0) - instantDiscount;
   const canProceed = customMode ? validCustomAmount !== null : activePlan !== null && Number.isFinite(payablePrice);
+  const pinPackCheckout = showOptions && !customMode && canProceed && !!currentOp && currentOp.isEnabled !== false;
   const cardPrice = new Intl.NumberFormat(currentLang === 'ta' ? 'ta-IN' : 'en-IN', {
     style: 'currency', currency: 'INR', minimumFractionDigits: 0, maximumFractionDigits: 2,
   });
@@ -398,7 +411,8 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
         <div className="recharge-heading-copy relative z-10 max-w-3xl space-y-3.5">
           <div className="recharge-title-row">
           <h1 className={`text-2xl font-bold tracking-tight leading-tight ${currentTheme.fontHeadingClass} ${currentTheme.heroTitleColor}`}>
-            {repeatMatches ? say('Recharge again', 'மீண்டும் ரீசார்ஜ் செய்யவும்') : t.heroHeading}
+            {repeatMatches ? say('Recharge again', 'மீண்டும் ரீசார்ஜ் செய்யவும்')
+              : quickMatch ? say('Recharge your connection', 'உங்கள் இணைப்பை ரீசார்ஜ் செய்யவும்') : t.heroHeading}
           </h1>
 
           </div>
@@ -564,9 +578,9 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
         </ConnectionFields>
 
         <section className="recharge-plans recharge-simple-box" aria-labelledby="choose-recharge-title">
-          <h2 id="choose-recharge-title" className="text-base font-bold flex items-center gap-2">
+          <h2 id="choose-recharge-title" ref={rechargeHeading} tabIndex={-1} className="text-base font-bold flex items-center gap-2">
             {!prefilledConnection && <span className="recharge-step-number">3</span>}
-            <span>{say('Choose your recharge', 'ரீசார்ஜைத் தேர்ந்தெடுக்கவும்')}</span>
+            <span>{browsingLongerHd ? say('Longer-validity HD packs', 'நீண்ட கால HD பேக்குகள்') : say('Choose your recharge', 'ரீசார்ஜைத் தேர்ந்தெடுக்கவும்')}</span>
           </h2>
           {loadingRecommendations ? <div className="recharge-options-placeholder" aria-busy="true">
             <p role="status">{say('Loading recharge options…', 'ரீசார்ஜ் விருப்பங்கள் ஏற்றப்படுகின்றன…')}</p>
@@ -583,7 +597,8 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
               : say('Your previous pack is no longer available.', 'உங்கள் முந்தைய பேக் இப்போது கிடைக்கவில்லை.')}</p>}
             {!!suggestions?.options.length && <fieldset>
               <legend className="sr-only">{say('Choose your recharge', 'ரீசார்ஜைத் தேர்வு செய்யவும்')}</legend>
-              {suggestions.options.map(({ plan, payable, savings, bestValue }) => <label className="recharge-repeat-option" key={plan.id}>
+              {suggestions.options.map(({ plan, payable, savings, bestValue }) => <label className="recharge-repeat-option" key={plan.id}
+                data-recommended={!hasUnpricedOptions && suggestions.recommendedId === plan.id ? 'true' : undefined}>
                 {((!hasUnpricedOptions && suggestions.recommendedId === plan.id) || bestValue) && <span className="recharge-repeat-badges">
                   {!hasUnpricedOptions && suggestions.recommendedId === plan.id && <span className="recharge-recommended-pill">{t.recommendedBadge}</span>}
                   {bestValue && <span className="recharge-recommended-pill">{say('Best value', 'சிறந்த மதிப்பு')}</span>}
@@ -591,14 +606,14 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
                 <input type="radio" name="repeat-recharge-plan" checked={!customMode && activePlan?.id === plan.id} onChange={() => setRepeatSelection(plan.id)} />
                 <span className="recharge-repeat-duration">
                   <strong>{formatDuration(plan.duration_months, currentLang)}</strong>
-                  <small>{plan.plan_name}</small>
+                  <small>{currentLang === 'ta' ? plan.tamilName || plan.plan_name : plan.plan_name}</small>
                 </span>
                 <span className="recharge-repeat-price">
                   {payable === null ? <small>{rewardsFailed ? say('Price unavailable', 'விலை கிடைக்கவில்லை') : say('Checking price…', 'விலை சரிபார்க்கப்படுகிறது…')}</small>
                     : <strong>{cardPrice.format(payable)}</strong>}
                   {payable !== null && plan.duration_months > 1 && payable > 0 &&
                     <small>{cardPrice.format(monthlyEquivalent(payable, plan.duration_months))} {t.perMonth}</small>}
-                  {savings > 0 && <small>{say('Save', 'சேமிப்பு')} {cardPrice.format(savings)}</small>}
+                  {savings > 0 && <small className="recharge-repeat-savings">{say('Save', 'சேமிப்பு')} {cardPrice.format(savings)}</small>}
                 </span>
               </label>)}
             </fieldset>}
@@ -607,18 +622,26 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
                 `Savings are compared with renewing the same ${cardPrice.format(suggestions.monthlyBaseline)} monthly pack.`,
                 `அதே பேக்கை மாதந்தோறும் ${cardPrice.format(suggestions.monthlyBaseline)} செலுத்திப் புதுப்பிப்பதுடன் சேமிப்பு ஒப்பிடப்படுகிறது.`,
               )}</p>}
-            <div className="recharge-repeat-actions">
-              <button type="button" aria-expanded={customMode} aria-controls={customMode ? 'custom-recharge-card' : undefined} onClick={() => setRepeatSelection('custom')}>{say('Enter custom amount', 'விருப்பத் தொகையை உள்ளிடவும்')}</button>
-              {!noCatalog && <button type="button" onClick={() => { setBrowseAllPacks(true); setRepeatSelection(null); }}>{say('Browse all packs', 'அனைத்து பேக்குகளையும் பார்க்கவும்')}</button>}
+            {offerLongerHd && <button type="button" className="recharge-hd-discovery" onClick={openLongerHd}>
+              <SquaresFour size={21} aria-hidden="true" />
+              <span><strong>{say('Looking for more value?', 'கூடுதல் மதிப்பு வேண்டுமா?')}</strong>
+                <small>{say('Explore HD packs with longer validity.', 'நீண்ட கால HD பேக்குகளைப் பார்க்கவும்.')}</small></span>
+            </button>}
+            <div className="recharge-repeat-actions recharge-option-actions">
+              <button type="button" aria-expanded={customMode} aria-controls={customMode ? 'custom-recharge-card' : undefined} onClick={() => setRepeatSelection('custom')}><CreditCard size={17} aria-hidden="true" />{say('Enter custom amount', 'விருப்பத் தொகையை உள்ளிடவும்')}</button>
+              {!noCatalog && <button type="button" onClick={() => { setPackBrowser('all'); rechargeHeading.current?.focus(); }}><SquaresFour size={17} aria-hidden="true" />{say('Browse all packs', 'அனைத்து பேக்குகளையும் பார்க்கவும்')}</button>}
             </div>
-          </div> : <div className="recharge-simple-types" role="group" aria-label={currentLang === 'ta' ? 'பேக் வகை' : 'Pack type'}>
+          </div> : !browsingLongerHd && <div className="recharge-simple-types" role="group" aria-label={currentLang === 'ta' ? 'பேக் வகை' : 'Pack type'}>
             {(['HD', 'SD', 'CUSTOM'] as const).map(type => <button key={type} type="button" data-pack-type={type} aria-pressed={effectivePackType === type}
               disabled={type !== 'CUSTOM' && (isCatalogLoading || (type === 'HD' ? !hasHDOptions : !hasSDOptions))}
               onClick={() => selectType(type)}>
               {type === 'CUSTOM' ? (currentLang === 'ta' ? 'தொகையை உள்ளிடவும்' : 'Enter amount') : type}
             </button>)}
           </div>}
-          {repeatMatches && browseAllPacks && <div className="recharge-repeat-actions"><button type="button" onClick={() => setBrowseAllPacks(false)}>{say('Back to recharge options', 'ரீசார்ஜ் விருப்பங்களுக்குத் திரும்பவும்')}</button></div>}
+          {hasGuidedOptions && packBrowser && <div className="recharge-repeat-actions">
+            <button type="button" onClick={() => { setPackBrowser(null); rechargeHeading.current?.focus(); }}>{say('Back to recommended packs', 'பரிந்துரைத்த பேக்குகளுக்குத் திரும்பவும்')}</button>
+            {browsingLongerHd && <button type="button" onClick={() => { selectType('HD'); setPackBrowser('all'); rechargeHeading.current?.focus(); }}>{say('Browse all packs', 'அனைத்து பேக்குகளையும் பார்க்கவும்')}</button>}
+          </div>}
           {catalogError && <div role="alert" className="text-sm text-error">{localizeCustomerError(catalogError, currentLang)} <button type="button" className="underline" onClick={fetchCatalog}>{t.retryFetch}</button></div>}
           {isCatalogLoading && !customMode && <p role="status" className="text-sm text-muted">{currentLang === 'ta' ? 'பேக்குகள் ஏற்றப்படுகின்றன…' : 'Loading packs…'}</p>}
           <div className="recharge-simple-fields">
@@ -636,12 +659,13 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
             <div className="recharge-simple-field">
               <span id="recharge-validity-label" className="recharge-validity-label">{currentLang === 'ta' ? '\u0b9a\u0bc6\u0bb2\u0bcd\u0bb2\u0bc1\u0baa\u0b9f\u0bbf\u0b95\u0bcd \u0b95\u0bbe\u0bb2\u0bae\u0bcd' : 'Validity'}</span>
               <div id="recharge-validity" className="recharge-validity-options" role="group" aria-labelledby="recharge-validity-label">
-                {([1, 3, 6, 12] as const).filter(duration => hasDurationPlan(effectivePackType, duration)).map(duration => (
+                {([1, 3, 6, 12] as const).filter(duration =>
+                  (!browsingLongerHd || duration > 1) && hasDurationPlan(effectivePackType, duration)).map(duration => (
                   <button key={duration} type="button" data-duration={duration}
                     aria-label={formatDuration(duration, currentLang)}
                     aria-pressed={selectedDuration === duration}
                     onClick={() => {
-                      setPlanTab('recommended'); setCustomSelectedPlan(null);
+                      setPlanTab(browsingLongerHd ? 'change_plan' : 'recommended'); setCustomSelectedPlan(null);
                       if (effectivePackType === 'HD') setHdDuration(duration); else setSdDuration(duration);
                     }}>
                     <strong>{duration}</strong><span>{duration === 1 ? t.month : t.months}</span>
@@ -651,7 +675,7 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
             </div>
             {matchingPlans.length > 0 && <div className="recharge-simple-field">
               <div className="recharge-pack-label-row"><label htmlFor="recharge-pack">{currentLang === 'ta' ? 'பேக்' : 'Pack'}</label>{activePlan?.is_recommended && <span className="recharge-recommended-pill">{t.recommendedBadge}</span>}</div>
-              <Select disabled={matchingPlans.length === 1} value={activePlan?.id || ''} onValueChange={value => {
+              <Select disabled={matchingPlans.length === 1 && !!activePlan} value={activePlan?.id || ''} onValueChange={value => {
                 setCustomSelectedPlan(matchingPlans.find(plan => plan.id === value) || null); setPlanTab('change_plan');
               }}>
                 <SelectTrigger id="recharge-pack" className="recharge-pack-trigger">
@@ -669,17 +693,11 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
 
         {/* Primary Checkout CTA */}
         <div className="recharge-checkout recharge-simple-total">
-          <div>
+          {(canSaveConnection || (canProceed && instantDiscount > 0)) && <div>
             {canProceed && instantDiscount > 0 && <dl className="recharge-checkout-breakdown">
               <div><dt>{currentLang === 'ta' ? 'பேக் விலை' : 'Pack price'}</dt><dd>{formatPrice(activePlan!.amount, currentLang)}</dd></div>
               <div className="recharge-checkout-discount"><dt>{currentLang === 'ta' ? 'DTH Tamizhan தள்ளுபடி' : 'DTH Tamizhan Discount'}</dt><dd>−{formatPrice(instantDiscount, currentLang)}</dd></div>
             </dl>}
-            <div className="recharge-simple-amount-row">
-              <span className="text-sm text-muted">{t.totalPayable}</span>
-              <span id="total-payable" aria-live="polite" className="text-3xl font-bold tabular-nums tracking-tight" style={{ color: currentTheme.primaryColor }}>
-                <span key={`${payablePrice}-${canProceed}`}>{canProceed && Number.isFinite(payablePrice) && payablePrice > 0 ? formatPrice(payablePrice, currentLang) : '-'}</span>
-              </span>
-            </div>
         {/* Save Connection Checkbox for Logged In User */}
         {canSaveConnection && (
           <div className="checkout-save-connection">
@@ -698,11 +716,18 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
           </div>
         )}
 
-          </div>
+          </div>}
 
           {lookupBlocked && <p role="status" className="text-sm text-error">{lookupGuard?.mismatch
             ? (currentLang === 'ta' ? '\u0ba4\u0bca\u0b9f\u0bb0\u0bc1\u0bae\u0bcd \u0bae\u0bc1\u0ba9\u0bcd \u0baa\u0bca\u0bb0\u0bc1\u0ba8\u0bcd\u0ba4\u0bc1\u0bae\u0bcd \u0ba8\u0bbf\u0bb1\u0bc1\u0bb5\u0ba9\u0ba4\u0bcd\u0ba4\u0bbf\u0bb1\u0bcd\u0b95\u0bc1 \u0bae\u0bbe\u0bb1\u0bbf \u0b95\u0ba3\u0b95\u0bcd\u0b95\u0bc8\u0b9a\u0bcd \u0b9a\u0bb0\u0bbf\u0baa\u0bbe\u0bb0\u0bcd\u0b95\u0bcd\u0b95\u0bb5\u0bc1\u0bae\u0bcd.' : 'Switch to the matching operator and confirm the account details before continuing.')
             : (currentLang === 'ta' ? '\u0b95\u0ba3\u0b95\u0bcd\u0b95\u0bc1 \u0bb5\u0bbf\u0bb5\u0bb0\u0b99\u0bcd\u0b95\u0bb3\u0bcd \u0b9a\u0bb0\u0bbf\u0baa\u0bbe\u0bb0\u0bcd\u0b95\u0bcd\u0b95\u0baa\u0bcd\u0baa\u0b9f\u0bc1\u0b95\u0bbf\u0ba9\u0bcd\u0bb1\u0ba9...' : 'Checking account details...')}</p>}
+          <div className={`recharge-payment-actions${pinPackCheckout ? ' is-pinned' : ''}`}>
+          <div className="recharge-simple-amount-row">
+            <span className="text-sm text-muted">{t.totalPayable}</span>
+            <span id="total-payable" aria-live="polite" className="text-3xl font-bold tabular-nums tracking-tight" style={{ color: currentTheme.primaryColor }}>
+              <span key={`${payablePrice}-${canProceed}`}>{canProceed && Number.isFinite(payablePrice) && payablePrice > 0 ? formatPrice(payablePrice, currentLang) : '-'}</span>
+            </span>
+          </div>
           <button
             id="proceed-to-pay-btn"
             type="button"
@@ -724,13 +749,17 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
             ) : (
               <>
                 <CreditCard className="w-4 h-4" />
-                <span>{showOptions && activePlan && Number.isFinite(payablePrice)
+                <span className={pinPackCheckout ? 'recharge-payment-full-label' : undefined}>{showOptions && activePlan && Number.isFinite(payablePrice)
                   ? `${say('Continue with', 'தொடரவும்')} ${formatDuration(activePlan.duration_months, currentLang)} — ${formatPrice(payablePrice, currentLang)}`
-                  : say('Review recharge', 'ரீசார்ஜைச் சரிபார்க்கவும்')}</span>
+                  : showOptions && !customMode && !activePlan
+                    ? say('Select a pack to continue', 'தொடர ஒரு பேக்கைத் தேர்ந்தெடுக்கவும்')
+                    : say('Review recharge', 'ரீசார்ஜைச் சரிபார்க்கவும்')}</span>
+                {pinPackCheckout && <span className="recharge-payment-compact-label">{say('Continue', 'தொடரவும்')}</span>}
 
               </>
             )}
           </button>
+          </div>
         </div>
         </>}
         </section>
