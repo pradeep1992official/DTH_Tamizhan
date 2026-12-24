@@ -141,7 +141,15 @@ async function startServer() {
       if (/\.(?:cjs|map)(?:$|[.:\s])/i.test(assetPath)) { res.status(404).send('Not found.'); return; }
       next();
     });
-    app.use(express.static(distPath, { index: false }));
+    app.use(express.static(distPath, {
+      index: false,
+      setHeaders(res, filePath) {
+        if (filePath === path.join(distPath, 'sw.js')) {
+          res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+          res.setHeader('Service-Worker-Allowed', '/');
+        }
+      },
+    }));
     app.use(pageHandler(() => fs.readFileSync(path.join(distPath, 'index.html'), 'utf8')));
   }
   app.use(globalErrorHandler);

@@ -1,9 +1,9 @@
 import { initializeApp } from 'firebase/app';
 import { getMessaging, onBackgroundMessage } from 'firebase/messaging/sw';
 import config from '../firebase-applet-config.json';
+import { offlinePage } from './lib/offlinePage';
 
 const worker = globalThis as any;
-const CACHE = 'dth-offline-v1';
 // Handle clicks before loading Messaging. No customer information is put in push payloads.
 worker.addEventListener('notificationclick', (event: any) => {
   event.notification.close();
@@ -16,14 +16,23 @@ worker.addEventListener('notificationclick', (event: any) => {
   })());
 });
 worker.addEventListener('install', (event: any) => {
-  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(['/offline.html', '/icon-192.png', '/icon-512.png'])));
+  event.waitUntil(worker.skipWaiting());
 });
 worker.addEventListener('activate', (event: any) => {
-  event.waitUntil((async () => { for (const key of await caches.keys()) if (key.startsWith('dth-offline-') && key !== CACHE) await caches.delete(key); await worker.clients.claim(); })());
+  event.waitUntil((async () => {
+    const legacyCaches = (await caches.keys()).filter(key => key.startsWith('dth-offline-'));
+    await Promise.all(legacyCaches.map(key => caches.delete(key)));
+    await worker.clients.claim();
+  })());
 });
 worker.addEventListener('fetch', (event: any) => {
-  // Never cache account pages, API responses, payment requests or customer data.
-  if (event.request.mode === 'navigate' && event.request.method === 'GET') event.respondWith(fetch(event.request).catch(() => caches.match('/offline.html')));
+  const request = event.request as Request;
+  if (request.mode !== 'navigate' || request.method !== 'GET') return;
+  const { origin, pathname } = new URL(request.url);
+  if (origin !== worker.location.origin || /^\/api(?:\/|$)/i.test(pathname)) return;
+
+  // A synthetic response keeps the original URL and requires no precached assets.
+  event.respondWith(fetch(request).catch(() => offlinePage(pathname)));
 });
 onBackgroundMessage(getMessaging(initializeApp(config)), payload => {
   const data = payload.data;

@@ -1,10 +1,11 @@
 import { refundPolicy } from './refundPolicy';
 import { termsPolicy } from './termsPolicy';
 import { privacyPolicy } from './privacyPolicy';
+import { SUPPORT_PHONE } from './supportPhone';
 export const BUSINESS_DETAILS = {
   legalName: 'SMP Enterprises',
   address: 'I, 68/72C, East Street, Thirukoilur - 605757',
-  phone: '+91 9677-156-157',
+  phone: SUPPORT_PHONE,
   email: 'support@dthtamizhan.in',
   supportHours: 'Monday to Friday, 10:00 am to 6:00 pm IST',
   gstin: '33CDBPP1554Q1Z8',
