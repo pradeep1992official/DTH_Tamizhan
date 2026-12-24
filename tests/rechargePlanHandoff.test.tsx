@@ -137,19 +137,31 @@ it('handles custom amounts and discontinued packs without using unrelated prices
   expect(rechargeRecommendations([...repeatPlans.slice(0, 3), expensiveAnnual], previous).options.at(-1)?.bestValue).toBe(false);
 });
 
-it('lets the customer override the recommendation and review the chosen pack for the original subscriber', async () => {
+it('preselects the previous pack and lets the customer switch to the recommendation before review', async () => {
   settle('', previous);
   await new Promise(resolve => setTimeout(resolve, 0));
   f.catalog(repeatPlans);
   let tree = settle('', previous);
   let choices = tree.filter(node => node.props.name === 'repeat-recharge-plan');
-  expect(choices.map(node => node.props.checked)).toEqual([false, false, true, false]);
-  choices[0].props.onChange();
+  expect(choices.map(node => node.props.checked)).toEqual([true, false, false, false]);
+  choices[2].props.onChange();
   tree = settle('', previous);
   choices = tree.filter(node => node.props.name === 'repeat-recharge-plan');
-  expect(choices[0].props.checked).toBe(true);
+  expect(choices[2].props.checked).toBe(true);
   expect(f.pay).not.toHaveBeenCalled();
   tree.find(node => node.props.id === 'proceed-to-pay-btn').props.onClick();
-  expect(f.pay.mock.calls[0][0]).toMatchObject({ id: 'pack-1', duration_months: 1, price: 279 });
+  expect(f.pay.mock.calls[0][0]).toMatchObject({ id: 'pack-6', duration_months: 6, price: 1366 });
   expect(f.pay.mock.calls[0][3]).toBe(previous.smartCardNumber);
+});
+
+it('prefills the exact previous custom recharge amount for review', async () => {
+  const custom = { ...previous, packId: 'custom', amount: 345 };
+  settle('', custom);
+  await new Promise(resolve => setTimeout(resolve, 0));
+  f.catalog(repeatPlans);
+  const tree = settle('', custom);
+  expect(tree.find(node => node.props.id === 'custom-amount-input').props.value).toBe('345');
+  expect(f.pay).not.toHaveBeenCalled();
+  tree.find(node => node.props.id === 'proceed-to-pay-btn').props.onClick();
+  expect(f.pay.mock.calls[0][0]).toMatchObject({ price: 345 });
 });

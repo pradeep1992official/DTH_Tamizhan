@@ -7,14 +7,15 @@ import { ticketApi } from '../../lib/ticketApi';
 import { loadPublicCatalog } from '../../lib/newConnectionPublicCatalog';
 import { subscribeCatalogRefresh } from '../../lib/catalogRefresh';
 import type { CatalogData } from '../../lib/newConnectionCatalog';
-import type { RechargeOrder } from '../../types';
-import { LaunchHomeContent, type HomeProps, type HomeStatus } from './LaunchHomeContent';
+import type { customerHistory } from '../../../server/models/customerHistory';
+import { combineCustomerHistoryTransactions } from '../../lib/customerHistoryTransactions';
+import { LaunchHomeContent, type HomeProps, type HomeRecharge, type HomeStatus } from './LaunchHomeContent';
 export { LaunchHomeContent, homeConnection, type HomeStatus } from './LaunchHomeContent';
 
 export function LaunchHome({ currentLang, user, isSignedIn = !!user, recharge = clientRechargeEnabled(), connections, onOpenAuth, onRechargeConnection }: HomeProps) {
   const [catalog, setCatalog] = useState<CatalogData | null>(null);
   const [updates, setUpdates] = useState<{ uid: string; booking?: HomeStatus; service?: HomeStatus } | null>(null);
-  const [lastRecharge, setLastRecharge] = useState<RechargeOrder | null>(null);
+  const [lastRecharge, setLastRecharge] = useState<HomeRecharge | null>(null);
   useEffect(() => subscribeCatalogRefresh('new_connection_catalog_updated',
     force => loadPublicCatalog(force), setCatalog), [recharge]);
   useEffect(() => {
@@ -61,15 +62,25 @@ export function LaunchHome({ currentLang, user, isSignedIn = !!user, recharge = 
     const controller = new AbortController();
     void (async () => {
       try {
-        const response = await fetch('/api/my/history?limit=100', {
-          headers: await paymentAuthHeaders(), signal: controller.signal, cache: 'no-store',
-        });
-        if (!response.ok) return;
-        const data: { orders: RechargeOrder[] } = await response.json();
-        if (controller.signal.aborted || auth?.currentUser?.uid !== user.uid) return;
-        const completed = data.orders.find(order =>
-          order.user_id === user.uid && order.rechargeStatus === 'completed' && !order.testMode);
-        setLastRecharge(completed ?? null);
+        const headers = await paymentAuthHeaders();
+        let cursor = '';
+        do {
+          const response = await fetch(cursor ? `/api/my/history?cursor=${encodeURIComponent(cursor)}` : '/api/my/history', {
+            headers, signal: controller.signal, cache: 'no-store',
+          });
+          if (!response.ok) return;
+          const data: ReturnType<typeof customerHistory> & { nextCursor?: string | null } = await response.json();
+          if (controller.signal.aborted || auth?.currentUser?.uid !== user.uid) return;
+          const completed = combineCustomerHistoryTransactions(data.orders, data.payments).find(transaction =>
+            transaction.rechargeStatus === 'completed' && transaction.paymentStatus === 'paid' && !transaction.testMode &&
+            transaction.smartCardNumber && Number.isFinite(Date.parse(transaction.createdAt)));
+          const order = data.orders.find(item => item === completed?.order && item.user_id === user.uid);
+          if (completed && order) {
+            setLastRecharge({ ...order, amount: completed.amount, transactionDate: completed.createdAt });
+            return;
+          }
+          cursor = data.nextCursor === cursor ? '' : data.nextCursor || '';
+        } while (cursor);
       } catch { /* The homepage is usable while history is unavailable. */ }
     })();
     return () => controller.abort();

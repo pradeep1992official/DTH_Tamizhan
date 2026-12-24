@@ -10,7 +10,7 @@ import { TOP_UP_LIMITS, parseTopUpAmount, validateTopUpAmount } from '../lib/top
 import { RechargeHelp } from './RechargeHelp';
 import { CustomerDthLookup, type CustomerDthLookupState } from './CustomerDthLookup';
 import { formatPrice, formatDuration, formatMonthlyEquivalent } from '../lib/catalog';
-import { rechargeRecommendations, type PreviousRecharge } from '../lib/rechargeRecommendations';
+import { isCustomRecharge, rechargeRecommendations, type PreviousRecharge } from '../lib/rechargeRecommendations';
 import { subscriberError, subscriberRule, subscriberLabel, subscriberPlaceholder, normalizeSubscriberId } from '../lib/subscriberValidation';
 import React, { useState, useEffect, useRef } from 'react';
 import {
@@ -41,7 +41,7 @@ interface RechargeFlowProps {
   user: UserProfile | null;
   onOpenAuth?: () => void;
   onInitiatePayment: (plan: DthPlan | { name: string; price: number; validityDays: number; pack_type?: string; duration_months?: number }, subscriber: SubscriberDetails | null, operator: DthOperator, smartCard: string, saveBox: boolean) => void;
-  prefillConnection?: DthConnection | null;
+  prefillConnection?: Pick<DthConnection, 'operator' | 'smartCardNumber'> | null;
   previousRecharge?: PreviousRecharge;
   initialPlanId?: string | null;
   requestCustomTopUp?: boolean;
@@ -59,7 +59,7 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
   onInitiatePayment,
   prefillConnection,
   previousRecharge,
-  initialPlanId,
+  initialPlanId: requestedPlanId,
   requestCustomTopUp = false,
   quickRecharge = false,
   selectedOpId,
@@ -107,16 +107,26 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
   const [customSelectedPlan, setCustomSelectedPlan] = useState<PlanCatalogItem | null>(null);
 
   // Custom amount support
-  const [customAmount, setCustomAmount] = useState('');
+  const previousCustomAmount = previousRecharge && isCustomRecharge(previousRecharge) ? String(previousRecharge.amount) : '';
+  const [customAmount, setCustomAmount] = useState(previousCustomAmount);
   const [amountTouched, setAmountTouched] = useState(false);
   const amountError = validateTopUpAmount(customAmount, currentLang);
   const validCustomAmount = parseTopUpAmount(customAmount);
   const showAmountError = amountTouched && !!amountError;
   const [saveConnection, setSaveConnection] = useState(true);
   const [browseAllPacks, setBrowseAllPacks] = useState(false);
-  const [repeatSelection, setRepeatSelection] = useState<string | null>(null);
+  const [repeatSelection, setRepeatSelection] = useState<string | null>(previousCustomAmount ? 'custom' : null);
+  const [dismissedPlanId, setDismissedPlanId] = useState<string | null>(null);
+  const initialPlanId = requestedPlanId === dismissedPlanId ? null : requestedPlanId;
+  function changeOperator(opId: DthOperatorId) {
+    if (!isSameDthOperatorGroup(opId, selectedOpId) && requestedPlanId) setDismissedPlanId(requestedPlanId);
+    onSelectOpId(opId);
+    setValidationError(null);
+  }
   useEffect(() => {
-    setCustomSelectedPlan(null); setCustomAmount(''); setAmountTouched(false);
+    setCustomSelectedPlan(null);
+    setCustomAmount(previousRecharge && isSameDthOperatorGroup(previousRecharge.operator, selectedOpId) ? previousCustomAmount : '');
+    setAmountTouched(false);
     setPlanTab('recommended'); setSelectedPackType(requestCustomTopUp ? 'CUSTOM' : 'HD');
     if (quickRecharge) setHdDuration(1);
   }, [selectedOpId, quickRecharge]);
@@ -275,7 +285,8 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
   const suggestions = showOptions && previousRecharge && !isCatalogLoading && !catalogError
     ? rechargeRecommendations(catalogPlans.filter(plan => isSameDthOperatorGroup(plan.operator, selectedOpId)), previousRecharge)
     : null;
-  const selectedOption = suggestions?.options.find(({ plan }) => plan.id === (repeatSelection || suggestions.recommendedId));
+  const selectedOption = suggestions?.options.find(({ plan }) =>
+    plan.id === (repeatSelection || suggestions.previousPlanId || suggestions.recommendedId));
   const customMode = showOptions ? repeatSelection === 'custom' || noCatalog : effectivePackType === 'CUSTOM';
   const activePlan = showOptions ? (customMode ? null : selectedOption?.plan || null) : planTab === 'recommended'
     ? (effectivePackType === 'HD' ? (recHDPlan || null) : effectivePackType === 'SD' ? (recSDPlan || null) : null)
@@ -373,7 +384,7 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
         <div className="recharge-heading-copy relative z-10 max-w-3xl space-y-3.5">
           <div className="recharge-title-row">
           <h1 className={`text-2xl font-bold tracking-tight leading-tight ${currentTheme.fontHeadingClass} ${currentTheme.heroTitleColor}`}>
-            {repeatMatches ? say('View recharge options', 'ரீசார்ஜ் விருப்பங்கள்') : t.heroHeading}
+            {repeatMatches ? say('Recharge again', 'மீண்டும் ரீசார்ஜ் செய்யவும்') : t.heroHeading}
           </h1>
 
           </div>
@@ -424,7 +435,7 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
                   aria-pressed={isSelected}
                   data-operator={op.id}
                   onClick={() => {
-                    onSelectOpId(op.id);
+                    changeOperator(op.id);
                     setValidationError(null);
                   }}
                   className={`p-3.5 sm:p-4 rounded-2xl border text-center transition-colors relative overflow-hidden group flex flex-col items-center justify-center gap-2 ${
@@ -506,7 +517,7 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
 
             <div className="space-y-2">
               <div className="relative">
-                <CustomerDthLookup onLookupStateChange={updateLookupGuard} operator={selectedOpId} subscriberId={smartCardNumber} user={user} currentLang={currentLang} onOpenAuth={onOpenAuth} onOperatorChange={operator => { onSelectOpId(operator); setValidationError(null); }} input={
+                <CustomerDthLookup onLookupStateChange={updateLookupGuard} operator={selectedOpId} subscriberId={smartCardNumber} user={user} currentLang={currentLang} onOpenAuth={onOpenAuth} onOperatorChange={changeOperator} input={
                 <input
                   id="smart-card-input"
                   type="text"

@@ -10,10 +10,12 @@ const normalizeName = (name: string) => name.toLowerCase()
 const planFamily = (plan: PlanCatalogItem) =>
   `${plan.pack_type}:${plan.plan_family || normalizeName(plan.plan_name)}`;
 const monthlyPrice = (plan: PlanCatalogItem) => plan.amount / plan.duration_months;
+export const isCustomRecharge = (previous: PreviousRecharge) =>
+  previous.packId === 'custom' || /\bcustom\b|own amount|விருப்பத் தொகை/i.test(previous.packName);
 
 export function rechargeRecommendations(plans: PlanCatalogItem[], previous: PreviousRecharge) {
   const available = plans.filter(plan => Number.isFinite(plan.amount) && plan.amount > 0);
-  const custom = previous.packId === 'custom' || /\bcustom\b|own amount|விருப்பத் தொகை/i.test(previous.packName);
+  const custom = isCustomRecharge(previous);
   const duration = custom ? 1 : getPackDuration(previous.packValidity || '') || getPackDuration(previous.packName || '');
   const previousName = normalizeName(previous.packName || '');
   const recordedId = previous.packId && previous.packId !== 'legacy-unavailable';
@@ -58,6 +60,7 @@ export function rechargeRecommendations(plans: PlanCatalogItem[], previous: Prev
 
   return {
     unavailable,
+    previousPlanId: exact?.id,
     recommendedId: recommended?.id,
     options: [...byDuration.values()].sort((left, right) => left.duration_months - right.duration_months).map(plan => ({
       plan,

@@ -140,6 +140,7 @@ export function MainApp() {
   const location = useLocation();
   const requestCustomTopUp = new URLSearchParams(location.search).get('topup') === '1';
   const rechargeAnotherConnection = new URLSearchParams(location.search).get('connection') === 'new';
+  const chooseAnotherConnection = new URLSearchParams(location.search).get('connection') === 'another';
   const requestedPublicPlan = location.pathname === '/recharge' ? new URLSearchParams(location.search).get('plan') : null;
   useEffect(() => {
     const operator = new URLSearchParams(location.search).get('operator');
@@ -195,7 +196,6 @@ export function MainApp() {
 
   const handleSelectOpId = (opId: DthOperatorId) => {
     const canonicalOpId = canonicalizeDthOperatorId(opId);
-    if (canonicalOpId !== selectedOpId) setPrefillPlanId(null);
     setSelectedOpId(canonicalOpId);
     try {
       localStorage.setItem('dth_selected_operator', canonicalOpId);
@@ -211,8 +211,7 @@ export function MainApp() {
   useEffect(() => {
     setConnections(readConnectionCache(localStorage, user?.uid));
     setConnectionOwner(user?.uid || null);
-    // Clear account-owned details while preserving a public catalog selection.
-    setPrefillConn(null); setPrefillPlanId(requestedPublicPlan); setConnectionError('');
+    setConnectionError('');
   }, [user?.uid]);
 
   // Modals
@@ -229,16 +228,12 @@ export function MainApp() {
   const [activeSaveBox, setActiveSaveBox] = useState<boolean>(true);
 
   const [lastCompletedOrder, setLastCompletedOrder] = useState<RechargeOrder | null>(null);
-  const [prefillConn, setPrefillConn] = useState<DthConnection | null>(null);
+  const rechargeEntry = location.state?.rechargeEntry as {
+    uid: string | null; connection: Pick<DthConnection, 'operator' | 'smartCardNumber'>; quickRecharge?: boolean;
+  } | undefined;
+  const prefillConn = rechargeEntry && rechargeEntry.uid === (user?.uid ?? null) ? rechargeEntry.connection : null;
   const repeatOrder = location.state?.previousRecharge as PreviousRecharge | undefined;
   const previousRecharge = user && repeatOrder?.user_id === user.uid ? repeatOrder : undefined;
-  const [prefillPlanId, setPrefillPlanId] = useState<string | null>(null);
-  useEffect(() => {
-    if (location.pathname === '/recharge') {
-      const plan = new URLSearchParams(location.search).get('plan');
-      if (plan) setPrefillPlanId(plan);
-    }
-  }, [location.pathname, location.search, user?.uid]);
   const [connectionError, setConnectionError] = useState('');
 
   useEffect(() => {
@@ -247,7 +242,7 @@ export function MainApp() {
     return observeAccountSession(auth, db, profile => {
       setAuthInitializing(false); setSessionError(''); setUser(profile);
       if (!profile) {
-        setConnections([]); setConnectionOwner(null); setPrefillConn(null); setConnectionError('');
+        setConnections([]); setConnectionOwner(null); setConnectionError('');
         setIsPaymentOpen(false); setIsReceiptOpen(false); setIsNewDishOpen(false);
         setActivePaymentPlan(null); setActiveSubscriber(null); setActiveOperator(null); setActiveSmartCard('');
         setLastCompletedOrder(null);
@@ -330,7 +325,7 @@ export function MainApp() {
       try { if (user?.uid) localStorage.removeItem(connectionCacheKey(user.uid)); } catch {}
       setConnections([]);
       setConnectionOwner(null);
-      setPrefillConn(null); setPrefillPlanId(null); setConnectionError('');
+      setConnectionError('');
       setIsPaymentOpen(false);
       setIsReceiptOpen(false);
       setLastCompletedOrder(null);
@@ -354,8 +349,9 @@ export function MainApp() {
       return;
     }
     if (subscriberError(operator.id, smartCard)) {
-      setPrefillConn({ operator: operator.id, smartCardNumber: smartCard } as DthConnection);
-      navigate('/recharge');
+      navigate('/recharge', { state: { rechargeEntry: {
+        uid: user?.uid ?? null, connection: { operator: operator.id, smartCardNumber: smartCard },
+      } } });
       return;
     }
     setActivePaymentPlan(plan);
@@ -401,10 +397,10 @@ export function MainApp() {
 
   const handleQuickRechargeFromSaved = (conn: DthConnection) => {
     if (!user || conn.user_id !== user.uid) return;
-    setPrefillPlanId(null);
-    setPrefillConn(conn);
     handleSelectOpId(conn.operator);
-    navigate('/recharge', { state: { quickRecharge: true } });
+    navigate('/recharge', { state: { rechargeEntry: {
+      uid: user.uid, quickRecharge: true, connection: { operator: conn.operator, smartCardNumber: conn.smartCardNumber },
+    } } });
   };
 
   const handleAddConnection = async (conn: Omit<DthConnection, 'id' | 'createdAt'> | DthConnection) => {
@@ -446,15 +442,13 @@ export function MainApp() {
 
   const handleApplyPlanFromBrowse = (plan: BrowsePlan, connection: DthConnection) => {
     if (!user || connection.user_id !== user.uid) return;
-    setPrefillConn(connection);
     handleSelectOpId(plan.operator);
-    setPrefillPlanId(plan.id);
-    navigate('/recharge');
+    navigate('/recharge?' + new URLSearchParams({ operator: plan.operator, plan: plan.id }), {
+      state: { rechargeEntry: { uid: user.uid, connection: { operator: connection.operator, smartCardNumber: connection.smartCardNumber } } },
+    });
   };
   const handleChooseBrowsePlan = (plan: BrowsePlan) => {
-    setPrefillConn(null);
     handleSelectOpId(plan.operator);
-    setPrefillPlanId(plan.id);
     navigate('/recharge?' + new URLSearchParams({ operator: plan.operator, plan: plan.id }));
   };
 
@@ -553,19 +547,34 @@ export function MainApp() {
           <Route
             path="/recharge"
             element={
-              recharge ? (
+              recharge ? chooseAnotherConnection ? (
+                <section className="recharge-page">
+                  <div className="recharge-workbench">
+                    <h1>{currentLang === 'ta' ? 'வேறு இணைப்புக்கு ரீசார்ஜ் செய்யவும்' : 'Recharge another connection'}</h1>
+                    <div className="recharge-repeat-options">
+                      {connections.filter(connection => connection.id !== location.state?.excludedConnectionId).map(connection => (
+                        <button key={connection.id} type="button" className="recharge-repeat-option" onClick={() => handleQuickRechargeFromSaved(connection)}>
+                          <span>{connection.nickname || connection.operatorName}</span>
+                          <span>•••• {connection.smartCardNumber.slice(-4)}</span>
+                        </button>
+                      ))}
+                      <Link to="/recharge?connection=new" className="account-primary">{currentLang === 'ta' ? 'புதிய வாடிக்கையாளர் எண்ணை உள்ளிடவும்' : 'Enter a new customer ID'}</Link>
+                    </div>
+                  </div>
+                </section>
+              ) : (
               <RechargeFlow
-                key={rechargeAnotherConnection ? 'new-connection-recharge' : previousRecharge ? location.key : 'recharge'}
+                key={`${user?.uid || 'guest'}:${location.key}`}
                 onOpenAuth={() => setIsAuthOpen(true)}
                 currentLang={currentLang}
                 onLanguageChange={handleLanguageChange}
                 user={user}
                 onInitiatePayment={handleInitiatePayment}
                 requestCustomTopUp={requestCustomTopUp}
-                quickRecharge={location.state?.quickRecharge === true}
+                quickRecharge={!!prefillConn && rechargeEntry?.quickRecharge === true}
                 prefillConnection={rechargeAnotherConnection || previousRecharge ? null : prefillConn}
                 previousRecharge={rechargeAnotherConnection ? undefined : previousRecharge}
-                initialPlanId={rechargeAnotherConnection || previousRecharge ? null : prefillPlanId}
+                initialPlanId={rechargeAnotherConnection || previousRecharge ? null : requestedPublicPlan}
                 selectedOpId={selectedOpId}
                 onSelectOpId={handleSelectOpId}
                 currentTheme={currentTheme}
@@ -680,7 +689,7 @@ export function MainApp() {
         </Link>}
         <nav className="customer-mobile-nav" aria-label={t.uiMainNavigation}>
           <Link to="/" aria-current={activeMobileTab === 'home' ? 'page' : undefined}><House size={21} aria-hidden="true" />{currentLang === 'ta' ? 'முகப்பு' : 'Home'}</Link>
-          {recharge && <Link to="/recharge?connection=new" aria-current={activeMobileTab === 'recharge' ? 'page' : undefined}><CreditCard size={21} aria-hidden="true" />{currentLang === 'ta' ? 'ரீசார்ஜ்' : 'Recharge'}</Link>}
+          {recharge && <Link to="/recharge" aria-current={activeMobileTab === 'recharge' ? 'page' : undefined}><CreditCard size={21} aria-hidden="true" />{currentLang === 'ta' ? 'ரீசார்ஜ்' : 'Recharge'}</Link>}
           <Link to="/history" aria-label={currentLang === 'ta' ? 'ரீசார்ஜ் விவரங்கள்' : 'Recharge History'} title={currentLang === 'ta' ? 'ரீசார்ஜ் விவரங்கள்' : 'Recharge History'} aria-current={activeMobileTab === 'history' ? 'page' : undefined}><History size={21} aria-hidden="true" /><span className="customer-mobile-history-label">{currentLang === 'ta' ? 'வரலாறு' : 'History'}</span></Link>
           <Link to="/account" aria-current={activeMobileTab === 'account' ? 'page' : undefined}><User size={21} aria-hidden="true" />{currentLang === 'ta' ? 'எனது கணக்கு' : 'My Account'}</Link>
           <div id="mobile-assistance-control" className="mobile-assistance-slot" />

@@ -19,6 +19,7 @@ const operators: { id: DthOperatorId; name: string; logo: string; match: string 
   { id: 'd2h', name: 'd2h', logo: '/d2h_logo.png', match: 'd2h' },
 ];
 export type HomeStatus = { id: string; status: string; hasSupportReply?: boolean };
+export type HomeRecharge = RechargeOrder & { transactionDate: string };
 export interface HomeProps {
   currentLang: Language; user?: UserProfile | null; isSignedIn?: boolean; recharge?: boolean;
   connections?: DthConnection[]; onOpenAuth?: () => void; onRechargeConnection?: (connection: DthConnection) => void;
@@ -26,7 +27,7 @@ export interface HomeProps {
 interface ContentProps extends HomeProps {
   catalog: CatalogData | null; rechargeOperators?: DthOperator[];
   openBooking?: HomeStatus | null; openService?: HomeStatus | null; now?: number;
-  lastCompletedRecharge?: RechargeOrder | null;
+  lastCompletedRecharge?: HomeRecharge | null;
   serverRendered?: boolean;
 }
 export function homeConnection(connections: DthConnection[], uid?: string, _now = Date.now()) {
@@ -42,7 +43,7 @@ export function LaunchHomeContent({ currentLang: lang, catalog, user, isSignedIn
   const online = catalog && catalog.settings.advanceMode !== 'none' && catalog.settings.defaultProvider !== 'none' && catalog.settings.enabledProviders.includes(catalog.settings.defaultProvider);
   const connection = isSignedIn ? homeConnection(connections, user?.uid, now) : undefined;
   const recent = isSignedIn && recharge && lastCompletedRecharge?.user_id === user?.uid ? lastCompletedRecharge : null;
-  const recentDate = recent ? new Date(recent.completedAt || recent.updatedAt || recent.createdAt) : null;
+  const recentDate = recent ? new Date(recent.transactionDate) : null;
   const currency = new Intl.NumberFormat(ta ? 'ta-IN' : 'en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 0, maximumFractionDigits: 2 });
   const dateFormat = new Intl.DateTimeFormat(ta ? 'ta-IN' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
   const matchingPack = recent && connection && recent.operator === connection.operator &&
@@ -53,7 +54,7 @@ export function LaunchHomeContent({ currentLang: lang, catalog, user, isSignedIn
   const showCurrentPack = matchingPack && packExpiry > now;
   const firstName = user?.displayName?.trim().split(/\s+/)[0]?.toLocaleLowerCase(lang === 'ta' ? 'ta-IN' : 'en-IN').replace(/(^|[-’'])[\p{L}]/gu, letter => letter.toLocaleUpperCase()) || '';
   const greeting = isSignedIn ? say('Welcome back', 'Vanakkam') + (firstName ? ', ' + firstName : '') : say("Vanakkam! Let's get your TV sorted.", 'வணக்கம்! உங்கள் TV-க்கு உதவுகிறோம்.');
-  const lastRecharge = connection?.lastRechargeDate && Number.isFinite(Date.parse(connection.lastRechargeDate)) ? new Date(connection.lastRechargeDate).toLocaleDateString(ta ? 'ta-IN' : 'en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+  const lastRecharge = matchingPack && recentDate && Number.isFinite(recentDate.getTime()) ? dateFormat.format(recentDate) : '';
   const operatorName = connection?.operatorName || operators.find(op => op.id === connection?.operator)?.name || '';
   const daysLeft = connection?.expiryDate ? (Date.parse(connection.expiryDate) - now) / 86400000 : NaN;
   const bookingCopy: Record<string, [string, string]> = {
@@ -70,6 +71,7 @@ export function LaunchHomeContent({ currentLang: lang, catalog, user, isSignedIn
     placed_with_company: ['Your service request has been sent to the operator.', 'உங்கள் சேவைக் கோரிக்கை நிறுவனத்திற்கு அனுப்பப்பட்டுள்ளது.'],
   };
   const rechargeAction = connection && onRechargeConnection ? <button className="home-task-action is-primary" type="button" disabled={!recharge} onClick={() => onRechargeConnection(connection)}>{say('Recharge now', 'ரீசார்ஜ் செய்யவும்')}<ArrowRight size={16} aria-hidden="true" /></button> : <Link className="home-task-action is-primary" to="/recharge">{say('Recharge now', 'ரீசார்ஜ் செய்யவும்')}<ArrowRight size={16} aria-hidden="true" /></Link>;
+  const anotherConnectionAction = connection && recharge && <Link className="home-mobile-secondary" to="/recharge?connection=another" state={{ excludedConnectionId: connection.id }}>{say('Recharge another connection', 'வேறு இணைப்புக்கு ரீசார்ஜ் செய்யவும்')}</Link>;
   return <>
     <section className="home-mobile" aria-labelledby="home-mobile-title">
       <h1 id="home-mobile-title">{isSignedIn
@@ -85,7 +87,7 @@ export function LaunchHomeContent({ currentLang: lang, catalog, user, isSignedIn
           </>}
         </div>}
         {rechargeAction}
-        {connection && <Link className="home-mobile-secondary" to="/recharge?connection=new">{say('Recharge another connection', 'வேறு இணைப்புக்கு ரீசார்ஜ் செய்யவும்')}</Link>}
+        {anotherConnectionAction}
       </section>}
       <nav className={`home-mobile-actions${isSignedIn ? ' is-signed-in' : ''}`} aria-label={say('DTH services', 'DTH சேவைகள்')}>
         {!isSignedIn && recharge && <Link className="home-mobile-primary" to="/recharge"><CreditCard aria-hidden="true" />{say('Recharge DTH', 'DTH ரீசார்ஜ்')}<ArrowRight aria-hidden="true" /></Link>}
@@ -99,10 +101,10 @@ export function LaunchHomeContent({ currentLang: lang, catalog, user, isSignedIn
           <h2>{say('Your last recharge', 'உங்கள் கடைசி ரீசார்ஜ்')}</h2>
           <p>{recent.operatorName || operators.find(op => op.id === recent.operator)?.name}{recent.smartCardNumber && <> •••• {recent.smartCardNumber.slice(-4)}</>}</p>
           <p>{currency.format(recent.amount)}
-            {recentDate && Number.isFinite(recentDate.getTime()) && <> · {dateFormat.format(recentDate)}</>}
+            {recentDate && Number.isFinite(recentDate.getTime()) && <> · <time dateTime={recent.transactionDate}>{dateFormat.format(recentDate)}</time></>}
           </p>
         </div>
-        <Link className="home-task-action" to={`/recharge?operator=${encodeURIComponent(recent.operator)}`} state={{ previousRecharge: recent }}>{say('View recharge options', 'ரீசார்ஜ் விருப்பங்களைப் பார்க்கவும்')}<ArrowRight size={18} aria-hidden="true" /></Link>
+        <Link className="home-task-action" to={`/recharge?operator=${encodeURIComponent(recent.operator)}`} state={{ previousRecharge: recent }}>{say('Recharge again', 'மீண்டும் ரீசார்ஜ் செய்யவும்')}<ArrowRight size={18} aria-hidden="true" /></Link>
       </section>}
       {isSignedIn && (openBooking || recent || openService?.hasSupportReply) && <section className="home-mobile-activity">
         <h2>{say('Recent activity', 'சமீபத்திய செயல்பாடுகள்')}</h2>
@@ -130,7 +132,7 @@ export function LaunchHomeContent({ currentLang: lang, catalog, user, isSignedIn
 
               <div className="home-task-detail">{connection ? <p className="home-saved-connection">{say('Your', 'உங்கள்')}{operatorName && <> {operatorName}</>}{connection.smartCardNumber?.trim() && <> <span className="home-masked-id">•••• {connection.smartCardNumber.slice(-4)}</span></>}{lastRecharge && <> · {say('last recharged on', 'கடைசியாக ரீசார்ஜ் செய்த நாள்')} {lastRecharge}</>}</p> : <p>{say('Choose your operator and enter your customer ID to get started.', 'உங்கள் நிறுவனத்தைத் தேர்ந்தெடுத்து வாடிக்கையாளர் எண்ணை உள்ளிடவும்.')}</p>}
               {connection && recharge && daysLeft >= 0 && daysLeft <= 7 && <p className="home-expiry-notice">{say(Math.ceil(daysLeft) === 0 ? 'Your pack expires today.' : `Your pack expires in ${Math.ceil(daysLeft)} days.`, `உங்கள் பேக் ${Math.ceil(daysLeft)} நாட்களில் முடிவடைகிறது.`)}</p>}</div>
-              <div className="home-task-bottom space-y-2">{rechargeAction}{recharge && <Link className="home-task-action" to="/plans">{say('Recharge Packs', 'ரீசார்ஜ் பேக்குகள்')}<ArrowRight size={16} aria-hidden="true" /></Link>}</div>
+              <div className="home-task-bottom space-y-2">{rechargeAction}{anotherConnectionAction}{recharge && <Link className="home-task-action" to="/plans">{say('Recharge Packs', 'ரீசார்ஜ் பேக்குகள்')}<ArrowRight size={16} aria-hidden="true" /></Link>}</div>
             </HomeServiceCard>
             <HomeServiceCard id="home-new-connection" title={say('New connection', 'புதிய இணைப்பு')} description={say('Bring great TV home.', 'சிறந்த TV அனுபவத்தை வீட்டிற்குக் கொண்டுவாருங்கள்.')} icon={<Tv size={26} aria-hidden="true" />}>
 

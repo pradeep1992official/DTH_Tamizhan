@@ -133,9 +133,23 @@ it.each(['en', 'ta'] as const)('welcomes a customer by title-cased first name in
   expect(html).not.toContain('home-saved-connection');
   expect(html.match(/class="home-task-action is-primary"/g)).toHaveLength(1);
 });
-it('shows real saved recharge details without placeholder packs or missing fields', () => {
+it('shows the history transaction date even when the recharge completed later', () => {
+  const transactionDate = '2026-11-28T12:00:00Z';
+  const recent = {
+    ...connection, orderId: 'last-recharge', amount: 279, packId: 'custom', packName: 'Custom top-up',
+    packValidity: 'Operator terms apply', createdAt: transactionDate, transactionDate,
+    completedAt: '2026-12-01T12:00:00Z', rechargeStatus: 'completed', paymentStatus: 'paid',
+  };
+  const html = renderToStaticMarkup(<MemoryRouter><LaunchHomeContent currentLang="en" catalog={null} recharge user={customer}
+    connections={[{ ...connection, lastRechargeDate: transactionDate }]} lastCompletedRecharge={recent} now={now} /></MemoryRouter>);
+  expect(html).toContain('28 Nov 2026');
+  expect(html).not.toContain('1 Dec 2026');
+  expect(html).toContain('Recharge again');
+  expect(html).toContain('href="/recharge?connection=another"');
+});
+it('omits the last recharge date when only the saved connection cache has a date', () => {
   const html = renderToStaticMarkup(<MemoryRouter><LaunchHomeContent currentLang="en" catalog={null} user={customer} connections={[{ ...connection, packName: 'Custom top-up', expiryDate: '', lastRechargeDate: '2026-11-20' }]} now={now} /></MemoryRouter>);
-  expect(html).toContain('last recharged on'); expect(html).toContain('20 Nov 2026');
+  expect(html).not.toContain('last recharged on'); expect(html).not.toContain('20 Nov 2026');
   expect(html).not.toContain('Custom top-up'); expect(html).not.toContain('Not available');
   expect(html).not.toContain('home-connection-strip'); expect(html).not.toContain('home-recharge-operators');
   expect(html.match(/class="home-task-action is-primary"/g)).toHaveLength(1);
