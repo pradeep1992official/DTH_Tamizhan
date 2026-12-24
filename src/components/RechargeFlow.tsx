@@ -419,7 +419,7 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
 
           {prefilledConnection && <div className="recharge-repeat-summary">
             <strong>{currentOp?.name || getOperatorTheme(selectedOpId).name}</strong>
-            <span>{say('Customer ID', 'வாடிக்கையாளர் எண்')} •••• {smartCardNumber.slice(-4)}</span>
+            <span>{say('Customer ID', 'வாடிக்கையாளர் எண்')} <bdi className="customer-subscriber-id">{smartCardNumber}</bdi></span>
             {repeatMatches && previousRecharge && <span>{say('Last recharge', 'கடைசி ரீசார்ஜ்')} {formatPrice(previousRecharge.amount, currentLang)}</span>}
           </div>}
         </div>

@@ -102,14 +102,14 @@ const customer = { uid: 'owner' } as any;
 const connection = { id: 'box', user_id: 'owner', operator: 'tata_play', operatorName: 'Tata Play', smartCardNumber: '1234567890', packName: 'Family HD', createdAt: '2026-11-20T00:00:00Z', expiryDate: '2026-11-29T12:00:00Z' } as any;
 const now = Date.parse('2026-11-24T12:00:00Z');
 function nodes(tree: any): any[] { return Array.isArray(tree) ? tree.flatMap(nodes) : React.isValidElement(tree) ? [tree, ...nodes((tree.props as any).children)] : []; }
-it('reuses the saved-connection action in one tap and never prints the full subscriber ID', () => {
+it('reuses the saved-connection action in one tap and displays the full subscriber ID', () => {
   const onRecharge = vi.fn();
   const tree = LaunchHomeContent({ currentLang: 'en', catalog: null, recharge: true, user: customer, connections: [connection], now, onRechargeConnection: onRecharge });
   const strip = nodes(tree).find(node => node.props.id === 'home-recharge');
   nodes(strip).find(node => node.type === 'button').props.onClick();
   expect(onRecharge).toHaveBeenCalledWith(connection);
   const html = renderToStaticMarkup(<MemoryRouter>{tree}</MemoryRouter>);
-  expect(html).toContain('Your Tata Play'); expect(html).not.toContain('Family HD'); expect(html).toContain('7890'); expect(html).not.toContain('1234567890');
+  expect(html).toContain('Your Tata Play'); expect(html).not.toContain('Family HD'); expect(html).toContain('1234567890');
   expect(html).toContain('expires in 5 days');
 });
 it('hides personalised details when signed out and ignores another account?s connection', () => {

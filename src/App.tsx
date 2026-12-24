@@ -563,7 +563,7 @@ export function MainApp() {
                       {connections.filter(connection => connection.id !== location.state?.excludedConnectionId).map(connection => (
                         <button key={connection.id} type="button" className="recharge-repeat-option" onClick={() => handleQuickRechargeFromSaved(connection)}>
                           <span>{connection.nickname || connection.operatorName}</span>
-                          <span>•••• {connection.smartCardNumber.slice(-4)}</span>
+                          <bdi className="customer-subscriber-id">{connection.smartCardNumber}</bdi>
                         </button>
                       ))}
                       <Link to="/recharge?connection=new" className="account-primary">{currentLang === 'ta' ? 'புதிய வாடிக்கையாளர் எண்ணை உள்ளிடவும்' : 'Enter a new customer ID'}</Link>

@@ -27,12 +27,12 @@ interface Reply {
   source?: string;
   suggestions?: string[];
   intent?: { months: number | null; quality: string | null };
-  boxes?: { id: string; nickname: string; operatorName: string; lastFour: string }[];
+  boxes?: { id: string; nickname: string; operatorName: string; subscriberId: string }[];
   box?: DthConnection;
   operator?: DthOperator;
   plans?: PlanCatalogItem[];
   operators?: { id: DthOperatorId; name: string }[];
-  subscriberLastFour?: string;
+  subscriberId?: string;
   topUpAmount?: number;
 }
 
@@ -159,7 +159,7 @@ export function RechargeAssistant({ currentLang, displayName, isAuthenticated, o
     operator_mismatch: text('That company does not match this box. Choose a box from that company, or tell me to use this box’s operator.', 'அந்த நிறுவனம் இந்த பாக்ஸுடன் பொருந்தவில்லை. அந்த நிறுவனத்தின் பாக்ஸைத் தேர்வு செய்யவும் அல்லது இந்த பாக்ஸின் நிறுவனத்தைக் குறிப்பிடவும்.'),
     invalid_amount: text('Enter an amount from ₹10 to ₹20,000, with up to two decimal places.', '₹10 முதல் ₹20,000 வரை தொகையை உள்ளிடவும். அதிகபட்சம் இரண்டு தசம இடங்கள்.'),
     enter_subscriber: text('Enter the subscriber ID for your new box. I’ll ask for the operator next.', 'புதிய பாக்ஸின் சந்தாதாரர் எண்ணை உள்ளிடவும். அடுத்து நிறுவனத்தைக் கேட்பேன்.'),
-    choose_operator: text(`Which operator is this new box with? ID ending ${reply?.subscriberLastFour || ''}.`, `இந்த புதிய பாக்ஸ் எந்த நிறுவனத்தைச் சேர்ந்தது? எண் முடிவு ${reply?.subscriberLastFour || ''}.`),
+    choose_operator: text('Which operator is this new box with?', 'இந்த புதிய பாக்ஸ் எந்த நிறுவனத்தைச் சேர்ந்தது?'),
     invalid_subscriber: text('That ID doesn’t match this operator’s format. Check the subscriber ID or choose a different operator.', 'இந்த எண் நிறுவனத்தின் வடிவத்துடன் பொருந்தவில்லை. எண்ணைச் சரிபார்க்கவும் அல்லது வேறு நிறுவனத்தைக் குறிப்பிடவும்.'),
     no_boxes: text('Add a DTH connection in My Connections first, then ask me to recharge it.', 'முதலில் எனது இணைப்புகளில் உங்கள் DTH இணைப்பைச் சேர்க்கவும்.'),
     choose_box: text('Which DTH connection in My Connections should I recharge?', 'எனது இணைப்புகளில் எந்த DTH இணைப்பை ரீசார்ஜ் செய்ய வேண்டும்?'),
@@ -258,12 +258,13 @@ export function RechargeAssistant({ currentLang, displayName, isAuthenticated, o
         {reply?.suggestions?.length ? <div className="recharge-chat-choice-grid">{reply.suggestions.map(suggestion => <button type="button" key={suggestion} className="recharge-chat-suggestion" disabled={busy || messages.length >= 12} onClick={() => {
           const next = [...messages, suggestion]; setMessages(next); void send(next);
         }}>{suggestion}</button>)}</div> : null}
-      {reply?.operators && <div className="recharge-chat-choice-grid">{reply.operators.map(operator => <button type="button" key={operator.id} disabled={busy || messages.length >= 12} className="recharge-chat-suggestion" onClick={() => {
+        {reply?.state === 'choose_operator' && reply.subscriberId && <p>{text('Customer ID', 'வாடிக்கையாளர் எண்')} <bdi className="customer-subscriber-id">{reply.subscriberId}</bdi></p>}
+        {reply?.operators && <div className="recharge-chat-choice-grid">{reply.operators.map(operator => <button type="button" key={operator.id} disabled={busy || messages.length >= 12} className="recharge-chat-suggestion" onClick={() => {
         const next = [...messages, operator.name]; setMessages(next); void send(next, undefined, operator.id);
       }}>{operator.name}</button>)}</div>}
       {reply?.state === 'awaiting_topup_payment' && reply.box && reply.operator && reply.topUpAmount !== undefined && <div className="space-y-3">
         <p className="font-medium">{reply.box.nickname} · {paymentPrice(reply.topUpAmount)} {text('top-up. Ready for payment.', 'டாப்-அப். கட்டணத்திற்குத் தயார்.')}</p>
-        <p className="text-sm text-muted">{reply.box.operatorName} · …{reply.box.smartCardNumber.slice(-4)}</p>
+        <p className="text-sm text-muted">{reply.box.operatorName} · <bdi className="customer-subscriber-id">{reply.box.smartCardNumber}</bdi></p>
         <p className="text-sm">{text('Amount-only recharge. Pack benefits and validity follow your operator’s terms.', 'தொகை அடிப்படையிலான ரீசார்ஜ். பேக் பலன்களும் காலமும் நிறுவன விதிகளின்படி அமையும்.')}</p>
         <button type="button" className="recharge-chat-pay rounded-lg px-5 py-3 font-semibold" onClick={() => {
           if (!reply.box || !reply.operator || reply.topUpAmount === undefined) return;
@@ -279,14 +280,14 @@ export function RechargeAssistant({ currentLang, displayName, isAuthenticated, o
       }}>{choice}</button>)}</div>}
       {reply?.boxes?.map(box => <button key={box.id} type="button" disabled={busy || messages.length >= 12} className="border border-rule rounded-lg p-3 mr-2" onClick={() => {
         const next = [...messages, `For ${box.nickname.replace(/\s+box$/i, '')} box`]; setMessages(next); void send(next, box.id);
-      }}>{box.nickname} · {box.operatorName} · …{box.lastFour}</button>)}
+      }}>{box.nickname} · {box.operatorName} · <bdi className="customer-subscriber-id">{box.subscriberId}</bdi></button>)}
       {!selectedPlan && reply?.plans?.map(plan => <label key={plan.id} className="border border-rule rounded-lg p-3 flex items-center gap-3 cursor-pointer">
         <input type="radio" name="assistant-pack" value={plan.id} checked={selectedPlanId === plan.id} onChange={() => setSelectedPlanId(plan.id)} />
         <span>{catalogLanguage === 'ta' ? plan.tamilName || plan.plan_name : plan.plan_name} · {formatDuration(plan.duration_months, catalogLanguage)} · {formatPrice(plan.amount, catalogLanguage)}</span>
       </label>)}
       {selectedPlan && reply?.box && <div className="space-y-3">
         <p className="font-medium">{reply.box.nickname} · {catalogLanguage === 'ta' ? selectedPlan.tamilName || selectedPlan.plan_name : selectedPlan.plan_name} · {formatDuration(selectedPlan.duration_months, catalogLanguage)} · {paymentPrice(selectedPlan.amount)}. {text('Ready for payment.', 'கட்டணத்திற்குத் தயார்.')}</p>
-        <p className="text-sm text-muted">{reply.box.operatorName} · …{reply.box.smartCardNumber.slice(-4)}</p>
+        <p className="text-sm text-muted">{reply.box.operatorName} · <bdi className="customer-subscriber-id">{reply.box.smartCardNumber}</bdi></p>
         <button type="button" className="recharge-chat-pay rounded-lg px-5 py-3 font-semibold" onClick={() => {
           if (!reply.box || !reply.operator) return;
           const plan = selectedPlan;

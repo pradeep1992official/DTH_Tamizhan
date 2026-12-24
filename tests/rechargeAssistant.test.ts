@@ -154,7 +154,7 @@ it('extracts exact named packs and the available-box phrasing without AI', async
 it('asks for the operator for a new subscriber instead of substituting the saved hall box', async () => {
   f.extract.mockRejectedValue(new Error('Disabled'));
   const messages = ['3012586589', 'HD - 1 month', 'new box - 3012586589'];
-  expect((await request({ messages })).json).toHaveBeenCalledWith(expect.objectContaining({ state: 'choose_operator', subscriberLastFour: '6589',
+  expect((await request({ messages })).json).toHaveBeenCalledWith(expect.objectContaining({ state: 'choose_operator', subscriberId: '3012586589',
     intent: expect.objectContaining({ months: 1, quality: 'HD' }) }));
   f.plans[0].duration_months = 1;
   expect((await request({ messages: [...messages, 'Airtel Digital TV'], operatorId: 'airtel_dth' })).json).toHaveBeenCalledWith(expect.objectContaining({ state: 'awaiting_payment',
@@ -294,7 +294,7 @@ it('keeps the screenshot conversation in recharge flow even when the general AI 
   const messages = ['Recharge a new customer ID'];
   expect((await request({ messages })).json).toHaveBeenCalledWith(expect.objectContaining({ state: 'enter_subscriber' }));
   messages.push('3012586589');
-  expect((await request({ messages, connectionId: 'hall' })).json).toHaveBeenCalledWith(expect.objectContaining({ state: 'choose_operator', subscriberLastFour: '6589' }));
+  expect((await request({ messages, connectionId: 'hall' })).json).toHaveBeenCalledWith(expect.objectContaining({ state: 'choose_operator', subscriberId: '3012586589' }));
   expect(f.extract).not.toHaveBeenCalled();
   for (const followup of ['you recharge', 'ok']) {
     messages.push(followup);

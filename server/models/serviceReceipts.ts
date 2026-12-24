@@ -17,7 +17,7 @@ export function serviceReceiptData(ticket: Ticket, brandName: string) {
       ['Business', `DTH Tamizhan / ${business.legalName}`], ['Address', business.address], ['Phone', business.phone], ['Email', business.email], ['Website', business.website],
       ['Receipt number', ticket.receipt.number], ['Paid at (IST)', new Date(ticket.payment.paidAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })],
       ['Customer', ticket.name], ['Customer phone', ticket.phone], ['Request', ticket.ticketNo], ['Brand', brandName],
-      ['Subscriber ID', `${'*'.repeat(Math.max(0, ticket.subscriberId.length - 4))}${ticket.subscriberId.slice(-4)}`],
+      ['Subscriber ID', ticket.subscriberId],
       ['Service', `Complaint registration assistance service - ${brandName}`], ['Amount paid', 'INR 50.00'], ['Payment reference', ticket.payment.paymentId],
       ['Status', ticket.payment.status === 'refunded' ? 'Refunded' : 'Paid'],
     ], note: 'This is a computer generated receipt. Test payment: no real money collected. This receipt is not a tax invoice.' };
@@ -44,16 +44,19 @@ async function renderServiceReceipt(ticket: Ticket) {
 }
 export async function ensureServiceReceipt(ticketId: string) {
   const ticket = await reserveServiceReceipt(ticketId);
-  if (ticket.receipt.generatedAt) return ticket;
+  if (ticket.receipt.generatedAt && ticket.receipt.subscriberIdFormat === 'full') return ticket;
   const pdf = await renderServiceReceipt(ticket);
   await bucket().file(ticket.receipt.path!).save(pdf, { resumable: false, contentType: 'application/pdf', metadata: { cacheControl: 'private, no-store' } });
   const generatedAt = new Date().toISOString();
-  await getAdminFirestore().collection('tickets').doc(ticketId).update({ 'receipt.generatedAt': generatedAt });
-  return { ...ticket, receipt: { ...ticket.receipt, generatedAt } };
+  await getAdminFirestore().collection('tickets').doc(ticketId).update({
+    'receipt.generatedAt': generatedAt,
+    'receipt.subscriberIdFormat': 'full',
+  });
+  return { ...ticket, receipt: { ...ticket.receipt, generatedAt, subscriberIdFormat: 'full' as const } };
 }
 export async function downloadServiceReceipt(ticketId: string) {
   const ticket = await reserveServiceReceipt(ticketId);
-  if (ticket.receipt.generatedAt && ticket.receipt.path) {
+  if (ticket.receipt.generatedAt && ticket.receipt.path && ticket.receipt.subscriberIdFormat === 'full') {
     try {
       const [pdf] = await bucket().file(ticket.receipt.path).download();
       return { pdf, ticket };

@@ -81,7 +81,7 @@ export function LaunchHomeContent({ currentLang: lang, catalog, user, isSignedIn
       {isSignedIn && recharge && <section className="home-mobile-connection">
         {connection && <div>
           <h2>{operatorName || say('Your saved connection', 'உங்கள் சேமித்த இணைப்பு')}</h2>
-          {connection.smartCardNumber && <p>{say('Customer ID', 'வாடிக்கையாளர் எண்')} •••• {connection.smartCardNumber.slice(-4)}</p>}
+          {connection.smartCardNumber && <p>{say('Customer ID', 'வாடிக்கையாளர் எண்')} <bdi className="customer-subscriber-id">{connection.smartCardNumber}</bdi></p>}
           {showCurrentPack && <>
             {matchingPack.packName && <p>{say('Current pack', 'தற்போதைய பேக்')}: {matchingPack.packName}</p>}
             <p className="home-mobile-validity">{say('Valid until', 'செல்லுபடியாகும் தேதி')} {dateFormat.format(packExpiry)}</p>
@@ -100,7 +100,7 @@ export function LaunchHomeContent({ currentLang: lang, catalog, user, isSignedIn
       {recent && <section className="home-mobile-connection home-mobile-last-recharge">
         <div>
           <h2>{say('Your last recharge', 'உங்கள் கடைசி ரீசார்ஜ்')}</h2>
-          <p>{recent.operatorName || operators.find(op => op.id === recent.operator)?.name}{recent.smartCardNumber && <> •••• {recent.smartCardNumber.slice(-4)}</>}</p>
+          <p>{recent.operatorName || operators.find(op => op.id === recent.operator)?.name}{recent.smartCardNumber && <> · <bdi className="customer-subscriber-id">{recent.smartCardNumber}</bdi></>}</p>
           <p>{currency.format(recent.amount)}
             {recentDate && Number.isFinite(recentDate.getTime()) && <> · <time dateTime={recent.transactionDate}>{dateFormat.format(recentDate)}</time></>}
           </p>
@@ -131,7 +131,7 @@ export function LaunchHomeContent({ currentLang: lang, catalog, user, isSignedIn
           <div className="home-task-cards">
             <HomeServiceCard id="home-recharge" title={say('Recharge', 'ரீசார்ஜ்')} description={say('Keep your favourite shows coming.', 'உங்கள் விருப்பமான நிகழ்ச்சிகளைத் தொடர்ந்து பாருங்கள்.')} icon={<CreditCard size={26} aria-hidden="true" />}>
 
-              <div className="home-task-detail">{connection ? <p className="home-saved-connection">{say('Your', 'உங்கள்')}{operatorName && <> {operatorName}</>}{connection.smartCardNumber?.trim() && <> <span className="home-masked-id">•••• {connection.smartCardNumber.slice(-4)}</span></>}{lastRecharge && <> · {say('last recharged on', 'கடைசியாக ரீசார்ஜ் செய்த நாள்')} {lastRecharge}</>}</p> : <p>{say('Choose your operator and enter your customer ID to get started.', 'உங்கள் நிறுவனத்தைத் தேர்ந்தெடுத்து வாடிக்கையாளர் எண்ணை உள்ளிடவும்.')}</p>}
+              <div className="home-task-detail">{connection ? <p className="home-saved-connection">{say('Your', 'உங்கள்')}{operatorName && <> {operatorName}</>}{connection.smartCardNumber?.trim() && <> <bdi className="customer-subscriber-id">{connection.smartCardNumber}</bdi></>}{lastRecharge && <> · {say('last recharged on', 'கடைசியாக ரீசார்ஜ் செய்த நாள்')} {lastRecharge}</>}</p> : <p>{say('Choose your operator and enter your customer ID to get started.', 'உங்கள் நிறுவனத்தைத் தேர்ந்தெடுத்து வாடிக்கையாளர் எண்ணை உள்ளிடவும்.')}</p>}
               {connection && recharge && daysLeft >= 0 && daysLeft <= 7 && <p className="home-expiry-notice">{say(Math.ceil(daysLeft) === 0 ? 'Your pack expires today.' : `Your pack expires in ${Math.ceil(daysLeft)} days.`, `உங்கள் பேக் ${Math.ceil(daysLeft)} நாட்களில் முடிவடைகிறது.`)}</p>}</div>
               <div className="home-task-bottom space-y-2">{rechargeAction}{anotherConnectionAction}{recharge && <Link className="home-task-action" to="/plans">{say('Recharge Packs', 'ரீசார்ஜ் பேக்குகள்')}<ArrowRight size={16} aria-hidden="true" /></Link>}</div>
             </HomeServiceCard>

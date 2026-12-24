@@ -142,7 +142,7 @@ export async function prepareAssistantRecharge(req: Request, res: Response): Pro
       const saved = boxes.filter(box => box.smartCardNumber === subscriberId && (!selectedId || box.operator === selectedId));
       if (saved.length === 1) newBox = saved[0];
       else if (!selectedId) {
-        res.json({ success: true, source, state: 'choose_operator', subscriberLastFour: subscriberId.slice(-4), intent,
+        res.json({ success: true, source, state: 'choose_operator', subscriberId, intent,
           operators: operators.filter(op => op.isEnabled !== false && op.isActive !== false).map(op => ({ id: op.id, name: op.name })) }); return;
       } else {
         const op = operators.find(op => op.id === selectedId);
@@ -161,7 +161,7 @@ export async function prepareAssistantRecharge(req: Request, res: Response): Pro
     const boxName = intent.boxName || commandBox;
     const matches = newBox ? [newBox] : connectionId ? boxes.filter(box => box.id === connectionId) :
       boxName ? boxes.filter(box => normalized(box.nickname) === normalized(boxName)) : boxes.length === 1 ? boxes : [];
-    const choices = (list: DthConnection[]) => list.map(box => ({ id: box.id, nickname: box.nickname, operatorName: box.operatorName, lastFour: box.smartCardNumber.slice(-4) }));
+    const choices = (list: DthConnection[]) => list.map(box => ({ id: box.id, nickname: box.nickname, operatorName: box.operatorName, subscriberId: box.smartCardNumber }));
     if (matches.length !== 1) { res.json({ success: true, source, state: 'choose_box', boxes: choices(matches.length ? matches : boxes), intent }); return; }
     let box = matches[0];
     // Cached lists are for conversation/selection only. Before recommending a

@@ -1658,7 +1658,7 @@ html[lang="ta"] :is(.task-language,.tabular-nums) { unicode-bidi: isolate; }
 .home-new-connection-info .home-pack-price{margin-bottom:10px;color:#302b28}
 .home-pack-price strong{font-size:23px;color:#68162f;font-variant-numeric:tabular-nums}
 .home-pack-price span{display:block;margin-top:4px;font-size:16px;line-height:1.55}
-.home-masked-id{white-space:nowrap;font-variant-numeric:tabular-nums}
+.customer-subscriber-id{overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .home-task-bottom{grid-column:1/-1;grid-row:4;padding-top:8px;min-width:0}
 .home-task-action{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:11px 14px;border:1px solid #68162f;border-radius:10px;color:#68162f;background:#fffdf9;font-size:15px;font-weight:650;text-decoration:none;text-align:center;line-height:1.4;box-sizing:border-box;white-space:normal}
 .home-task-bottom>.home-task-action{width:100%}

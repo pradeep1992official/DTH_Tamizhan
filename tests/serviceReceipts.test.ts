@@ -24,7 +24,7 @@ it('reserves the receipt atomically and reuses its number after PDF upload failu
   expect(f.records.get('server_receipt_counters/2026-27').value).toBe(1);
   expect(f.save).toHaveBeenCalledTimes(2);
   const data = serviceReceiptData(generated, 'Tata Play');
-  expect(JSON.stringify(data)).toContain('******7890'); expect(JSON.stringify(data)).not.toContain('1234567890');
+  expect(data.rows).toContainEqual(['Subscriber ID', '1234567890']);
   expect(data.rows.some(([label]) => label === 'GST')).toBe(false);
 });
 it('rejects a receipt before verified payment', async () => {
@@ -46,6 +46,14 @@ it('regenerates a stored receipt when its file is unavailable', async () => {
   const result = await downloadServiceReceipt('one');
   expect(result.pdf.toString()).toBe('%PDF-mock');
   expect(result.ticket.receipt.number).toBe(stored.receipt.number);
+});
+it('renders a legacy receipt with a full subscriber ID without changing its number', async () => {
+  const stored = await ensureServiceReceipt('one');
+  delete f.records.get('tickets/one').receipt.subscriberIdFormat;
+  const result = await downloadServiceReceipt('one');
+  expect(f.download).not.toHaveBeenCalled();
+  expect(result.ticket.receipt.number).toBe(stored.receipt.number);
+  expect(serviceReceiptData(result.ticket, 'Tata Play').rows).toContainEqual(['Subscriber ID', '1234567890']);
 });
 it('still rejects unverified payments when downloading directly', async () => {
   f.records.get('tickets/one').payment.paidAt = null;
