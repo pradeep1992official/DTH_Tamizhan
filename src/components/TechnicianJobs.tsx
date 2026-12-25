@@ -36,6 +36,11 @@ type JobAction = 'completed' | 'cancelled' | 'rescheduled';
 const backgroundRefreshMs = 120_000;
 const pushRefreshCooldownMs = 10_000;
 const firstPageReuseMs = 30_000;
+const quickVisitTimes = ['09:00', '14:00', '18:00'] as const;
+
+function visitTimestamp(date: string, time: string) {
+  return new Date(`${date}T${time}+05:30`);
+}
 
 function preferredJobMode(accepted: JobCount): JobMode {
   return accepted.count > 0 || accepted.hasMore ? 'mine' : 'open';
@@ -78,11 +83,14 @@ export function TechnicianJobs({ user, lang, onOpenAuth, onLanguageChange, onSig
   const [outcome, setOutcome] = useState<{ id: string; status: JobAction } | null>(null);
   const [outcomeNote, setOutcomeNote] = useState(''); const [outcomeError, setOutcomeError] = useState(''); const [notice, setNotice] = useState('');
   const [visitReason, setVisitReason] = useState<UnsuccessfulVisitReason | ''>('');
+  const [visitDate, setVisitDate] = useState('');
+  const [visitTime, setVisitTime] = useState('');
   const [navigationError, setNavigationError] = useState('');
   const [notifications, setNotifications] = useState<{ id: string; pinCode: string }[]>([]);
   const seenNotifications = useRef(new Set<string>());
   const [selectedJob, setSelectedJob] = useState<Job | null>(null);
   const detailHeading = useRef<HTMLHeadingElement>(null);
+  const outcomeHeading = useRef<HTMLElement>(null);
   const acceptedCall = useRef<HTMLAnchorElement>(null);
   const focusCall = useRef(false);
   const listRequest = useRef(0);
@@ -133,6 +141,9 @@ export function TechnicianJobs({ user, lang, onOpenAuth, onLanguageChange, onSig
     (focusCall.current ? acceptedCall.current ?? detailHeading.current : detailHeading.current)?.focus();
     focusCall.current = false;
   }, [selectedJob?.id]);
+  useEffect(() => {
+    if (outcome) outcomeHeading.current?.focus();
+  }, [outcome]);
   async function load({ more = false, signal, background = false, usePrefetched = false }: {
     more?: boolean;
     signal?: AbortSignal;
@@ -205,6 +216,20 @@ export function TechnicianJobs({ user, lang, onOpenAuth, onLanguageChange, onSig
   const acceptedLabel = (job: Job) => job.onTheWayAt
     ? say('On the way', 'வழியில் உள்ளார்')
     : say('Accepted', 'ஏற்றுக்கொண்டது');
+  const today = serviceVisitToday();
+  const tomorrow = new Date(Date.parse(`${today}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+  const plannedVisit = visitTimestamp(visitDate, visitTime);
+  const hasValidVisit = Number.isFinite(plannedVisit.getTime()) && plannedVisit.getTime() > Date.now();
+  const startOutcome = (job: Job, status: JobAction) => {
+    setOutcome({ id: job.id, status });
+    setOutcomeNote('');
+    setOutcomeError('');
+    setVisitReason('');
+    if (status === 'rescheduled') {
+      setVisitDate(quickVisitTimes.some(time => visitTimestamp(today, time).getTime() > Date.now()) ? today : tomorrow);
+      setVisitTime('');
+    }
+  };
 
   const contactActions = (job: Job, inDetails = false) => {
     if (!job.customer) return null;
@@ -271,16 +296,16 @@ export function TechnicianJobs({ user, lang, onOpenAuth, onLanguageChange, onSig
         <time dateTime={job.createdAt}><Calendar size={16} aria-hidden="true" />{new Date(job.createdAt).toLocaleString(locale, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' })}</time>
       </div>
       {job.scheduledVisitAt && <p className="technician-visit-schedule"><Calendar size={16} aria-hidden="true" /><span>{say('Rescheduled visit', 'மாற்றிய வருகை நேரம்')} · <time dateTime={job.scheduledVisitAt}>{scheduleLabel(job.scheduledVisitAt)}</time></span></p>}
-      {job.status === 'accepted' && <button type="button" className="technician-job-details-link" onClick={() => setSelectedJob(job)}>{say('View job details', 'பணி விவரங்கள்')}<ChevronRight size={16} aria-hidden="true" /></button>}
+      {job.status === 'accepted' && <div className="technician-card-work-actions">
+        <button type="button" className="technician-job-details-link" disabled={!!accepting} onClick={() => setSelectedJob(job)}>{say('View job details', 'பணி விவரங்கள்')}<ChevronRight size={16} aria-hidden="true" /></button>
+        {job.customer && <button type="button" className="technician-primary" disabled={!!accepting} onClick={() => {
+          setSelectedJob(job);
+          startOutcome(job, 'completed');
+        }}>{say('Mark completed', 'பணி முடிந்தது')}</button>}
+      </div>}
       </div></article>;
   };
   const jobDetails = (job: Job) => {
-    const startOutcome = (status: JobAction) => {
-      setOutcome({ id: job.id, status });
-      setOutcomeNote('');
-      setOutcomeError('');
-      setVisitReason('');
-    };
     const closeOutcome = () => setOutcome(null);
     return <article className="technician-accepted-details">
       <header className="technician-details-heading">
@@ -313,23 +338,19 @@ export function TechnicianJobs({ user, lang, onOpenAuth, onLanguageChange, onSig
           <p>{job.description}</p>
         </section>}
         <div className="technician-job-outcomes">{outcome?.id !== job.id ? <div className="technician-details-actions">
-          <button type="button" className="technician-primary" disabled={!!accepting} onClick={() => startOutcome('completed')}>{say('Mark as completed', 'பணி முடிந்தது')}</button>
-          {job.customer && <button type="button" className="technician-reschedule-button" disabled={!!accepting} onClick={() => startOutcome('rescheduled')}>{say('Reschedule', 'நேரத்தை மாற்று')}</button>}
-          <button type="button" className="technician-unable-button" disabled={!!accepting} onClick={() => startOutcome('cancelled')}>{say('Unable to complete?', 'முடிக்க முடியவில்லையா?')}</button>
+          <button type="button" className="technician-primary" disabled={!!accepting} onClick={() => startOutcome(job, 'completed')}>{say('Mark as completed', 'பணி முடிந்தது')}</button>
+          {job.customer && <button type="button" className="technician-reschedule-button" disabled={!!accepting} onClick={() => startOutcome(job, 'rescheduled')}>{say('Reschedule', 'நேரத்தை மாற்று')}</button>}
+          <button type="button" className="technician-unable-button" disabled={!!accepting} onClick={() => startOutcome(job, 'cancelled')}>{say('Unable to complete?', 'முடிக்க முடியவில்லையா?')}</button>
         </div> : <form onSubmit={async event => {
         event.preventDefault(); if (accepting) return;
         setOutcomeError('');
-        const fields = new FormData(event.currentTarget);
-        const visit = outcome.status === 'rescheduled'
-          ? new Date(`${fields.get('visitDate')}T${fields.get('visitTime')}:00+05:30`)
-          : null;
-        if (visit && (!Number.isFinite(visit.getTime()) || visit.getTime() <= Date.now())) {
+        if (outcome.status === 'rescheduled' && !hasValidVisit) {
           setOutcomeError(say('Choose a future visit date and time.', 'எதிர்கால வருகை தேதி மற்றும் நேரத்தைத் தேர்ந்தெடுக்கவும்.'));
           return;
         }
         setAccepting(job.id);
         try {
-          const payload = visit ? { status: 'rescheduled', scheduledVisitAt: visit.toISOString() } : {
+          const payload = outcome.status === 'rescheduled' ? { status: 'rescheduled', scheduledVisitAt: plannedVisit.toISOString() } : {
             status: outcome.status, note: outcomeNote, ...(outcome.status === 'cancelled' && visitReason ? { reason: visitReason } : {}),
           };
           const result = await technicianApi(`/api/technician/jobs/${encodeURIComponent(job.id)}/status`, payload);
@@ -345,30 +366,54 @@ export function TechnicianJobs({ user, lang, onOpenAuth, onLanguageChange, onSig
               : say('Job cancelled and returned to the open queue for other technicians. The admin can see your reason.', 'பணி ரத்து செய்யப்பட்டு, மற்ற தொழில்நுட்ப நிபுணர்கள் ஏற்க மீண்டும் பட்டியலில் சேர்க்கப்பட்டது. ரத்துக்கான காரணத்தை நிர்வாகி பார்க்கலாம்.'));
           setOutcome(null); setSelectedJob(null); setJobs(old => old.filter(row => row.id !== job.id));
           setCountRefresh({});
-          setMode(outcome.status === 'completed' ? 'completed' : 'mine');
+          const hasMoreWork = jobs.some(row => row.id !== job.id && row.status === 'accepted') || (counts.mine?.count ?? 0) > 1 || counts.mine?.hasMore;
+          setMode(outcome.status === 'completed' && !hasMoreWork ? 'completed' : 'mine');
         } catch (error) {
           setOutcomeError(say(error instanceof Error ? error.message : 'Update failed. Please retry.', 'பணி நிலையைப் புதுப்பிக்க முடியவில்லை. மீண்டும் முயலவும்.'));
         } finally { setAccepting(null); }
       }}>
-        <strong>{outcome.status === 'completed' ? say('Confirm this job is completed', 'இந்தப் பணி முடிந்ததை உறுதிப்படுத்தவும்') : outcome.status === 'rescheduled' ? say('Reschedule visit', 'வருகை நேரத்தை மாற்றவும்') : say('Why couldn’t you complete this job?', 'இந்தப் பணியை ஏன் முடிக்க முடியவில்லை?')}</strong>
-        {outcome.status === 'rescheduled' ? <div className="technician-reschedule-fields">
-          <label>{say('Visit date', 'வருகை தேதி')}<input name="visitDate" type="date" min={serviceVisitToday()} required disabled={!!accepting} /></label>
-          <label>{say('Visit time (IST)', 'வருகை நேரம் (இந்திய நேரம்)')}<input name="visitTime" type="time" required disabled={!!accepting} /></label>
-        </div> : <>
-          {outcome.status === 'cancelled' && <label>{say('Reason', 'காரணம்')}
-            <select required value={visitReason} onChange={event => setVisitReason(event.target.value as UnsuccessfulVisitReason | '')} disabled={!!accepting}>
-              <option value="">{say('Select a reason', 'காரணத்தைத் தேர்ந்தெடுக்கவும்')}</option>
-              {Object.entries(unsuccessfulVisitReasons).map(([key, reason]) => <option key={key} value={key}>{reason[lang]}</option>)}
-            </select>
-          </label>}
-          <label>
-            {outcome.status === 'completed' ? say('Completion note (optional)', 'பணி முடிவுக் குறிப்பு (விருப்பம்)') : visitReason === 'other' ? say('Describe the reason', 'காரணத்தை விவரிக்கவும்') : say('Additional details (optional)', 'கூடுதல் விவரங்கள் (விருப்பம்)')}
-            <textarea required={outcome.status === 'cancelled' && visitReason === 'other'} minLength={outcome.status === 'cancelled' && visitReason === 'other' ? 5 : undefined} maxLength={outcome.status === 'cancelled' ? 450 : 500} rows={3} value={outcomeNote} onChange={event => setOutcomeNote(event.target.value)} disabled={!!accepting} />
-          </label>
+        <strong tabIndex={-1} ref={outcomeHeading}>{outcome.status === 'completed' ? say('Confirm this job is completed', 'இந்தப் பணி முடிந்ததை உறுதிப்படுத்தவும்') : outcome.status === 'rescheduled' ? say('Reschedule visit', 'வருகை நேரத்தை மாற்றவும்') : say('Why couldn’t you complete this job?', 'இந்தப் பணியை ஏன் முடிக்க முடியவில்லை?')}</strong>
+        {outcome.status === 'rescheduled' ? <>
+          <div className="technician-quick-choices" role="group" aria-label={say('Visit day', 'வருகை நாள்')}>
+            {[[today, say('Today', 'இன்று')], [tomorrow, say('Tomorrow', 'நாளை')]].map(([date, label]) =>
+              <button key={date} type="button" aria-pressed={visitDate === date} disabled={!!accepting} onClick={() => {
+                setVisitDate(date);
+                if (visitTimestamp(date, visitTime).getTime() <= Date.now()) setVisitTime('');
+              }}>{label}</button>)}
+          </div>
+          <div className="technician-quick-choices" role="group" aria-label={say('Visit time (IST)', 'வருகை நேரம் (இந்திய நேரம்)')}>
+            {quickVisitTimes.map(time => {
+              const timestamp = visitTimestamp(visitDate, time);
+              return <button key={time} type="button" aria-pressed={visitTime === time} disabled={!!accepting || !visitDate || timestamp.getTime() <= Date.now()} onClick={() => setVisitTime(time)}>
+                {new Intl.DateTimeFormat(locale, { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit' }).format(visitTimestamp(today, time))}
+              </button>;
+            })}
+          </div>
+          <details className="technician-optional-fields">
+            <summary>{say('Choose another date or time', 'வேறு நாள் அல்லது நேரம்')}</summary>
+            <div className="technician-reschedule-fields">
+              <label>{say('Visit date', 'வருகை தேதி')}<input name="visitDate" type="date" min={today} value={visitDate} onChange={event => setVisitDate(event.target.value)} disabled={!!accepting} /></label>
+              <label>{say('Visit time (IST)', 'வருகை நேரம் (இந்திய நேரம்)')}<input name="visitTime" type="time" value={visitTime} onChange={event => setVisitTime(event.target.value)} disabled={!!accepting} /></label>
+            </div>
+          </details>
+          {hasValidVisit && <p className="technician-visit-schedule"><Calendar size={16} aria-hidden="true" />{scheduleLabel(plannedVisit.toISOString())}</p>}
+        </> : <>
+          {outcome.status === 'cancelled' && <div className="technician-quick-choices technician-reason-choices" role="group" aria-label={say('Reason', 'காரணம்')}>
+            {(Object.keys(unsuccessfulVisitReasons) as UnsuccessfulVisitReason[]).map(reason =>
+              <button key={reason} type="button" aria-pressed={visitReason === reason} disabled={!!accepting} onClick={() => setVisitReason(reason)}>{unsuccessfulVisitReasons[reason][lang]}</button>)}
+          </div>}
+          {outcome.status === 'cancelled' && visitReason === 'other'
+            ? <label>{say('Describe the reason', 'காரணத்தை விவரிக்கவும்')}
+              <textarea required minLength={5} maxLength={450} rows={3} value={outcomeNote} onChange={event => setOutcomeNote(event.target.value)} disabled={!!accepting} />
+            </label>
+            : (outcome.status === 'completed' || visitReason) && <details className="technician-optional-fields">
+              <summary>{say('Add a note (optional)', 'குறிப்பு சேர் (விருப்பம்)')}</summary>
+              <textarea aria-label={say('Note', 'குறிப்பு')} maxLength={outcome.status === 'cancelled' ? 450 : 500} rows={2} value={outcomeNote} onChange={event => setOutcomeNote(event.target.value)} disabled={!!accepting} />
+            </details>}
         </>}
         {outcomeError && <p role="alert" className="technician-postal-warning">{outcomeError}</p>}
         <div className="technician-actions">
-          <button className={`technician-primary${outcome.status === 'cancelled' ? ' technician-confirm-cancellation' : ''}`} disabled={!!accepting} type="submit">
+          <button className={`technician-primary${outcome.status === 'cancelled' ? ' technician-confirm-cancellation' : ''}`} disabled={!!accepting || (outcome.status === 'cancelled' && !visitReason) || (outcome.status === 'rescheduled' && !hasValidVisit)} type="submit">
             {accepting ? say('Saving…', 'சேமிக்கிறது…') : outcome.status === 'completed' ? say('Confirm completed', 'முடிவை உறுதி செய்') : outcome.status === 'rescheduled' ? say('Save new visit', 'நேரத்தைச் சேமி') : say('Confirm cancellation', 'பணியை ரத்து செய்')}
           </button>
           <button type="button" disabled={!!accepting} onClick={closeOutcome}>{say('Go back', 'திரும்பு')}</button>
