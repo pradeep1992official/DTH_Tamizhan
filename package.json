@@ -17,7 +17,7 @@
     "test": "vitest run",
     "test:unit": "vitest run tests/calculateSavings.test.ts tests/filterAndSortPlans.test.ts tests/excelParser.test.ts",
     "test:rules": "npx vitest run tests/firestore.rules.test.ts tests/newConnectionCatalog.rules.test.ts",
-    "test:emulator": "firebase emulators:exec --only firestore \"npx vitest run tests/firestore.rules.test.ts tests/newConnectionCatalog.rules.test.ts\"",
+    "test:emulator": "npm exec --yes --package=firebase-tools@16.0.1 -- firebase emulators:exec --project demo-dth-tamizhan --only firestore \"npm run test:rules\"",
     "backfill:connection-ledger": "tsx scripts/backfill-new-connection-ledger.ts",
     "seed:catalog": "tsx scripts/seed-new-connection.ts",
     "type-check": "tsc --noEmit"
