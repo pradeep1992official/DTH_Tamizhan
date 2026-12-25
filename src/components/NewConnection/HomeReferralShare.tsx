@@ -44,8 +44,8 @@ export function HomeReferralShare({ lang, referral, isSignedIn, onOpenAuth }: {
   return <section className="home-referral-card" aria-labelledby="home-referral-title">
     <div className="home-referral-heading">
       <Gift size={25} aria-hidden="true" />
-      <div><h2 id="home-referral-title">{enabled ? say('Refer friends. Earn rewards.', 'நண்பர்களைப் பரிந்துரையுங்கள். வெகுமதி பெறுங்கள்.') : say('Share DTH Tamizhan', 'DTH தமிழனைப் பகிருங்கள்')}</h2>
-        <p>{enabled && isSignedIn ? say('Share your personal link with friends and family. Earn rewards on eligible completed services.', 'உங்கள் இணைப்பை நண்பர்கள், குடும்பத்தினருடன் பகிருங்கள். தகுதியான சேவைகள் முடிந்த பிறகு வெகுமதி பெறுங்கள்.') : say('Help friends and family recharge easily.', 'நண்பர்களும் குடும்பத்தினரும் எளிதாக ரீசார்ஜ் செய்ய உதவுங்கள்.')}</p></div>
+      <div><h2 id="home-referral-title">{enabled ? say('Refer friends. Earn rewards.', 'பகிருங்கள். வெகுமதி பெறுங்கள்.') : say('Share DTH Tamizhan', 'DTH தமிழனைப் பகிருங்கள்')}</h2>
+        <p>{enabled && isSignedIn ? say('Share your personal link. Earn rewards when eligible services are completed.', 'உங்கள் இணைப்பை நண்பர்களுடன் பகிருங்கள். தகுதியான சேவை முடிந்ததும் வெகுமதி கிடைக்கும்.') : say('Help friends and family recharge easily.', 'நண்பர்களும் குடும்பத்தினரும் எளிதாக ரீசார்ஜ் செய்ய உதவுங்கள்.')}</p></div>
     </div>
     {awaitingPersonalLink ? <div className="home-referral-status" role="status">
       {referral?.unavailable ? say('Your referral link could not be loaded.', 'உங்கள் பரிந்துரை இணைப்பை ஏற்ற முடியவில்லை.') : say('Loading your referral link…', 'உங்கள் பரிந்துரை இணைப்பை ஏற்றுகிறது…')}
