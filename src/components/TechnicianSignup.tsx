@@ -64,7 +64,9 @@ export function TechnicianSignup({ user, lang, onOpenAuth, onLanguageChange, onS
   }
   const verified = technicianPhoneVerified(draft.phone, auth?.currentUser?.phoneNumber ?? undefined);
   if (application?.status === 'approved') {
-    return user ? <TechnicianProfile application={application} lang={lang} onLanguageChange={onLanguageChange} onSignOut={onSignOut} onOpenAuth={onOpenAuth} /> : null;
+    return user ? <TechnicianProfile application={application} lang={lang} onLanguageChange={onLanguageChange} onSignOut={onSignOut} onOpenAuth={onOpenAuth} onPhotoChange={photoAssetId => {
+      setApplication(current => current && { ...current, photoAssetId });
+    }} /> : null;
   }
   const statusText = { pending: say('Awaiting approval', 'ஒப்புதலுக்குக் காத்திருக்கிறது'), rejected: say('Changes requested', 'திருத்தங்கள் தேவை'), suspended: say('Profile paused', 'சுயவிவரம் இடைநிறுத்தப்பட்டுள்ளது') };
   return <section className="technician-page">

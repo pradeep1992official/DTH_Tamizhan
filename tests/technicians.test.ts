@@ -62,6 +62,24 @@ it('saves signup as pending and only owner approval activates the technician', a
   expect((await call('/api/technician/application', 'applicant')).data.application.status).toBe('approved');
   expect([...f.records.keys()].filter(key => key.startsWith('server_technician_audit/'))).toHaveLength(2);
 });
+it('lets an active technician replace only their own profile photo without changing approval', async () => {
+  const path = '/api/technician/profile/photo';
+  const photoAssetId = '9'.repeat(64);
+  f.records.set(`server_technician_assets/${photoAssetId}`, { uid: 'applicant', kind: 'profile', mime: 'image/png' });
+  await submitTechnicianApplication('applicant', input());
+  expect((await call(path, 'applicant', { photoAssetId })).status).toBe(403);
+  await reviewTechnicianApplication('applicant', 'owner', approve());
+  f.records.set(`server_technician_assets/${'8'.repeat(64)}`, { uid: 'other', kind: 'profile', mime: 'image/png' });
+  expect((await call(path, 'applicant', { photoAssetId: '8'.repeat(64) })).status).toBe(400);
+  expect((await call(path, 'applicant', { photoAssetId: input().idFrontAssetId })).status).toBe(400);
+  expect((await call(path, 'applicant', { photoAssetId, status: 'pending' })).status).toBe(400);
+  expect((await call(path, 'applicant', { photoAssetId })).data).toEqual({ success: true, photoAssetId });
+  expect((await call(path, 'applicant', { photoAssetId })).status).toBe(200);
+  const { application } = (await call('/api/technician/application', 'applicant')).data;
+  expect(application).toMatchObject({ photoAssetId, status: 'approved', verification: { phone: true, identity: true, profile: true }, revision: 3, pincodes: input().pincodes });
+  expect(f.records.get('server_technicians/applicant')).toMatchObject({ active: true });
+  expect([...f.records.values()].filter(record => record.action === 'profile_photo_updated')).toHaveLength(1);
+});
 it.each([undefined, 'applicant', 'other', 'admin'])('blocks non-owner approval and access to private admin details (%s)', async uid => {
   await submitTechnicianApplication('applicant', input());
   for (const path of ['/api/admin/technicians', '/api/admin/technicians/applicant']) expect((await call(path, uid)).status).toBe(uid ? 403 : 401);

@@ -345,9 +345,21 @@
 .technician-profile-page { padding-block: 8px 20px; }
 .technician-profile-page h1 { margin: 0 0 14px; color: var(--color-brand); font-size: clamp(1.5rem, 4vw, 2rem); font-weight: 750; line-height: 1.2; }
 .technician-profile-layout { display: grid; gap: 12px; }
-.technician-profile-identity { display: flex; align-items: center; align-self: start; gap: 12px; padding: 16px; border-radius: 12px; background: var(--color-brand); color: var(--color-ivory); }
+.technician-profile-identity { display: grid; align-self: start; gap: 8px; padding: 16px; border-radius: 12px; background: var(--color-brand); color: var(--color-ivory); }
+.technician-profile-identity-main { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.technician-profile-identity-main > div:last-child { min-width: 0; }
+.technician-photo-change { display: flex; align-items: center; gap: 6px; min-height: 44px; padding-block: 4px; font-weight: 650; text-decoration: underline; text-underline-offset: 3px; }
+.technician-photo-editor { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.technician-photo-editor img { width: 64px; height: 64px; border-radius: 8px; object-fit: cover; }
+.technician-photo-editor-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.technician-photo-editor-actions button { min-height: 44px; padding: 6px 9px; border: 1px solid var(--color-ivory); border-radius: 8px; font-weight: 650; }
+.technician-photo-editor-actions button:first-child { background: var(--color-ivory); color: var(--color-brand); }
+.technician-photo-editor-actions button:disabled, .technician-photo-change:disabled { opacity: .65; }
+.technician-profile-page .technician-profile-identity button:focus-visible { outline-color: var(--color-ivory); }
+.technician-photo-message { font-size: 0.875rem; overflow-wrap: anywhere; }
 .technician-profile-avatar { flex-shrink: 0; }
-.technician-profile-avatar img { display: none; }
+.technician-profile-avatar img { display: block; width: 64px; height: 64px; border-radius: 10px; object-fit: cover; background: var(--color-accent-soft); }
+.technician-profile-avatar img + svg { display: none; }
 .technician-profile-identity h2 { font-size: 1.375rem; font-weight: 750; overflow-wrap: anywhere; }
 .technician-profile-active { margin-top: 4px; }
 .technician-profile-active::before { content: ''; width: 7px; height: 7px; flex-shrink: 0; border-radius: 50%; background: #21834c; }
@@ -379,8 +391,7 @@
 .technician-profile-actions .technician-primary { min-height: 48px; font-size: 1rem; text-decoration: none; }
 .technician-profile-actions > button { display: inline-flex; align-items: center; justify-content: center; justify-self: center; gap: 7px; min-height: 44px; padding-inline: 12px; color: var(--color-brand); font-weight: 650; }
 @media (min-width: 740px) {
-  .technician-profile-avatar img { display: block; width: 88px; height: 88px; border-radius: 12px; object-fit: cover; background: var(--color-accent-soft); }
-  .technician-profile-avatar img + svg { display: none; }
+  .technician-profile-avatar img { width: 88px; height: 88px; border-radius: 12px; }
   .technician-profile-layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr); gap: 12px 18px; align-items: start; }
   .technician-profile-settings { grid-column: 2; grid-row: 1 / span 2; }
   .technician-profile-layout { grid-template-rows: auto 1fr; }

@@ -6,7 +6,7 @@ import rateLimit from 'express-rate-limit';
 import config from '../../firebase-applet-config.json';
 import { verifyAuthToken, isCallerAdminAuthorized, getAdminFirestore } from '../middleware/auth';
 import { orderCreateLimiter, adminLimiter } from '../middleware/rateLimiter';
-import { technicianApplication, submitTechnicianApplication, reviewTechnicianApplication, TechnicianError } from '../models/technicians';
+import { technicianApplication, submitTechnicianApplication, reviewTechnicianApplication, updateTechnicianProfilePhoto, TechnicianError } from '../models/technicians';
 import { technicianStatuses } from '../../src/lib/technicians';
 import { queryRecords } from '../queries';
 import { lookupTechnicianPin, PostalValidationError } from '../technicianPostal';
@@ -79,6 +79,12 @@ techniciansRouter.get('/api/technician/application', async (_req, res) => {
 });
 techniciansRouter.post('/api/technician/application', orderCreateLimiter, async (req, res) => {
   try { res.json({ success: true, application: await submitTechnicianApplication(res.locals.technicianUid, req.body) }); } catch (error) { failure(res, error); }
+});
+techniciansRouter.post('/api/technician/profile/photo', orderCreateLimiter, async (req, res) => {
+  try {
+    const { photoAssetId } = z.object({ photoAssetId: z.string().regex(/^[a-f0-9]{64}$/) }).strict().parse(req.body);
+    res.json({ success: true, photoAssetId: await updateTechnicianProfilePhoto(res.locals.technicianUid, photoAssetId) });
+  } catch (error) { failure(res, error); }
 });
 export function validTechnicianAsset(bytes: Buffer, mime: string, kind: 'identity-front' | 'identity-back' | 'profile' | 'toolkit') {
   if (!bytes.length || bytes.length > (kind === 'profile' ? 2 : 5) * 1024 * 1024) return false;

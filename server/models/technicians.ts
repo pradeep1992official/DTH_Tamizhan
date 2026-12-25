@@ -12,6 +12,33 @@ export async function technicianApplication(uid: string) {
   const account = await getAuth().getUser(uid);
   return { ...application, phoneVerified: technicianPhoneVerified(application.phone, account.phoneNumber) };
 }
+
+export async function updateTechnicianProfilePhoto(uid: string, photoAssetId: string) {
+  const db = getAdminFirestore();
+  return db.runTransaction(async tx => {
+    const ref = db.doc(`server_technician_applications/${uid}`);
+    const [application, registry, upload] = await Promise.all([
+      tx.get(ref),
+      tx.get(db.doc(`server_technicians/${uid}`)),
+      tx.get(db.doc(`server_technician_assets/${photoAssetId}`)),
+    ]);
+    const current = application.data() as TechnicianApplication | undefined;
+    if (current?.status !== 'approved' || registry.data()?.active !== true) {
+      throw new TechnicianError('Only approved, active technicians can change their profile photo.', 403);
+    }
+    const asset = upload.data();
+    if (asset?.uid !== uid || asset.kind !== 'profile' || !['image/jpeg', 'image/png'].includes(asset.mime)) {
+      throw new TechnicianError('Choose a profile photo uploaded from your account.', 400);
+    }
+    if (current.photoAssetId === photoAssetId) return photoAssetId;
+    const at = new Date().toISOString();
+    const revision = current.revision + 1;
+    tx.set(ref, { photoAssetId, revision, updatedAt: at }, { merge: true });
+    tx.create(db.collection('server_technician_audit').doc(), { uid, actor: uid, action: 'profile_photo_updated', revision, at });
+    return photoAssetId;
+  });
+}
+
 export async function submitTechnicianApplication(uid: string, input: unknown) {
   const value = technicianApplicationSchema.parse(input); const account = await getAuth().getUser(uid); const db = getAdminFirestore();
   const serviceAreas = await validateTechnicianPins(value.pincodes);
