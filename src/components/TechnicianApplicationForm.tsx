@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, CheckCircle, IdentificationCard, ShieldCheck, UploadSimple, UserCircle, Wrench } from '../lib/icons';
 import { districtTamil } from '../lib/newConnectionBookingCopy';
-import { downloadTechnicianAsset, technicianApi, uploadTechnicianAsset } from '../lib/technicianApi';
+import { fetchTechnicianAsset, technicianApi, uploadTechnicianAsset } from '../lib/technicianApi';
+import { prepareTechnicianUpload } from '../lib/technicianImageUpload';
 import { technicianApplicationSchema, technicianDraftSchema, technicianIdTypes, technicianPhoneVerified, type TechnicianApplication, type TechnicianDraft } from '../lib/technicians';
 import { serviceAreaIssue, type TechnicianServiceArea } from '../lib/technicianServiceAreas';
 import type { Language, UserProfile } from '../types';
@@ -15,7 +16,7 @@ const idTypesTamil: Record<typeof technicianIdTypes[number], string> = {
 };
 
 const uploads = [
-  { field: 'photoAssetId', kind: 'profile', icon: UserCircle, name: ['Your photo', 'உங்கள் புகைப்படம்'], help: ['Use a clear photo of your face.', 'உங்கள் முகம் தெளிவாகத் தெரியும் படம்.'] },
+  { field: 'photoAssetId', kind: 'profile', icon: UserCircle, name: ['Profile photo', 'சுயவிவரப் படம்'], help: ['Use a clear photo of your face.', 'உங்கள் முகம் தெளிவாகத் தெரியும் படம்.'] },
   { field: 'toolkitAssetId', kind: 'toolkit', icon: Wrench, name: ['Toolkit photo', 'கருவிகளின் படம்'], help: ['Show the tools you use for DTH work.', 'DTH பணிக்குப் பயன்படுத்தும் கருவிகளைக் காட்டவும்.'] },
   { field: 'idFrontAssetId', kind: 'identity-front', icon: IdentificationCard, name: ['ID front', 'அடையாள அட்டை முன்பக்கம்'], help: ['Include the whole front side.', 'முன்பக்கம் முழுவதும் தெரிய வேண்டும்.'] },
   { field: 'idBackAssetId', kind: 'identity-back', icon: IdentificationCard, name: ['ID back', 'அடையாள அட்டை பின்பக்கம்'], help: ['Include the whole back side.', 'பின்பக்கம் முழுவதும் தெரிய வேண்டும்.'] },
@@ -23,6 +24,7 @@ const uploads = [
 
 type Fields = TechnicianDraft['fields'];
 type Upload = typeof uploads[number];
+type UploadPreview = { assetId: string; url: string; mime: string };
 
 function initialFields(user: UserProfile, application: TechnicianApplication | null, phone?: string): Fields {
   const name = application?.name ?? user.displayName ?? '';
@@ -34,7 +36,7 @@ function initialFields(user: UserProfile, application: TechnicianApplication | n
     bio: application?.bio ?? '',
     skills: application?.skills ?? [],
     pincodes: application?.pincodes ?? [],
-    idType: application?.idType ?? technicianIdTypes[0],
+    idType: application?.idType ?? '',
     idName: application?.idName ?? name,
     idNumber: application?.idNumber ?? '',
     idFrontAssetId: application?.idFrontAssetId ?? '',
@@ -67,7 +69,12 @@ export function TechnicianApplicationForm({ user, application, verifiedPhone, la
   const [baseLookupFailed, setBaseLookupFailed] = useState(false);
   const [consent, setConsent] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [working, setWorking] = useState<'pins' | 'draft' | 'submit' | Upload['kind'] | null>(null);
+  const [working, setWorking] = useState<'pins' | 'draft' | 'submit' | 'preview' | Upload['kind'] | null>(null);
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
+  const [uploadError, setUploadError] = useState<{ field: Upload['field']; message: string } | null>(null);
+  const [previews, setPreviews] = useState<Partial<Record<Upload['field'], UploadPreview>>>({});
+  const previewUrls = useRef(new Map<Upload['field'], string>());
+  const mounted = useRef(true);
   const [error, setError] = useState('');
   const [feedback, setFeedback] = useState<'restored' | 'saved' | null>(null);
   const [areas, setAreas] = useState<Record<string, TechnicianServiceArea>>(
@@ -85,7 +92,7 @@ export function TechnicianApplicationForm({ user, application, verifiedPhone, la
       if (!parsed.success || parsed.data.revision !== revision) return;
       setFields(parsed.data.fields);
       setPinInput(parsed.data.pinInput);
-      setStep(parsed.data.fields.city.trim().length < 2 || parsed.data.fields.experienceYears === null ? 0 : parsed.data.step);
+      setStep(parsed.data.fields.city.trim().length < 2 || parsed.data.fields.experienceYears === null ? 0 : Math.min(2, parsed.data.step));
       setFeedback('restored');
     }).catch(() => {
       if (!controller.signal.aborted) setError(say('Saved draft could not be loaded. Try refreshing if you have one.', 'சேமித்த வரைவை ஏற்ற முடியவில்லை. வரைவு இருந்தால் பக்கத்தைப் புதுப்பிக்கவும்.'));
@@ -94,6 +101,16 @@ export function TechnicianApplicationForm({ user, application, verifiedPhone, la
     });
     return () => controller.abort();
   }, [user.uid, revision]);
+
+  useEffect(() => {
+    mounted.current = true;
+    const urls = previewUrls.current;
+    return () => {
+      mounted.current = false;
+      for (const url of urls.values()) URL.revokeObjectURL(url);
+      urls.clear();
+    };
+  }, []);
 
   useEffect(() => {
     if (focusStep.current) {
@@ -149,7 +166,6 @@ export function TechnicianApplicationForm({ user, application, verifiedPhone, la
     say('Let’s get started', 'தொடங்கலாம்'),
     say('Where can you provide service?', 'எந்தப் பகுதிகளில் சேவை வழங்குவீர்கள்?'),
     say('Photos and ID', 'படங்களும் அடையாளமும்'),
-    say('Review', 'சரிபார்ப்பு'),
   ];
   const signupTitle = application ? say('Edit application', 'விண்ணப்பத்தைத் திருத்தவும்') : say('Join as a technician', 'தொழில்நுட்ப நிபுணராக இணையவும்');
 
@@ -243,12 +259,73 @@ export function TechnicianApplicationForm({ user, application, verifiedPhone, la
   function selectFile(file: File | undefined, upload: Upload) {
     if (!file) return;
     void run(upload.kind, async () => {
+      setUploadProgress(null);
+      setUploadError(null);
       try {
-        change(upload.field, await uploadTechnicianAsset(file, upload.kind));
+        const prepared = await prepareTechnicianUpload(file, upload.kind);
+        setUploadProgress(0);
+        const id = await uploadTechnicianAsset(prepared, upload.kind, setUploadProgress);
+        if (!mounted.current) return;
+        rememberPreview(upload.field, id, prepared);
+        change(upload.field, id);
       } catch (failure) {
-        setError(say(failure instanceof Error ? failure.message : 'Upload failed. Choose the file again.', 'பதிவேற்றம் தோல்வியடைந்தது. கோப்பை மீண்டும் தேர்ந்தெடுக்கவும்.'));
+        setUploadError({ field: upload.field, message: say(failure instanceof Error ? failure.message : 'Upload failed. Choose the file again.', 'பதிவேற்றம் தோல்வியடைந்தது. கோப்பை மீண்டும் தேர்ந்தெடுக்கவும்.') });
       }
     });
+  }
+
+  function rememberPreview(field: Upload['field'], assetId: string, blob: Blob) {
+    if (!mounted.current) return;
+    const oldUrl = previewUrls.current.get(field);
+    if (oldUrl) URL.revokeObjectURL(oldUrl);
+    const url = URL.createObjectURL(blob);
+    previewUrls.current.set(field, url);
+    setPreviews(current => ({ ...current, [field]: { assetId, url, mime: blob.type } }));
+  }
+
+  function uploadCard(upload: Upload) {
+    const name = upload.name[ta ? 1 : 0];
+    const assetId = fields[upload.field];
+    const identity = upload.kind.startsWith('identity-');
+    const Icon = upload.icon;
+    const preview = previews[upload.field];
+    const isUploading = working === upload.kind;
+    const takePhoto = assetId ? say('Retake', 'மீண்டும் எடு') : say('Take photo', 'படம் எடு');
+    const pickFile = identity
+      ? upload.kind === 'identity-front' ? say('Upload front', 'முன்பக்கம் பதிவேற்று') : say('Upload back', 'பின்பக்கம் பதிவேற்று')
+      : say('Upload', 'பதிவேற்று');
+    const fileButton = (label: string, camera: boolean) => <label className="technician-wizard-upload-button">
+      <input type="file" accept={camera ? 'image/*' : identity ? 'image/*,application/pdf' : 'image/*'}
+        capture={camera ? upload.kind === 'profile' ? 'user' : 'environment' : undefined}
+        aria-label={`${label} – ${name}`} onChange={event => {
+          const file = event.currentTarget.files?.[0];
+          event.currentTarget.value = '';
+          selectFile(file, upload);
+        }} />
+      {camera ? <Icon size={19} aria-hidden="true" /> : <UploadSimple size={19} aria-hidden="true" />}{label}
+    </label>;
+    return <div className="technician-wizard-upload" key={upload.field}>
+      <h3>{name}</h3>
+      <p>{upload.help[ta ? 1 : 0]}</p>
+      {preview?.assetId === assetId && (preview.mime === 'application/pdf'
+        ? <a className="technician-document-preview-link" href={preview.url} target="_blank" rel="noreferrer">{say('Open PDF preview', 'PDF முன்னோட்டத்தைத் திற')}</a>
+        : <img className="technician-document-preview" src={preview.url} alt={name} />)}
+      <div className="technician-document-actions">
+        {(!identity || assetId) && fileButton(takePhoto, true)}
+        {fileButton(pickFile, false)}
+      </div>
+      {isUploading ? <div className="technician-upload-progress" role="status">
+        <span>{uploadProgress === null ? say('Preparing photo…', 'படம் தயாராகிறது…') : say(`Uploading… ${uploadProgress}%`, `பதிவேற்றம்… ${uploadProgress}%`)}</span>
+        <progress max={100} value={uploadProgress ?? undefined} aria-label={name} />
+      </div> : assetId && <div className="technician-wizard-upload-status">
+        <span><CheckCircle size={16} aria-hidden="true" />{say('Uploaded', 'பதிவேற்றப்பட்டது')}</span>
+        {preview?.assetId !== assetId && <button type="button" onClick={() => void run('preview', async () => {
+          try { rememberPreview(upload.field, assetId, await fetchTechnicianAsset(assetId)); }
+          catch { setError(say('Could not open the preview.', 'முன்னோட்டத்தைத் திறக்க முடியவில்லை.')); }
+        })}>{say('Preview', 'முன்னோட்டம்')}</button>}
+      </div>}
+      {uploadError?.field === upload.field && <p className="technician-postal-warning" role="alert">{uploadError.message}</p>}
+    </div>;
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -277,19 +354,17 @@ export function TechnicianApplicationForm({ user, application, verifiedPhone, la
         if (!await checkPins(fields.pincodes)) return;
         goTo(2);
       });
-    } else if (step === 2) {
+    } else {
       if (!uploads.every(upload => fields[upload.field])) {
         setError(say('Add all four photos or documents before continuing.', 'தொடரும் முன் நான்கு படங்கள் அல்லது ஆவணங்களையும் சேர்க்கவும்.'));
         return;
       }
-      if (fields.idName.trim().length < 2 || !(isAadhaar ? /^\d{4}$/ : /^[A-Z0-9 /-]{4,30}$/i).test(fields.idNumber.trim())) {
+      if (!fields.idType || fields.idName.trim().length < 2 || !(isAadhaar ? /^\d{4}$/ : /^[A-Z0-9 /-]{4,30}$/i).test(fields.idNumber.trim())) {
         setError(isAadhaar
           ? say('Enter the name on your ID and the last four Aadhaar digits.', 'ஆவணத்தின் பெயரையும் ஆதாரின் கடைசி நான்கு இலக்கங்களையும் உள்ளிடவும்.')
-          : say('Enter the name and number shown on your ID.', 'ஆவணத்தில் உள்ள பெயரையும் எண்ணையும் உள்ளிடவும்.'));
+          : say('Choose an ID type and enter the name and number shown on it.', 'அடையாள ஆவண வகையைத் தேர்ந்தெடுத்து அதிலுள்ள பெயரையும் எண்ணையும் உள்ளிடவும்.'));
         return;
       }
-      goTo(3);
-    } else {
       const input = technicianApplicationSchema.safeParse({ ...fields, consent });
       if (!input.success) {
         setError(say('Check your details and tick the consent box.', 'விவரங்களைச் சரிபார்த்து ஒப்புதல் பெட்டியைத் தேர்ந்தெடுக்கவும்.'));
@@ -312,7 +387,7 @@ export function TechnicianApplicationForm({ user, application, verifiedPhone, la
       {step === 0 && !application
         ? <Link className="technician-signup-back" to="/account" aria-label={say('Back to My Account', 'எனது கணக்கிற்குத் திரும்பு')}><ArrowLeft size={22} aria-hidden="true" /></Link>
         : <button type="button" className="technician-signup-back" disabled={busy} aria-label={say('Back', 'பின் செல்')} onClick={() => step ? goTo(step - 1) : onCancel()}><ArrowLeft size={22} aria-hidden="true" /></button>}
-      <h1>{step === 0 ? signupTitle : step === 1 ? say('Service areas', 'சேவைப் பகுதிகள்') : headings[step]}</h1>
+      <h1>{step === 0 ? signupTitle : step === 1 ? say('Service areas', 'சேவைப் பகுதிகள்') : say('Verify Your Profile', 'சுயவிவரத்தைச் சரிபார்')}</h1>
     </header>
     <div className="technician-wizard-top">
       <ol className="technician-wizard-progress" aria-label={say('Registration progress', 'பதிவு முன்னேற்றம்')}>
@@ -396,51 +471,21 @@ export function TechnicianApplicationForm({ user, application, verifiedPhone, la
         </>}
       </>}
       {step === 2 && <>
-        <p>{say('Add your photo, a photo of your tools, and both sides of your ID. Your ID is shared only with the owner reviewing your application.', 'உங்கள் படம், கருவிகளின் படம், அடையாள அட்டையின் இரு பக்கங்களையும் சேர்க்கவும். அடையாள ஆவணத்தை விண்ணப்பத்தைச் சரிபார்க்கும் உரிமையாளர் மட்டுமே பார்க்கலாம்.')}</p>
+        <div className="technician-wizard-uploads">{uploads.slice(0, 2).map(uploadCard)}</div>
+        <h3>{say('Identity document', 'அடையாள ஆவணம்')}</h3>
+        <p>{say('Upload both sides as photos or PDFs up to 5 MB each. Only you and the reviewer can view them.', 'இரு பக்கங்களையும் தலா 5 MB வரையிலான படம் அல்லது PDF ஆகப் பதிவேற்றவும். நீங்களும் சரிபார்ப்பவரும் மட்டுமே அவற்றைப் பார்க்கலாம்.')}</p>
         <div className="technician-wizard-inputs">
           <label>{say('ID type', 'அடையாள ஆவண வகை')}<select value={fields.idType} onChange={event => {
-            setFields(current => ({ ...current, idType: event.target.value as Fields['idType'], idNumber: '' }));
+            setFields(current => ({ ...current, idType: event.target.value as Fields['idType'], idNumber: '', idFrontAssetId: '', idBackAssetId: '' }));
             setError(''); setFeedback(null);
-          }}>{technicianIdTypes.map(type => <option key={type} value={type}>{ta ? idTypesTamil[type] : type}</option>)}</select></label>
+          }}><option value="" disabled>{say('Select ID type', 'ஆவண வகையைத் தேர்ந்தெடு')}</option>{technicianIdTypes.map(type => <option key={type} value={type}>{ta ? idTypesTamil[type] : type}</option>)}</select></label>
           <label>{isAadhaar ? say('Last 4 Aadhaar digits', 'ஆதாரின் கடைசி 4 இலக்கங்கள்') : say('ID number', 'அடையாள எண்')}
             <input required autoComplete="off" inputMode={isAadhaar ? 'numeric' : 'text'} maxLength={isAadhaar ? 4 : 30} value={fields.idNumber} onChange={event => change('idNumber', isAadhaar ? event.target.value.replace(/\D/g, '').slice(0, 4) : event.target.value.toUpperCase())} />
           </label>
           <label>{say('Name on ID', 'ஆவணத்தில் உள்ள பெயர்')}<input required autoComplete="off" maxLength={100} value={fields.idName} onChange={event => change('idName', event.target.value)} /></label>
         </div>
         {isAadhaar && <p className="technician-postal-warning">{say('Use masked copies that show only the last four Aadhaar digits.', 'கடைசி நான்கு ஆதார் இலக்கங்கள் மட்டும் தெரியும் மறைக்கப்பட்ட நகல்களைப் பயன்படுத்தவும்.')}</p>}
-        <div className="technician-wizard-uploads">
-          {uploads.map(upload => {
-            const name = upload.name[ta ? 1 : 0];
-            const assetId = fields[upload.field];
-            const identity = upload.kind.startsWith('identity-');
-            const Icon = upload.icon;
-            return <div className="technician-wizard-upload" key={upload.field}>
-              <h3><Icon size={19} aria-hidden="true" />{name}</h3>
-              <p>{upload.help[ta ? 1 : 0]}</p>
-              <label className="technician-wizard-upload-button">
-                <input type="file" accept={identity ? 'image/jpeg,image/png,application/pdf' : 'image/jpeg,image/png'} aria-label={`${assetId ? say('Replace', 'மாற்று') : say('Add', 'சேர்')} ${name}`} onChange={event => {
-                  const file = event.currentTarget.files?.[0];
-                  event.currentTarget.value = '';
-                  selectFile(file, upload);
-                }} />
-                {assetId ? <CheckCircle size={22} aria-hidden="true" /> : <UploadSimple size={22} aria-hidden="true" />}
-                {working === upload.kind ? say('Uploading…', 'பதிவேற்றுகிறது…') : assetId ? say('Replace file', 'கோப்பை மாற்று') : identity ? say('Add file', 'கோப்பைச் சேர்') : say('Add photo', 'படத்தைச் சேர்')}
-              </label>
-              {assetId && <div className="technician-wizard-upload-status">
-                <span role="status">{say('Uploaded', 'பதிவேற்றப்பட்டது')}</span>
-                {identity && <button type="button" onClick={() => void downloadTechnicianAsset(assetId).catch(() => setError(say('Could not open the file.', 'கோப்பைத் திறக்க முடியவில்லை.')))}>{say('View file', 'கோப்பைப் பார்')}</button>}
-              </div>}
-            </div>;
-          })}
-        </div>
-      </>}
-      {step === 3 && <>
-        <p>{say('Check your details before sending them for approval.', 'ஒப்புதலுக்கு அனுப்பும் முன் உங்கள் விவரங்களைச் சரிபார்க்கவும்.')}</p>
-        <dl className="technician-wizard-review">
-          <div><dt>{stages[0]} <button type="button" onClick={() => goTo(0)}>{say('Edit', 'திருத்து')}</button></dt><dd>{fields.name} · +91 {fields.phone} · {fields.city}</dd></div>
-          <div><dt>{stages[1]} <button type="button" onClick={() => goTo(1)}>{say('Edit', 'திருத்து')}</button></dt><dd>{fields.pincodes.join(', ')}</dd></div>
-          <div><dt>{stages[2]} <button type="button" onClick={() => goTo(2)}>{say('Edit', 'திருத்து')}</button></dt><dd>{uploads.filter(upload => fields[upload.field]).length}/4 {say('uploaded', 'பதிவேற்றப்பட்டது')}</dd></div>
-        </dl>
+        <div className="technician-wizard-uploads">{uploads.slice(2).map(uploadCard)}</div>
         <label className="technician-wizard-consent"><input type="checkbox" checked={consent} onChange={event => setConsent(event.target.checked)} />
           <span>{say('My details are correct. I agree to identity and profile verification.', 'எனது விவரங்கள் சரியானவை. அடையாளம் மற்றும் சுயவிவரச் சரிபார்ப்புக்கு ஒப்புக்கொள்கிறேன்.')}</span>
         </label>
@@ -451,8 +496,8 @@ export function TechnicianApplicationForm({ user, application, verifiedPhone, la
       {step === 1 && <p className="technician-area-count" role="status">{say(`${fields.pincodes.length} of 10 areas selected · minimum 3`, `10 பகுதிகளில் ${fields.pincodes.length} தேர்வு · குறைந்தது 3`)}</p>}
       {step > 0 && <button type="button" className="technician-wizard-secondary" disabled={busy} onClick={() => goTo(step - 1)}>{say('Back', 'பின் செல்')}</button>}
       {step === 0 && application && <button type="button" className="technician-wizard-secondary" disabled={busy} onClick={onCancel}>{say('Cancel', 'ரத்து செய்')}</button>}
-      <button type="submit" className="technician-primary" disabled={busy || (step === 3 && !consent)}>
-        {working === 'submit' ? say('Sending…', 'அனுப்புகிறது…') : step < 3 ? say('Continue', 'தொடரவும்') : application ? say('Send changes', 'மாற்றங்களை அனுப்பு') : say('Submit application', 'விண்ணப்பத்தை அனுப்பு')}<ArrowRight size={20} aria-hidden="true" />
+      <button type="submit" className="technician-primary" disabled={busy || (step === 2 && !consent)}>
+        {working === 'submit' ? say('Sending…', 'அனுப்புகிறது…') : step < 2 ? say('Continue', 'தொடரவும்') : application ? say('Send changes', 'மாற்றங்களை அனுப்பு') : say('Submit for approval', 'ஒப்புதலுக்கு அனுப்பு')}<ArrowRight size={20} aria-hidden="true" />
       </button>
     </div>
   </form>;

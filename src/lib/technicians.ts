@@ -30,7 +30,7 @@ export const technicianDraftSchema = z.object({
     name: text(100), phone: z.string().regex(/^\d{0,10}$/), city: text(100),
     experienceYears: technicianDraftFields.experienceYears.nullable(), bio: technicianDraftFields.bio, skills: technicianDraftFields.skills,
     pincodes: z.array(z.string().regex(/^[1-9]\d{5}$/)).max(10),
-    idType: technicianDraftFields.idType, idName: text(100), idNumber: text(30),
+    idType: z.union([z.literal(''), technicianDraftFields.idType]), idName: text(100), idNumber: text(30),
     idFrontAssetId: draftAssetId, idBackAssetId: draftAssetId, photoAssetId: draftAssetId, toolkitAssetId: draftAssetId,
   }).strict(),
 }).strict().refine(({ fields }) => fields.idType !== 'Aadhaar (last 4 digits)' || /^\d{0,4}$/.test(fields.idNumber), {
