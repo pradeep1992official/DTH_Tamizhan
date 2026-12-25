@@ -1457,7 +1457,7 @@ html[lang="ta"] :is(.task-language,.tabular-nums) { unicode-bidi: isolate; }
   border-radius: 12px;
   background: var(--color-paper);
 }
-.help-contact-options > a {
+.help-contact-options > :is(a, button) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1473,7 +1473,7 @@ html[lang="ta"] :is(.task-language,.tabular-nums) { unicode-bidi: isolate; }
   text-align: center;
   text-decoration: none;
 }
-.help-contact-options > a:hover {
+.help-contact-options > :is(a, button):hover {
   border-color: var(--color-brand);
   color: var(--color-brand);
 }
@@ -1665,20 +1665,6 @@ html[lang="ta"] :is(.task-language,.tabular-nums) { unicode-bidi: isolate; }
     .customer-mobile-nav a, .customer-mobile-nav .recharge-chat-launcher { font-size: 11px; }
   }
   .customer-mobile-nav a[aria-current="page"] { font-weight: 750; background: var(--color-accent-soft); }
-  .customer-mobile-help {
-    position: absolute;
-    inset-inline-end: max(16px, env(safe-area-inset-right, 0px));
-    bottom: calc(100% + 12px);
-    display: grid;
-    place-items: center;
-    width: 48px;
-    height: 48px;
-    border-radius: 50%;
-    background: var(--color-brand);
-    color: #fff;
-    box-shadow: 0 3px 12px #0003;
-  }
-  .has-customer-mobile-nav:has(.app-main :is(input, textarea, select):focus) .customer-mobile-help { display: none; }
 }
 .home-scroll-down:hover{background:#f2e5e6}
 .home-scroll-down:focus-visible{outline:3px solid #68162f;outline-offset:4px}

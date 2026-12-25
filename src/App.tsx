@@ -23,7 +23,7 @@ import { normalizeSubscriberId, subscriberError } from './lib/subscriberValidati
 import { calculateConnectionExpiry, getPackDuration } from './lib/connectionExpiry';
 import type { PreviousRecharge } from './lib/rechargeRecommendations';
 import React, { useState, useEffect, useRef } from 'react';
-import { Lifebuoy, House, Television, History, User } from './lib/icons';
+import { House, Television, History, User } from './lib/icons';
 import {
   BrowserRouter,
   Routes,
@@ -694,10 +694,6 @@ export function MainApp() {
       </footer>}
 
       {showCustomerNavigation && <div className="customer-mobile-dock">
-        {(location.pathname === '/' || location.pathname === '/account') && <Link className="customer-mobile-help" to="/help"
-          aria-label={currentLang === 'ta' ? 'உதவி' : 'Get Help'} title={currentLang === 'ta' ? 'உதவி' : 'Get Help'}>
-          <Lifebuoy size={24} aria-hidden="true" />
-        </Link>}
         <nav className="customer-mobile-nav" aria-label={t.uiMainNavigation}>
           <Link to="/" aria-current={activeMobileTab === 'home' ? 'page' : undefined}><House size={21} aria-hidden="true" /><span>{currentLang === 'ta' ? 'முகப்பு' : 'Home'}</span></Link>
           {recharge && <Link to="/recharge" aria-current={activeMobileTab === 'recharge' ? 'page' : undefined}><Television size={21} aria-hidden="true" /><span>{currentLang === 'ta' ? 'ரீசார்ஜ்' : 'Recharge'}</span></Link>}

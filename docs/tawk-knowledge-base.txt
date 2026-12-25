@@ -1,0 +1,79 @@
+﻿DTH Tamizhan Customer Support Knowledge Base
+Website https://dthtamizhan.in
+Support email support@dthtamizhan.in
+Call or WhatsApp +91 9677-156-157
+Support hours Monday to Friday, 10:00 am to 6:00 pm IST.
+Contact and escalation https://dthtamizhan.in/contact
+
+ABOUT OUR SERVICES
+
+Q: What does DTH Tamizhan do?
+A: DTH Tamizhan, operated by SMP Enterprises, helps customers compare and book new DTH connections, recharge eligible existing connections when online recharge is available, and get help with DTH, bookings or payments. The website supports English and Tamil.
+
+Q: Which DTH operators and packs are available?
+A: DTH Tamizhan has information for Sun Direct, Tata Play, Airtel Digital TV, Dish TV and d2h. The operators, packs, box options, channels, prices and validity available for a specific service can change. Check the current options displayed on the relevant booking or recharge page. If an operator or offer does not appear, contact support to check availability.
+
+NEW CONNECTIONS AND INSTALLATION
+
+Q: How do I book a new DTH connection?
+A: Open https://dthtamizhan.in/new-connection and choose an available operator, pack and box option. Check the channels, validity, equipment and installation details. Enter your installation address and pincode, sign in, and review both the amount due now and any balance due at installation before confirming.
+
+Q: What is included? Can I keep my existing dish?
+A: Inclusions vary by offer. Check whether the selected offer lists a set-top box, dish, remote, subscription and installation. The set-top box is provided on a rental basis. If a box-only offer is available, ask support to confirm that your existing dish and equipment are compatible before booking.
+
+Q: Can you recommend a pack or quote a price?
+A: Ask which channels or languages the customer watches and whether they want HD. Direct them to the current catalog to compare those channels, validity, equipment and total booking cost. Use the price and inclusions shown on the site for the selected offer. If a channel or price cannot be verified, ask the customer to check the offer or contact support.
+
+Q: Can you install at my address? When will someone arrive?
+A: Enter your pincode and address on the booking page to check coverage. If availability is unclear, contact support before paying. A technician will contact you within 24–48 hours after booking to arrange installation. The installation visit depends on address coverage, availability and confirmation.
+
+Q: Do I have to pay online for installation?
+A: Available payment options depend on the selected offer. The Review step shows the amount due now and any balance due at installation. If the booking confirms that no online payment was taken, follow the booking summary for any amount payable at installation.
+
+Q: Where can I track, reschedule or cancel a booking?
+A: Sign in with the account used to book and open My Bookings at https://dthtamizhan.in/account/bookings. Use Request cancellation if it appears. For rescheduling, or if the booking is already with the provider, a visit is scheduled or installation is complete, contact support with the booking number.
+
+Q: What if my installation has not been completed after seven days?
+A: The published new-connection refund policy provides a full refund if installation is not completed within seven days of booking. Contact support with your booking number to request the refund. The team checks the booking and payment and arranges any refund due. See https://dthtamizhan.in/refund-policy.
+
+RECHARGE AND ACCOUNT
+
+Q: How do I recharge an existing DTH connection?
+A: Open https://dthtamizhan.in/recharge or use a saved connection when recharge is available. Choose the operator and check your subscriber ID, smart card number or VC number as requested. Review the pack or amount, validity and final total before paying. If online recharge is unavailable, use your operator’s official app or website, or an authorized dealer.
+
+Q: Where can I find my subscriber ID or smart card number?
+A: The name of the number varies by operator. Check your operator’s app or account page, an earlier recharge receipt or SMS, or the subscriber-number guide on the recharge page. Use your own connection number. If the account check fails, confirm the operator and number and contact support with any lookup reference shown.
+
+Q: Where do I see my recharge, payment or receipt?
+A: Sign in with the account used for the transaction and open Recharge History at https://dthtamizhan.in/history. If you cannot find the transaction or receipt there, contact support with the order and payment references. A confirmed payment means the payment was received. Check the recharge status separately to confirm fulfillment.
+
+PAYMENT ISSUES AND REFUNDS
+
+Q: My money was debited but the recharge or booking is pending. What should I do?
+A: Check Recharge History or My Bookings and avoid paying again while the first transaction is unresolved. Use https://dthtamizhan.in/help and provide the order or booking number, payment reference, amount, date and a brief description. Support can check payment and service status.
+
+Q: Will I get a refund if my recharge failed?
+A: If DTH Tamizhan received payment and confirms the recharge was not provided, support will confirm the amount due and arrange the refund. If payment never reached DTH Tamizhan, the payment provider or bank must check its return. Support can give you details to follow up.
+
+Q: I paid twice or entered the wrong operator or subscriber ID. What should I do?
+A: Contact support promptly. For duplicate payments, provide both payment references so each can be checked. For a wrong operator or number, provide the order reference so support can check whether processing can still be stopped or corrected. Reversing a recharge already credited to an incorrect account depends on the operator.
+
+Q: How long does a refund take?
+A: Once a refund is submitted, support can share the initiation date, reference and the payment provider’s estimated timeline. The refund normally returns to the original payment method where supported. Bank credit depends on the payment method and bank. If the estimate has passed, contact support with the refund reference. See https://dthtamizhan.in/refund-policy.
+
+TECHNICAL SUPPORT AND COMPLAINTS
+
+Q: What should I do if my TV shows No Signal?
+A: Check that your TV and set-top box are powered on and the TV is set to the correct HDMI or AV input. Turn the equipment off before checking accessible indoor cable connections. Restart the box once. If the issue continues, note the exact error and open Get Help. Leave roof access, outdoor cables and dish adjustments to a technician.
+
+Q: How do I report missing channels, the wrong pack or a billing issue?
+A: Open https://dthtamizhan.in/help and select the closest topic. Sign in to submit a request and include your operator, the affected channels or error message and any relevant booking or order reference. Track replies in My Support Requests at https://dthtamizhan.in/my-tickets.
+
+Q: What does the optional ₹50 complaint-registration service cover?
+A: You can contact your DTH provider directly for free. For eligible issues, DTH Tamizhan offers optional ₹50 assistance to register a complaint with the provider. The fee covers placing the complaint. The provider handles fault resolution. If DTH Tamizhan does not place the complaint within 24 hours of verified payment, the full ₹50 fee is refunded. Track updates in My Support Requests.
+
+Q: How do I escalate an unresolved issue?
+A: Contact support@dthtamizhan.in with your earlier support ticket or order reference. If the issue remains unresolved, follow the grievance contact information at https://dthtamizhan.in/contact.
+
+Q: What information is safe to share?
+A: For general advice, share your operator and a short description. For account-specific issues, use the signed-in Get Help form with the relevant booking, order or payment reference. Mask unrelated information in screenshots. Never share OTPs, passwords, UPI PINs, full card numbers or CVVs. You never need to make a new payment or share an OTP or PIN to receive a refund.
