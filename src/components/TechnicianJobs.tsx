@@ -56,6 +56,13 @@ function fetchJobs(mode: JobMode, cursor?: string | null, signal?: AbortSignal):
   return technicianApi(`/api/technician/jobs?${query}`, undefined, signal);
 }
 
+function issueLabel(issueType: string, lang: Language) {
+  const problem = helpProblems[issueType as keyof typeof helpProblems];
+  if (problem) return problem[lang];
+  if (lang === 'en') return issueType.replace(/_/g, ' ');
+  return issueType === 'box_issue' ? 'செட்-டாப் பாக்ஸ் கோளாறு' : 'பிற பிரச்சனை';
+}
+
 export function TechnicianJobs({ user, lang, onOpenAuth, onLanguageChange, onSignOut }: {
   user: UserProfile | null;
   lang: Language;
@@ -149,7 +156,7 @@ export function TechnicianJobs({ user, lang, onOpenAuth, onLanguageChange, onSig
       setCursor(data.nextCursor);
       recordCount(mode, (more ? jobs.length : 0) + data.jobs.length, data.nextCursor);
     }
-    catch (error) { if (isCurrent() && !background) setError(error instanceof Error ? error.message : say('Please retry.', 'மீண்டும் முயலவும்.')); }
+    catch (error) { if (isCurrent() && !background) setError(say(error instanceof Error ? error.message : 'Please retry.', 'பணிகளை ஏற்ற முடியவில்லை. மீண்டும் முயலவும்.')); }
     finally { if (isCurrent() && !background) setBusy(false); }
   }
   useEffect(() => { const controller = new AbortController(); hasLoadedMore.current = false; setJobs([]); setCursor(null); void load({ signal: controller.signal, usePrefetched: true }); return () => controller.abort(); }, [mode, user?.uid]);
@@ -197,14 +204,14 @@ export function TechnicianJobs({ user, lang, onOpenAuth, onLanguageChange, onSig
   }).format(new Date(timestamp));
   const acceptedLabel = (job: Job) => job.onTheWayAt
     ? say('On the way', 'வழியில் உள்ளார்')
-    : say('Accepted', 'ஏற்கப்பட்டது');
+    : say('Accepted', 'ஏற்றுக்கொண்டது');
 
   const contactActions = (job: Job, inDetails = false) => {
     if (!job.customer) return null;
     const address = job.fullAddress?.trim();
     const directionsUrl = address && `https://www.google.com/maps/dir/?${new URLSearchParams({ api: '1', destination: address, dir_action: 'navigate' })}`;
     return <div className="technician-job-contact-actions">
-      <a ref={inDetails ? acceptedCall : undefined} className="technician-call-customer" href={`tel:+91${job.customer.phone}`} aria-label={say('Call customer', 'வாடிக்கையாளரை அழைக்கவும்')}><Phone size={18} weight="duotone" aria-hidden="true" />{say('Call', 'அழைக்கவும்')}</a>
+      <a ref={inDetails ? acceptedCall : undefined} className="technician-call-customer" href={`tel:+91${job.customer.phone}`} aria-label={say('Call customer', 'அழைக்க')}><Phone size={18} weight="duotone" aria-hidden="true" />{say('Call', 'அழைக்க')}</a>
       {directionsUrl && <a className="technician-job-directions" href={directionsUrl} target="_blank" rel="noreferrer" onClick={async () => {
         if (job.onTheWayAt || accepting) return;
         setAccepting(job.id);
@@ -213,22 +220,21 @@ export function TechnicianJobs({ user, lang, onOpenAuth, onLanguageChange, onSig
           const result = await technicianApi(`/api/technician/jobs/${encodeURIComponent(job.id)}/status`, { status: 'on_the_way' });
           saveProgress(job.id, result.job);
         } catch {
-          setNavigationError(say('Could not update the job to On the way. Tap Navigate again to retry.', 'பணி நிலையைப் புதுப்பிக்க முடியவில்லை. மீண்டும் வழியைப் பார்க்கவும் என்பதை அழுத்தவும்.'));
+          setNavigationError(say('Could not update the job to On the way. Tap Navigate again to retry.', 'பணி நிலையைப் புதுப்பிக்க முடியவில்லை. வழிகாட்டு என்பதை மீண்டும் அழுத்தவும்.'));
         } finally { setAccepting(null); }
-      }}><MapPin size={18} aria-hidden="true" />{say('Navigate', 'வழியைப் பார்க்கவும்')}</a>}
+      }}><MapPin size={18} aria-hidden="true" />{say('Navigate', 'வழிகாட்டு')}</a>}
     </div>;
   };
   const card = (job: Job) => {
     const statusLabel = job.status === 'completed' ? say('Completed', 'முடிந்தது') : job.status === 'cancelled' ? say('Cancelled', 'ரத்து செய்யப்பட்டது') : acceptedLabel(job);
-    const problem = helpProblems[job.issueType as keyof typeof helpProblems];
-    const issue = problem ? problem[lang] : job.issueType.replace(/_/g, ' ');
+    const issue = issueLabel(job.issueType, lang);
     if (job.status === 'requested') {
       const timestamp = job.queuedAt || job.createdAt;
       const district = job.district && (lang === 'ta' ? (districtTamil[job.district] || job.district) : job.district);
       const visit = serviceVisitLabel(job.preferredVisitDate, job.preferredVisitSlot, lang);
       return <article className="service-job-card technician-job-card technician-available-job" key={job.id}>
         <header className="service-job-header">
-          <span className="technician-phone-badge is-pending">{say('Available', 'கிடைக்கிறது')}</span>
+          <span className="technician-phone-badge is-pending">{say('Available', 'புதிய பணி')}</span>
           <time dateTime={timestamp}>{jobAge(timestamp, locale)}</time>
         </header>
         <div className="technician-job-content">
@@ -250,7 +256,7 @@ export function TechnicianJobs({ user, lang, onOpenAuth, onLanguageChange, onSig
               setJobs(old => old.filter(row => row.id !== job.id));
               setCountRefresh({});
               setMode('mine');
-            } catch (error) { setError(error instanceof Error ? error.message : say('Please retry.', 'மீண்டும் முயலவும்.')); } finally { setAccepting(null); }
+            } catch (error) { setError(say(error instanceof Error ? error.message : 'Please retry.', 'பணியை ஏற்க முடியவில்லை. மீண்டும் முயலவும்.')); } finally { setAccepting(null); }
           }}>{accepting === job.id ? say('Accepting…', 'ஏற்கிறது…') : say('Accept job', 'பணியை ஏற்கவும்')}</button>
         </div>
       </article>;
@@ -265,11 +271,10 @@ export function TechnicianJobs({ user, lang, onOpenAuth, onLanguageChange, onSig
         <time dateTime={job.createdAt}><Calendar size={16} aria-hidden="true" />{new Date(job.createdAt).toLocaleString(locale, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' })}</time>
       </div>
       {job.scheduledVisitAt && <p className="technician-visit-schedule"><Calendar size={16} aria-hidden="true" /><span>{say('Rescheduled visit', 'மாற்றிய வருகை நேரம்')} · <time dateTime={job.scheduledVisitAt}>{scheduleLabel(job.scheduledVisitAt)}</time></span></p>}
-      {job.status === 'accepted' && <button type="button" className="technician-job-details-link" onClick={() => setSelectedJob(job)}>{say('View job details', 'பணி விவரங்களைப் பார்க்கவும்')}<ChevronRight size={16} aria-hidden="true" /></button>}
+      {job.status === 'accepted' && <button type="button" className="technician-job-details-link" onClick={() => setSelectedJob(job)}>{say('View job details', 'பணி விவரங்கள்')}<ChevronRight size={16} aria-hidden="true" /></button>}
       </div></article>;
   };
   const jobDetails = (job: Job) => {
-    const problem = helpProblems[job.issueType as keyof typeof helpProblems];
     const startOutcome = (status: JobAction) => {
       setOutcome({ id: job.id, status });
       setOutcomeNote('');
@@ -279,7 +284,7 @@ export function TechnicianJobs({ user, lang, onOpenAuth, onLanguageChange, onSig
     const closeOutcome = () => setOutcome(null);
     return <article className="technician-accepted-details">
       <header className="technician-details-heading">
-        <button type="button" disabled={!!accepting} aria-label={say('Back to my jobs', 'எனது பணிகளுக்குத் திரும்பவும்')} onClick={() => chooseMode('mine')}><ArrowLeft size={22} aria-hidden="true" /></button>
+        <button type="button" disabled={!!accepting} aria-label={say('Back to my jobs', 'என் பணிகளுக்குத் திரும்பு')} onClick={() => chooseMode('mine')}><ArrowLeft size={22} aria-hidden="true" /></button>
         <h1 ref={detailHeading} tabIndex={-1}>{say('Job details', 'பணி விவரங்கள்')}</h1>
         <strong>{job.ticketNo}</strong>
       </header>
@@ -287,7 +292,7 @@ export function TechnicianJobs({ user, lang, onOpenAuth, onLanguageChange, onSig
         <span className={`technician-phone-badge ${job.onTheWayAt ? 'is-verified' : 'is-pending'}`}>{acceptedLabel(job)}</span>
         {job.scheduledVisitAt && <p className="technician-visit-schedule"><Calendar size={18} aria-hidden="true" /><span>{say('Rescheduled visit', 'மாற்றிய வருகை நேரம்')} · <time dateTime={job.scheduledVisitAt}>{scheduleLabel(job.scheduledVisitAt)}</time></span></p>}
         <div className="technician-details-issue">
-          <h2>{problem ? problem[lang] : job.issueType.replace(/_/g, ' ')}</h2>
+          <h2>{issueLabel(job.issueType, lang)}</h2>
           {job.brandName && <p>{job.brandName}</p>}
         </div>
         {job.customer ? <>
@@ -308,9 +313,9 @@ export function TechnicianJobs({ user, lang, onOpenAuth, onLanguageChange, onSig
           <p>{job.description}</p>
         </section>}
         <div className="technician-job-outcomes">{outcome?.id !== job.id ? <div className="technician-details-actions">
-          <button type="button" className="technician-primary" disabled={!!accepting} onClick={() => startOutcome('completed')}>{say('Mark as completed', 'முடிந்ததாகக் குறிக்கவும்')}</button>
-          {job.customer && <button type="button" className="technician-reschedule-button" disabled={!!accepting} onClick={() => startOutcome('rescheduled')}>{say('Reschedule', 'வருகை நேரத்தை மாற்றவும்')}</button>}
-          <button type="button" className="technician-unable-button" disabled={!!accepting} onClick={() => startOutcome('cancelled')}>{say('Unable to complete?', 'பணியை முடிக்க முடியவில்லையா?')}</button>
+          <button type="button" className="technician-primary" disabled={!!accepting} onClick={() => startOutcome('completed')}>{say('Mark as completed', 'பணி முடிந்தது')}</button>
+          {job.customer && <button type="button" className="technician-reschedule-button" disabled={!!accepting} onClick={() => startOutcome('rescheduled')}>{say('Reschedule', 'நேரத்தை மாற்று')}</button>}
+          <button type="button" className="technician-unable-button" disabled={!!accepting} onClick={() => startOutcome('cancelled')}>{say('Unable to complete?', 'முடிக்க முடியவில்லையா?')}</button>
         </div> : <form onSubmit={async event => {
         event.preventDefault(); if (accepting) return;
         setOutcomeError('');
@@ -364,20 +369,20 @@ export function TechnicianJobs({ user, lang, onOpenAuth, onLanguageChange, onSig
         {outcomeError && <p role="alert" className="technician-postal-warning">{outcomeError}</p>}
         <div className="technician-actions">
           <button className={`technician-primary${outcome.status === 'cancelled' ? ' technician-confirm-cancellation' : ''}`} disabled={!!accepting} type="submit">
-            {accepting ? say('Saving…', 'சேமிக்கப்படுகிறது…') : outcome.status === 'completed' ? say('Confirm completed', 'பணி முடிவை உறுதிப்படுத்தவும்') : outcome.status === 'rescheduled' ? say('Save new visit', 'புதிய வருகையைச் சேமிக்கவும்') : say('Confirm cancellation', 'ரத்தை உறுதிப்படுத்தவும்')}
+            {accepting ? say('Saving…', 'சேமிக்கிறது…') : outcome.status === 'completed' ? say('Confirm completed', 'முடிவை உறுதி செய்') : outcome.status === 'rescheduled' ? say('Save new visit', 'நேரத்தைச் சேமி') : say('Confirm cancellation', 'பணியை ரத்து செய்')}
           </button>
-          <button type="button" disabled={!!accepting} onClick={closeOutcome}>{say('Go back', 'பின்னால் செல்லவும்')}</button>
+          <button type="button" disabled={!!accepting} onClick={closeOutcome}>{say('Go back', 'திரும்பு')}</button>
         </div>
       </form>}</div>
       </div></article>;
   };
   const sections = [
-    { mode: 'open', label: say('Available', 'கிடைக்கும் பணிகள்'), nav: say('Jobs', 'பணிகள்'), icon: Wrench },
-    { mode: 'mine', label: say('My Jobs', 'எனது பணிகள்'), nav: say('My Jobs', 'எனது பணிகள்'), icon: Briefcase },
-    { mode: 'completed', label: say('Done', 'முடிந்தவை'), nav: say('History', 'வரலாறு'), icon: History },
+    { mode: 'open', label: say('Available', 'புதிய பணிகள்'), nav: say('Jobs', 'புதிய பணிகள்'), icon: Wrench },
+    { mode: 'mine', label: say('My Jobs', 'என் பணிகள்'), nav: say('My Jobs', 'என் பணிகள்'), icon: Briefcase },
+    { mode: 'completed', label: say('Done', 'முடிந்தது'), nav: say('History', 'வரலாறு'), icon: History },
   ] as const;
 
-  return <div className="technician-dashboard">
+  return <div className="technician-dashboard" lang={lang}>
     <header className="technician-dashboard-header">
       <div className="technician-dashboard-header-inner">
         <Link to="/technician/jobs" onClick={() => {
@@ -397,7 +402,7 @@ export function TechnicianJobs({ user, lang, onOpenAuth, onLanguageChange, onSig
           }}>
             <summary aria-label={say('Menu', 'பட்டி')}><Menu size={23} aria-hidden="true" /></summary>
             <nav aria-label={say('Technician menu', 'தொழில்நுட்ப நிபுணர் பட்டி')}>
-              <Link to="/technician/signup">{say('Technician profile', 'தொழில்நுட்ப நிபுணர் விவரம்')}</Link>
+              <Link to="/technician/signup">{say('Technician profile', 'சுயவிவரம்')}</Link>
               <Link to="/help">{say('Get help', 'உதவி பெறவும்')}</Link>
               <Link to="/">{say('DTH Tamizhan home', 'DTH தமிழன் முகப்பு')}</Link>
               {user && <button type="button" onClick={event => {
@@ -452,7 +457,7 @@ export function TechnicianJobs({ user, lang, onOpenAuth, onLanguageChange, onSig
       <nav className="technician-dashboard-dock" aria-label={say('Technician navigation', 'தொழில்நுட்ப நிபுணர் வழிசெலுத்தல்')}>
         <div>
           {sections.map(({ mode: key, nav, icon: Icon }) => <button key={key} type="button" aria-current={mode === key ? 'page' : undefined} disabled={!!accepting} onClick={() => chooseMode(key)}><Icon size={21} aria-hidden="true" />{nav}</button>)}
-          <Link to="/technician/signup"><UserCircle size={22} aria-hidden="true" />{say('Me', 'என் விவரம்')}</Link>
+          <Link to="/technician/signup"><UserCircle size={22} aria-hidden="true" />{say('Me', 'சுயவிவரம்')}</Link>
         </div>
       </nav>
       )}

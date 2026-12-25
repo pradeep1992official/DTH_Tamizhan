@@ -75,7 +75,7 @@ export function TechnicianProfile({ application, lang, onLanguageChange, onSignO
     }
   }
 
-  return <section className="technician-page technician-profile-page">
+  return <section className="technician-page technician-profile-page" lang={lang}>
     <h1>{say('My Technician Profile', 'எனது தொழில்நுட்ப நிபுணர் சுயவிவரம்')}</h1>
     <div className="technician-profile-layout">
       <header className="technician-profile-identity">
@@ -88,7 +88,7 @@ export function TechnicianProfile({ application, lang, onLanguageChange, onSignO
             <h2>{name}</h2>
             <span className="technician-phone-badge is-verified technician-profile-active">{say('Approved & Active', 'அங்கீகரிக்கப்பட்டு செயல்பாட்டில் உள்ளது')}</span>
             <button type="button" className="technician-photo-change" disabled={savingPhoto} onClick={() => picker.current?.click()}>
-              <PencilSimple size={16} aria-hidden="true" />{say('Change photo', 'புகைப்படத்தை மாற்றவும்')}
+              <PencilSimple size={16} aria-hidden="true" />{say('Change photo', 'படத்தை மாற்று')}
             </button>
           </div>
         </div>
@@ -113,8 +113,8 @@ export function TechnicianProfile({ application, lang, onLanguageChange, onSignO
             setPhotoError(say('This photo could not be opened. Choose another image.', 'இந்தப் புகைப்படத்தைத் திறக்க முடியவில்லை. வேறொரு படத்தைத் தேர்ந்தெடுக்கவும்.'));
           }} />
           <div className="technician-photo-editor-actions">
-            <button type="button" disabled={savingPhoto || validPreview !== preview} onClick={() => void savePhoto()}>{savingPhoto ? say('Saving…', 'சேமிக்கப்படுகிறது…') : say('Save photo', 'புகைப்படத்தைச் சேமிக்கவும்')}</button>
-            <button type="button" disabled={savingPhoto} onClick={() => { uploaded.current = null; setFile(null); setPhotoError(''); }}>{say('Cancel', 'ரத்து செய்யவும்')}</button>
+            <button type="button" disabled={savingPhoto || validPreview !== preview} onClick={() => void savePhoto()}>{savingPhoto ? say('Saving…', 'சேமிக்கிறது…') : say('Save photo', 'படத்தைச் சேமி')}</button>
+            <button type="button" disabled={savingPhoto} onClick={() => { uploaded.current = null; setFile(null); setPhotoError(''); }}>{say('Cancel', 'ரத்து செய்')}</button>
           </div>
         </div>}
         {photoError && <p className="technician-photo-message" role="alert">{photoError}</p>}
@@ -159,7 +159,7 @@ export function TechnicianProfile({ application, lang, onLanguageChange, onSignO
         </a>
       </div>
       <div className="technician-profile-actions">
-        <Link className="technician-primary" to="/technician/jobs">{say('Go to My Jobs', 'எனது பணிகளுக்குச் செல்லவும்')}<ArrowRight size={19} aria-hidden="true" /></Link>
+        <Link className="technician-primary" to="/technician/jobs">{say('Go to My Jobs', 'என் பணிகள்')}<ArrowRight size={19} aria-hidden="true" /></Link>
         <button type="button" onClick={onSignOut}><LogOut size={18} aria-hidden="true" />{say('Log out', 'வெளியேறவும்')}</button>
       </div>
     </div>

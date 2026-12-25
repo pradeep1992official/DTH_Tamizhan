@@ -61,7 +61,7 @@ export const Header: React.FC<HeaderProps> = ({
   const supportRef = useRef<HTMLDetailsElement>(null);
   const isAdmin = !!user && adminAccess?.uid === user.uid && adminAccess.status === 'allowed';
   const status = technicianStatus?.uid === user?.uid ? technicianStatus?.status : undefined;
-  const myJobsLabel = currentLang === 'ta' ? 'எனது பணிகள்' : 'My Jobs';
+  const myJobsLabel = currentLang === 'ta' ? 'என் பணிகள்' : 'My Jobs';
   const technicianLabel = status === 'applicant'
     ? (currentLang === 'ta' ? 'விண்ணப்ப நிலை' : 'Application status')
     : (currentLang === 'ta' ? 'தொழில்நுட்ப நிபுணர் தளம்' : 'Technician portal');
@@ -356,7 +356,7 @@ export const Header: React.FC<HeaderProps> = ({
               </div>
             )}
           </div>
-          <button id="header-menu-trigger" type="button" className="header-menu-trigger" aria-expanded={isMobileMenuOpen} aria-controls="header-mobile-navigation" aria-label={currentLang === 'ta' ? 'Navigation menu' : 'Navigation menu'} onClick={() => { setIsProfileDropdownOpen(false); if (supportRef.current) supportRef.current.open = false; setIsMobileMenuOpen(open => !open); }}><span aria-hidden="true">{isMobileMenuOpen ? <X size={22} /> : <Menu size={22} />}</span></button>
+          <button id="header-menu-trigger" type="button" className="header-menu-trigger" aria-expanded={isMobileMenuOpen} aria-controls="header-mobile-navigation" aria-label={currentLang === 'ta' ? 'வழிசெலுத்தல் பட்டி' : 'Navigation menu'} onClick={() => { setIsProfileDropdownOpen(false); if (supportRef.current) supportRef.current.open = false; setIsMobileMenuOpen(open => !open); }}><span aria-hidden="true">{isMobileMenuOpen ? <X size={22} /> : <Menu size={22} />}</span></button>
         </div>
       </div>
 

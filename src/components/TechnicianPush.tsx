@@ -26,7 +26,13 @@ export function TechnicianPush({ uid, lang, variant = 'jobs' }: { uid: string; l
     setBusy(true); setError(''); try { if (enabled) await disableTechnicianPush(); else await enableTechnicianPush(); setEnabled(!enabled); } catch (e) { setError(e instanceof Error ? e.message : 'Please retry.'); } finally { setBusy(false); }
       }}>{enabled ? <BellSlash size={18} aria-hidden="true" /> : <Bell size={18} aria-hidden="true" />}{busy ? (lang === 'ta' ? 'காத்திருக்கவும்…' : 'Please wait…') : enabled ? (lang === 'ta' ? 'அறிவிப்புகளை நிறுத்துக' : 'Turn off alerts') : (lang === 'ta' ? 'அறிவிப்புகளை இயக்கு' : 'Enable alerts')}</button>
       {enabled && <span className="technician-phone-badge is-verified"><CheckCircle size={14} aria-hidden="true" />{lang === 'ta' ? 'இந்தச் சாதனத்தில் இயக்கப்பட்டது' : 'Enabled on this device'}</span>}
-      {error && <p role="alert" className="technician-postal-warning">{error}</p>}
+      {error && <p role="alert" className="technician-postal-warning">{lang === 'ta'
+        ? (error.startsWith('Notifications are blocked')
+          ? 'உலாவி அமைப்புகளில் அறிவிப்புகளை அனுமதிக்கவும்.'
+          : error.startsWith('Use a supported browser')
+            ? 'ஆதரிக்கப்படும் உலாவியைப் பயன்படுத்தவும். iPhone-இல் Safari வழியாகச் செயலியை நிறுவவும்.'
+            : 'பணி அறிவிப்புகளை மாற்ற முடியவில்லை. மீண்டும் முயலவும்.')
+        : error}</p>}
     </div>
   </details>;
 }
