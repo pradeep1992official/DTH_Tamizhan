@@ -218,10 +218,14 @@ it('shows privacy-safe job notifications only to the intended approved technicia
 });
 it('keeps customer contact, address and free text out of the open job API', async () => {
   seedJobs();
+  const pinCode = '605757';
+  Object.assign(f.records.get('server_technician_applications/applicant'), { pincodes: [pinCode], serviceAreas: [{ pincode: pinCode, district: 'Viluppuram' }] });
+  f.records.get('server_technicians/applicant').pincodes = [pinCode];
+  Object.assign(f.records.get('server_service_requests/job'), { pinCode, brand: 'airtel_dth', subscriberId: '1122334455', preferredVisitDate: '2027-01-05', preferredVisitSlot: 'evening' });
   const result = await call('/api/technician/jobs', 'applicant');
   expect(result.status).toBe(200); expect(result.data.jobs).toHaveLength(1);
-  expect(result.data.jobs[0]).toMatchObject({ pinCode: '600001', issueType: 'no_signal' });
-  expect(JSON.stringify(result.data)).not.toMatch(/PRIVATE|9876543210|Private Name|customer/);
+  expect(result.data.jobs[0]).toMatchObject({ pinCode, district: 'Viluppuram', issueType: 'no_signal', brandName: 'Airtel Digital TV', preferredVisitDate: '2027-01-05', preferredVisitSlot: 'evening' });
+  expect(JSON.stringify(result.data)).not.toMatch(/PRIVATE|9876543210|1122334455|Private Name|customer/);
   f.records.get('server_technician_applications/applicant').pincodes = ['600002'];
   expect((await call('/api/technician/jobs', 'applicant')).data.jobs).toHaveLength(0);
 });

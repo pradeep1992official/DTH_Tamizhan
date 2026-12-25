@@ -7,6 +7,11 @@ export function savedPinCode(ticket: { pinCode?: string; fullAddress?: string })
 export const supportCategories = ['recharge_failed', 'payment_deducted', 'refund', 'account', 'website_issue', 'new_connection', 'other'] as const;
 export const serviceCategories = ['no_signal', 'wrong_pack', 'missing_channels', 'box_issue', 'company_billing', 'other'] as const;
 export const phoneSchema = z.string().regex(/^[6-9]\d{9}$/, 'Enter a valid 10-digit Indian mobile number.');
+export const serviceVisitSlots = ['morning', 'afternoon', 'evening'] as const;
+export const serviceVisitFields = {
+  preferredVisitDate: z.iso.date().optional(),
+  preferredVisitSlot: z.enum(serviceVisitSlots).optional(),
+};
 export const ticketInputSchema = z.object({
   type: z.enum(['support', 'dth_service', 'service_request']), name: z.string().transform(stripTicketHtml).pipe(z.string().min(1).max(100)),
   helpRoute: z.enum(['free', 'dth_service']).optional(),
@@ -14,6 +19,7 @@ export const ticketInputSchema = z.object({
   pinCode: z.string().max(6).default(''),
   phone: phoneSchema, state: z.string().trim().min(1).max(60).default('Tamil Nadu'),
   brand: z.string().trim().max(50).default(''), subscriberId: z.string().trim().max(25).default(''),
+  ...serviceVisitFields,
   issueCategory: z.string().max(40), description: z.string().transform(stripTicketHtml).pipe(z.string().min(5).max(1000)),
   orderId: z.string().regex(/^[\w-]{1,128}$/).optional(),
 }).strict().superRefine((value, context) => {
@@ -30,6 +36,7 @@ export const ticketSchema = z.object({
   customerType: z.literal('walk_in').optional(),
   fullAddress: z.string().max(500).optional(),
   pinCode: z.string().max(6).optional(),
+  ...serviceVisitFields,
   issueCategory: z.string(), description: z.string().max(1000), orderId: z.string().optional(),
   status: ticketStatusSchema, statusHistory: z.array(z.object({ status: ticketStatusSchema, timestamp: z.string().datetime(), by: z.string(), type: z.enum(['support', 'dth_service', 'service_request']).optional(), event: z.string().max(100).optional() }).strict()),
   companyRefNo: z.string().max(120), adminNotes: z.string().max(3000),

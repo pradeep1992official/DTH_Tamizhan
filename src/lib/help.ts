@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { phoneSchema, stripTicketHtml } from './tickets';
+import { phoneSchema, serviceVisitFields, stripTicketHtml } from './tickets';
 export const helpProblems = {
   recharge_failed: { route: 'free', category: 'recharge_failed', en: 'Recharge failed', ta: 'ரீசார்ஜ் தோல்வி' },
   payment_deducted: { route: 'free', category: 'payment_deducted', en: 'Money deducted', ta: 'பணம் பிடிக்கப்பட்டது' },
@@ -17,6 +17,7 @@ export const helpInputSchema = z.object({ requestKey: z.string().uuid(), phone: 
   subscriberId: z.string().regex(/^\d{0,25}$/).default(''), problem: helpProblemSchema,
   fullAddress: z.string().max(500).transform(stripTicketHtml).default(''),
   pinCode: z.string().max(6).default(''),
+  ...serviceVisitFields,
   description: z.string().max(1000).transform(stripTicketHtml).default(''), orderId: z.string().regex(/^[\w-]{1,128}$/).optional(),
   language: z.enum(['en', 'ta']).default('en'),
 }).strict().refine(value => value.problem !== 'other' || value.description.length >= 5, 'Describe the problem in at least 5 characters.');

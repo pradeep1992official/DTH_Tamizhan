@@ -19,6 +19,8 @@ export function buildServiceRequestRecord(ticket: Ticket, actor: RequestActor = 
     issue: { category: ticket.issueCategory, description: ticket.description },
     customer: { uid: ticket.uid, name: ticket.name, phone: ticket.phone, ...(ticket.customerType === 'walk_in' ? { type: 'walk_in' } : {}) }, type: ticket.type,
     brand: ticket.brand, subscriberId: ticket.subscriberId, fullAddress: ticket.fullAddress ?? '', raisedBy: { uid: actor.uid, role: actor.role },
+    ...(ticket.preferredVisitDate ? { preferredVisitDate: ticket.preferredVisitDate } : {}),
+    ...(ticket.preferredVisitSlot ? { preferredVisitSlot: ticket.preferredVisitSlot } : {}),
     ...(actor.role === 'admin' && actor.waiveFee ? { feeWaiver: { by: actor.uid, reason: 'Admin-raised complimentary service request', at: ticket.createdAt } } : {}),
     createdAt: ticket.createdAt, updatedAt: ticket.updatedAt });
 }

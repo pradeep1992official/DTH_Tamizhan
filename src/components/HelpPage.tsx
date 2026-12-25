@@ -6,7 +6,8 @@ import { CustomerDthLookup } from './CustomerDthLookup';
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import type { Language, UserProfile } from '../types';
-import { fullAddressSchema, pinCodeSchema, savedPinCode, type Ticket } from '../lib/tickets';
+import { fullAddressSchema, pinCodeSchema, savedPinCode, serviceVisitFields, serviceVisitSlots, type Ticket } from '../lib/tickets';
+import { serviceVisitLabel, serviceVisitSlotLabels, serviceVisitToday } from '../lib/serviceVisit';
 import { helpProblems, helpPrefillSchema } from '../lib/help';
 import { serviceBrandsSchema, type ServiceBrand } from '../lib/serviceBrands';
 import { ticketApi } from '../lib/ticketApi';
@@ -59,8 +60,18 @@ export function HelpPage({ user, currentLang, onOpenAuth }: { user: UserProfile 
   const [ticket, setTicket] = useState<Ticket | null>(null); const [error, setError] = useState(''); const [notice, setNotice] = useState(location.state?.cancelled ? say('Request cancelled.', 'கோரிக்கை ரத்து செய்யப்பட்டது.') : ''); const [busy, setBusy] = useState(false);
   const [subscriberId, setSubscriberId] = useState(prefill?.subscriberId || ''); const [terms, setTerms] = useState(false); const [payment, setPayment] = useState<Record<string, string> | null>(null);
   const [review, setReview] = useState<Record<string, unknown> | null>(null);
+  const [preferredVisitDate, setPreferredVisitDate] = useState('');
+  const [preferredVisitSlot, setPreferredVisitSlot] = useState('');
   const requestKey = useRef(crypto.randomUUID()); const locked = useRef(false);
   const brand = brands.find(item => item.id === brandId); const dth = helpProblems[problem as keyof typeof helpProblems]?.route === 'dth_service';
+  const storedVisit = ticket?.preferredVisitDate || ticket?.preferredVisitSlot;
+  const visitFields = <div className="grid gap-3 sm:grid-cols-2">
+    <label className="block">{say('Preferred visit date (optional)', 'விருப்பமான வருகை தேதி (விருப்பம்)')}<input type="date" name="preferredVisitDate" min={serviceVisitToday()} value={preferredVisitDate} onChange={event => setPreferredVisitDate(event.target.value)} className="mt-1 block w-full border border-rule rounded-xl p-3" /></label>
+    <label className="block">{say('Preferred visit time (optional)', 'விருப்பமான வருகை நேரம் (விருப்பம்)')}<select name="preferredVisitSlot" value={preferredVisitSlot} onChange={event => setPreferredVisitSlot(event.target.value)} className="mt-1 block w-full border border-rule rounded-xl p-3">
+      <option value="">{say('Any time', 'எந்த நேரமும்')}</option>
+      {serviceVisitSlots.map(slot => <option key={slot} value={slot}>{serviceVisitSlotLabels[slot][currentLang]}</option>)}
+    </select></label>
+  </div>;
   const paymentProblem = ['recharge_failed', 'payment_deducted', 'refund'].includes(problem);
   const serviceFeeNotice = <section aria-label={say('Complaint registration fee', 'புகார் பதிவுக் கட்டணம்')} className="help-fee-notice" aria-live="polite">
     <p className="font-semibold">{say('₹50 to register the complaint', 'புகார் பதிவு செய்ய ₹50')}</p>
@@ -104,6 +115,7 @@ export function HelpPage({ user, currentLang, onOpenAuth }: { user: UserProfile 
     try {
       await ticketApi(`/${ticket.id}/cancel`, {});
       setTicket(null); setReview(null); setProblem(''); setDescription(''); setBrandId(''); setSubscriberId(''); setFullAddress(''); setPinCode(''); setSelectedOrderId(''); setTerms(false); setPayment(null); setAddressAttempted(false);
+      setPreferredVisitDate(''); setPreferredVisitSlot('');
       requestKey.current = crypto.randomUUID(); setNotice(say('Request cancelled.', 'கோரிக்கை ரத்து செய்யப்பட்டது.'));
       navigate('/help', { replace: true, state: { cancelled: true } });
     } catch (error) { setError(error instanceof Error ? error.message : say('Cancellation could not be confirmed. Please retry.', 'ரத்துசெய்ததை உறுதிப்படுத்த முடியவில்லை. மீண்டும் முயலவும்.')); }
@@ -127,7 +139,13 @@ export function HelpPage({ user, currentLang, onOpenAuth }: { user: UserProfile 
       if (dth && !validateAddress()) return;
       const values = new FormData(event.currentTarget);
       if (!review) {
-        setReview({ requestKey: requestKey.current, phone: values.get('phone'), brand: brandId, subscriberId: dth ? subscriberId : '', fullAddress: dth ? fullAddress : '', pinCode: dth ? pinCode : '', problem, description, language: currentLang === 'ta' ? 'ta' : 'en', website: values.get('website'), ...(values.get('orderId') ? { orderId: values.get('orderId') } : {}) });
+        const date = values.get('preferredVisitDate');
+        const slot = values.get('preferredVisitSlot');
+        setReview({ requestKey: requestKey.current, phone: values.get('phone'), brand: brandId, subscriberId: dth ? subscriberId : '', fullAddress: dth ? fullAddress : '', pinCode: dth ? pinCode : '', problem, description, language: currentLang === 'ta' ? 'ta' : 'en', website: values.get('website'),
+          ...(dth && date ? { preferredVisitDate: date } : {}),
+          ...(dth && slot ? { preferredVisitSlot: slot } : {}),
+          ...(values.get('orderId') ? { orderId: values.get('orderId') } : {}),
+        });
         setError(''); return;
       }
       locked.current = true; setBusy(true); setError(''); const uid = user.uid;
@@ -142,6 +160,7 @@ export function HelpPage({ user, currentLang, onOpenAuth }: { user: UserProfile 
       {dth && <label className="block">{brand?.subscriberIdLabel || say('Subscriber ID', 'வாடிக்கையாளர் எண்')}<input inputMode="numeric" pattern="[0-9]+" required minLength={brand?.minLength} maxLength={brand?.maxLength || 25} value={subscriberId} onChange={event => setSubscriberId(event.target.value)} placeholder={brand?.placeholder} className="mt-1 block w-full border border-rule rounded-xl p-3" /></label>}
       {dth && <CustomerDthLookup operator={brandId} subscriberId={subscriberId} user={user} currentLang={currentLang} onOpenAuth={onOpenAuth} />}
       {dth && <HelpAddressFields address={fullAddress} pinCode={pinCode} onAddressChange={setFullAddress} onPinChange={setPinCode} language={currentLang} showErrors={addressAttempted} />}
+      {dth && visitFields}
       {problem === 'other' && <label className="block">{say('Tell us briefly', 'சுருக்கமாகக் கூறுங்கள்')}<textarea name="description" required minLength={5} maxLength={1000} rows={4} value={description} onChange={event => setDescription(event.target.value)} className="mt-1 block w-full border border-rule rounded-xl p-3" /><span className="text-xs text-muted">{description.length}/1000</span></label>}
       {paymentProblem && <div className="help-recent-transactions"><label className="block">{say('Recent transaction (optional)', 'சமீபத்திய பரிவர்த்தனை (விருப்பம்)')}<select name="orderId" value={selectedOrderId} onChange={event => setSelectedOrderId(event.target.value)} className="mt-1 block w-full border border-rule rounded-xl p-3"><option value="">{say('No linked transaction', 'பரிவர்த்தனையை இணைக்க வேண்டாம்')}</option>{selectedOrderId && !transactions.some(transaction => transaction.orderId === selectedOrderId) && <option value={selectedOrderId}>{say('Previously selected transaction', 'முன்பு தேர்ந்தெடுத்த பரிவர்த்தனை')} · {selectedOrderId}</option>}{transactions.filter(transaction => transaction.orderId).map(transaction => <option key={transaction.id} value={transaction.orderId}>{transactionOptionLabel(transaction, currentLang)}</option>)}</select></label>
         {historyLoading && <p role="status">{say('Loading recent transactions…', 'சமீபத்திய பரிவர்த்தனைகள் ஏற்றப்படுகின்றன…')}</p>}
@@ -159,6 +178,7 @@ export function HelpPage({ user, currentLang, onOpenAuth }: { user: UserProfile 
           <div><dt>Problem</dt><dd>{problem === 'other' ? 'Something else' : helpProblems[problem as keyof typeof helpProblems]?.[currentLang === 'ta' ? 'ta' : 'en']}</dd></div>
           {!!review.subscriberId && <div><dt>Customer ID</dt><dd>{String(review.subscriberId)}</dd></div>}
           {!!review.fullAddress && <div><dt>Address</dt><dd>{String(review.fullAddress)} / {String(review.pinCode)}</dd></div>}
+          {(!!review.preferredVisitDate || !!review.preferredVisitSlot) && <div><dt>{say('Preferred visit', 'விருப்பமான வருகை')}</dt><dd>{serviceVisitLabel(serviceVisitFields.preferredVisitDate.safeParse(review.preferredVisitDate).data, serviceVisitFields.preferredVisitSlot.safeParse(review.preferredVisitSlot).data, currentLang)}</dd></div>}
           {!!review.description && <div><dt>Details</dt><dd className="whitespace-pre-wrap">{String(review.description)}</dd></div>}
           {!!review.orderId && <div><dt>Linked order</dt><dd>{String(review.orderId)}</dd></div>}
         </dl>
@@ -171,13 +191,22 @@ export function HelpPage({ user, currentLang, onOpenAuth }: { user: UserProfile 
       {(ticket.type === 'dth_service' || (ticket.type === 'support' && ticket.helpRoute === 'dth_service')) && !notice ? <>
         {serviceFeeNotice}
         <HelpAddressFields address={fullAddress} pinCode={pinCode} onAddressChange={setFullAddress} onPinChange={setPinCode} language={currentLang} showErrors={addressAttempted} />
+        {storedVisit ? <p className="text-sm"><strong>{say('Preferred visit', 'விருப்பமான வருகை')}</strong> · {serviceVisitLabel(ticket.preferredVisitDate, ticket.preferredVisitSlot, currentLang)}</p> : visitFields}
         {!ticket.subscriberId && <><label className="block">{say('Brand', 'நிறுவனம்')}<select value={brandId} onChange={event => setBrandId(event.target.value)} className="block w-full border border-rule rounded p-3"><option value="">{say('Select brand', 'தேர்ந்தெடுக்கவும்')}</option>{brands.map(brand => <option key={brand.id} value={brand.id}>{brand.displayName}</option>)}</select></label><label className="block">{say('Subscriber ID', 'வாடிக்கையாளர் எண்')}<input value={subscriberId} onChange={event => setSubscriberId(event.target.value)} inputMode="numeric" maxLength={25} className="block w-full border border-rule rounded p-3" /></label></>}
         <p className="text-sm font-semibold text-brand">{say('Full ₹50 refund if we do not place your complaint within 24 hours of verified payment.', 'கட்டணம் உறுதியான 24 மணிநேரத்திற்குள் புகார் பதிவு செய்யாவிட்டால் ₹50 முழுவதும் திருப்பித் தரப்படும்.')}</p>
         <label className="flex gap-2 text-sm"><input type="checkbox" checked={terms} onChange={event => setTerms(event.target.checked)} />{say('I accept the fee and refund terms.', 'கட்டணம் மற்றும் பணத்திருப்பல் விதிகளை ஏற்கிறேன்.')}</label>
         <ConsentNotice currentLang={currentLang} />
         <button className="admin-primary w-full min-h-12" disabled={busy || !terms || !brand || !subscriberId || !!payment} onClick={async () => {
-          if (locked.current || !validateAddress()) return; locked.current = true; setBusy(true); setError('');
-          try { await loadCheckout(); const data = await ticketApi(`/${ticket.id}/upgrade`, { acceptedTerms: true, brand: brandId, subscriberId, fullAddress, pinCode });
+          if (locked.current || !validateAddress()) return;
+          if (!storedVisit && preferredVisitDate && preferredVisitDate < serviceVisitToday()) {
+            setError(say('Choose today or a later date for the preferred visit.', 'விருப்பமான வருகைக்கு இன்று அல்லது அதற்குப் பிந்தைய தேதியைத் தேர்ந்தெடுக்கவும்.'));
+            return;
+          }
+          locked.current = true; setBusy(true); setError('');
+          try { await loadCheckout(); const data = await ticketApi(`/${ticket.id}/upgrade`, { acceptedTerms: true, brand: brandId, subscriberId, fullAddress, pinCode,
+            ...(!storedVisit && preferredVisitDate ? { preferredVisitDate } : {}),
+            ...(!storedVisit && preferredVisitSlot ? { preferredVisitSlot } : {}),
+          });
             if (data.paid || data.pending) { if (data.paid) setPaymentConfirmed(true); setNotice(data.paid ? say('Payment already received.', 'கட்டணம் ஏற்கனவே பெறப்பட்டது.') : say('Payment is pending. Do not pay again.', 'கட்டணம் நிலுவையில் உள்ளது. மீண்டும் செலுத்த வேண்டாம்.')); locked.current = false; setBusy(false); return; }
             if (!window.Razorpay) throw new Error('Checkout unavailable.');
             const checkout = new window.Razorpay({ key: data.key_id, order_id: data.order_id, amount: 5000, currency: 'INR', name: 'DTH Tamizhan', description: ticket.ticketNo,

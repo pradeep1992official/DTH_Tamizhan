@@ -37,10 +37,13 @@ it('uses classification only for other, defaults uncertain classification to fre
 });
 it('upgrades the SAME ticket once, preserves ticket number and records history without marking paid', async () => {
   const ticket = await createHelpTicket('owner', request, 'Customer');
-  const args = { brand: 'tata_play', subscriberId: '1234567890', acceptedTerms: true };
+  const preferredVisit = { preferredVisitDate: '2027-01-05', preferredVisitSlot: 'evening' };
+  const args = { brand: 'tata_play', subscriberId: '1234567890', acceptedTerms: true, ...preferredVisit };
   const upgraded = await upgradeHelpTicket('owner', ticket.id, args);
   const retry = await upgradeHelpTicket('owner', ticket.id, args);
   expect(upgraded).toMatchObject({ id: ticket.id, ticketNo: ticket.ticketNo, type: 'service_request', status: 'pending_payment', payment: { required: true, amount: 50, paidAt: null } });
+  expect(retry).toMatchObject(preferredVisit);
+  expect(f.records.get(`server_service_requests/${ticket.id}`)).toMatchObject({ status: 'requested', pinCode: request.pinCode, ...preferredVisit });
   expect(upgraded.statusHistory.at(-1)?.event).toBe('upgraded'); expect(retry.statusHistory).toHaveLength(2);
   expect([...f.records.keys()].filter(key => key.startsWith('tickets/'))).toHaveLength(1);
 });
@@ -127,9 +130,12 @@ it('checks the provider before discarding an expired unpaid checkout', async () 
 });
 
 it('creates a Requested service record from the existing customer form and keeps it on upgrade', async () => {
-  const ticket = await createHelpTicket('owner', request, 'Customer');
+  const preferredVisit = { preferredVisitDate: '2027-01-05', preferredVisitSlot: 'evening' };
+  const ticket = await createHelpTicket('owner', { ...request, ...preferredVisit }, 'Customer');
+  expect(ticket).toMatchObject(preferredVisit);
   const record = f.records.get(`server_service_requests/${ticket.id}`);
   expect(record).toMatchObject({ status: 'requested', pinCode: request.pinCode, customer: { uid: 'owner', name: 'Customer' }, issue: { category: 'no_signal' }, type: 'dth_service' });
+  expect(record).toMatchObject(preferredVisit);
   await upgradeHelpTicket('owner', ticket.id, { acceptedTerms: true, brand: request.brand, subscriberId: request.subscriberId });
   expect(f.records.get(`server_service_requests/${ticket.id}`)).toEqual(record);
   expect([...f.records.keys()].filter(key => key.startsWith('server_service_requests/'))).toHaveLength(1);

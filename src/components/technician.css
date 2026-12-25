@@ -182,6 +182,16 @@
 .technician-job-card .service-job-header strong { font-size: 1rem; }
 .technician-job-card .technician-phone-badge { padding-block: 3px; font-size: 0.875rem; }
 .technician-job-card .service-job-label { font-size: 0.875rem; }
+.technician-available-job .service-job-header time { font-size: 0.875rem; }
+.technician-available-job .is-pending { text-transform: uppercase; }
+.technician-available-issue { display: flex; align-items: flex-start; gap: 8px; }
+.technician-available-issue > svg, .technician-available-location > svg { flex-shrink: 0; color: var(--color-brand); }
+.technician-available-issue > svg { margin-top: 2px; }
+.technician-available-issue p { margin-top: 2px; color: var(--color-muted); font-size: 0.9375rem; }
+.technician-available-location { display: flex; align-items: center; gap: 6px; font-weight: 650; }
+.technician-available-visit { display: flex; flex-wrap: wrap; gap: 2px 8px; color: var(--color-muted); font-size: 0.9375rem; }
+.technician-available-visit strong { color: var(--color-ink); }
+.technician-available-job .technician-primary { margin-top: 3px; }
 .technician-jobs .technician-primary, .technician-jobs .technician-actions button { font-size: 0.9375rem; }
 .service-job-header time { color: var(--color-muted); font-size: 11px; }
 .service-job-disclosure > summary { cursor: pointer; list-style: none; }

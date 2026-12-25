@@ -1,13 +1,30 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowClockwise, Briefcase, Calendar, ChevronDown, MapPin, LockKey, CheckCircle, Phone, Wrench, UserCircle, Menu, History } from '../lib/icons';
+import { ArrowClockwise, Briefcase, Calendar, ChevronDown, MapPin, CheckCircle, Phone, Radio, Wrench, UserCircle, Menu, History } from '../lib/icons';
 import type { UserProfile, Language } from '../types';
 import { technicianApi } from '../lib/technicianApi';
 import { helpProblems } from '../lib/help';
+import { districtTamil } from '../lib/newConnectionBookingCopy';
+import { serviceVisitLabel, type ServiceVisitSlot } from '../lib/serviceVisit';
 import './technician.css';
 import { TechnicianPush } from './TechnicianPush';
 
-type Job = { id: string; ticketNo: string; pinCode: string; issueType: string; createdAt: string; status: string; completedAt?: string; cancelledAt?: string; customer?: { name: string; phone: string }; fullAddress?: string; description?: string };
+type Job = {
+  id: string;
+  ticketNo: string;
+  pinCode: string;
+  issueType: string;
+  createdAt: string;
+  status: string;
+  queuedAt?: string;
+  brandName?: string;
+  district?: string;
+  preferredVisitDate?: string;
+  preferredVisitSlot?: ServiceVisitSlot;
+  customer?: { name: string; phone: string };
+  fullAddress?: string;
+  description?: string;
+};
 const jobModes = ['open', 'mine', 'completed'] as const;
 type JobMode = typeof jobModes[number];
 type JobPage = { jobs: Job[]; nextCursor: string | null };
@@ -15,6 +32,15 @@ type JobCount = { count: number; hasMore: boolean };
 
 function preferredJobMode(accepted: JobCount): JobMode {
   return accepted.count > 0 || accepted.hasMore ? 'mine' : 'open';
+}
+
+function jobAge(timestamp: string, locale: string) {
+  const minutes = Math.max(0, Math.floor((Date.now() - Date.parse(timestamp)) / 60_000));
+  if (!Number.isFinite(minutes)) return '';
+  const relative = new Intl.RelativeTimeFormat(locale, { numeric: 'auto', style: 'short' });
+  if (minutes >= 1440) return relative.format(-Math.floor(minutes / 1440), 'day');
+  if (minutes >= 60) return relative.format(-Math.floor(minutes / 60), 'hour');
+  return relative.format(-minutes, 'minute');
 }
 
 function fetchJobs(mode: JobMode, cursor?: string | null, signal?: AbortSignal): Promise<JobPage> {
@@ -111,31 +137,54 @@ export function TechnicianJobs({ user, lang, onOpenAuth, onLanguageChange, onSig
   const card = (job: Job, newlyAccepted = false) => {
     const statusLabel = job.status === 'completed' ? say('Completed', 'முடிந்தது') : job.status === 'cancelled' ? say('Cancelled', 'ரத்து செய்யப்பட்டது') : job.status === 'accepted' ? say('Accepted', 'ஏற்கப்பட்டது') : say('Open request', 'புதிய கோரிக்கை');
     const problem = helpProblems[job.issueType as keyof typeof helpProblems];
+    const issue = problem ? problem[lang] : job.issueType.replace(/_/g, ' ');
+    if (job.status === 'requested') {
+      const timestamp = job.queuedAt || job.createdAt;
+      const district = job.district && (lang === 'ta' ? (districtTamil[job.district] || job.district) : job.district);
+      const visit = serviceVisitLabel(job.preferredVisitDate, job.preferredVisitSlot, lang);
+      return <article className="service-job-card technician-job-card technician-available-job" key={job.id}>
+        <header className="service-job-header">
+          <span className="technician-phone-badge is-pending">{say('New job', 'புதிய பணி')}</span>
+          <time dateTime={timestamp}>{jobAge(timestamp, locale)}</time>
+        </header>
+        <div className="technician-job-content">
+          <div className="technician-available-issue">
+            <Radio size={22} aria-hidden="true" />
+            <div><h2>{issue}</h2>{job.brandName && <p>{job.brandName}</p>}</div>
+          </div>
+          <p className="technician-available-location"><MapPin size={18} aria-hidden="true" />{[district, job.pinCode].filter(Boolean).join(' · ')}</p>
+          <p className="technician-available-visit">
+            <span>{say('Preferred visit', 'விருப்பமான வருகை')}</span>
+            <strong>{visit || say('Not specified', 'குறிப்பிடப்படவில்லை')}</strong>
+          </p>
+          <button type="button" className="technician-primary" disabled={!!accepting || busy} onClick={async () => {
+            if (accepting) return; setAccepting(job.id); setError('');
+            try {
+              const result = await technicianApi(`/api/technician/jobs/${encodeURIComponent(job.id)}/accept`, {});
+              setAccepted(result.job);
+              setJobs(old => old.filter(row => row.id !== job.id));
+              setCountRefresh(value => value + 1);
+            } catch (error) { setError(error instanceof Error ? error.message : say('Please retry.', 'மீண்டும் முயலவும்.')); } finally { setAccepting(null); }
+          }}>{accepting === job.id ? say('Accepting…', 'ஏற்கிறது…') : say('Accept job', 'பணியை ஏற்கவும்')}</button>
+        </div>
+      </article>;
+    }
     const address = job.fullAddress?.trim();
     const directionsUrl = job.status === 'accepted' && address
       ? `https://www.google.com/maps/dir/?${new URLSearchParams({ api: '1', destination: address, dir_action: 'navigate' })}`
       : undefined;
     return <article className="service-job-card technician-job-card" key={job.id}>
-      <header className="service-job-header"><strong>{job.ticketNo}</strong><span className={`technician-phone-badge ${job.status === 'cancelled' ? 'is-cancelled' : job.status === 'requested' ? 'is-pending' : 'is-verified'}`}><CheckCircle size={14} aria-hidden="true" />{statusLabel}</span></header>
+      <header className="service-job-header"><strong>{job.ticketNo}</strong><span className={`technician-phone-badge ${job.status === 'cancelled' ? 'is-cancelled' : 'is-verified'}`}><CheckCircle size={14} aria-hidden="true" />{statusLabel}</span></header>
       <div className="technician-job-content">
       {job.customer && <div className="technician-job-contact-actions">
         <a ref={newlyAccepted ? acceptedCall : undefined} className="technician-call-customer" href={`tel:+91${job.customer.phone}`} aria-label={say('Call customer', 'வாடிக்கையாளரை அழைக்கவும்')}><Phone size={18} weight="duotone" aria-hidden="true" />{say('Call', 'அழைக்கவும்')}</a>
         {directionsUrl && <a className="technician-job-directions" href={directionsUrl} target="_blank" rel="noreferrer"><MapPin size={18} aria-hidden="true" />{say('Get directions', 'வழியைப் பார்க்கவும்')}</a>}
       </div>}
-      <h2><Wrench size={18} aria-hidden="true" />{problem ? problem[lang] : job.issueType.replace(/_/g, ' ')}</h2>
+      <h2><Wrench size={18} aria-hidden="true" />{issue}</h2>
       <div className="technician-job-meta">
         <span className="technician-job-pin"><MapPin size={18} aria-hidden="true" />{job.pinCode}</span>
         <time dateTime={job.createdAt}><Calendar size={16} aria-hidden="true" />{new Date(job.createdAt).toLocaleString(locale, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' })}</time>
       </div>
-      {job.status === 'requested' && <><p className="technician-job-private"><LockKey size={16} aria-hidden="true" />{say('Customer contact and address unlock after you accept.', 'ஏற்ற பிறகு வாடிக்கையாளர் தொடர்பு மற்றும் முகவரி காட்டப்படும்.')}</p><button type="button" className="technician-primary" disabled={!!accepting || busy} onClick={async () => {
-        if (accepting) return; setAccepting(job.id); setError('');
-        try {
-          const result = await technicianApi(`/api/technician/jobs/${encodeURIComponent(job.id)}/accept`, {});
-          setAccepted(result.job);
-          setJobs(old => old.filter(row => row.id !== job.id));
-          setCountRefresh(value => value + 1);
-        } catch (error) { setError(error instanceof Error ? error.message : 'Please retry.'); } finally { setAccepting(null); }
-      }}>{accepting === job.id ? say('Accepting…', 'ஏற்கிறது…') : say('Accept request', 'கோரிக்கையை ஏற்கவும்')}</button></>}
       {job.status === 'accepted' && <details className="technician-job-details" onToggle={event => {
         if (!event.currentTarget.open && outcome?.id === job.id && !accepting) setOutcome(null);
       }}>

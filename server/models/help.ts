@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { prepareServiceRequestRecord, type RequestActor } from './serviceRequestRecords';
 import { getAdminFirestore } from '../middleware/auth';
 import { helpInputSchema, helpProblems } from '../../src/lib/help';
-import { ticketSchema, fullAddressSchema, pinCodeSchema, savedPinCode, type Ticket } from '../../src/lib/tickets';
+import { ticketSchema, fullAddressSchema, pinCodeSchema, savedPinCode, serviceVisitFields, type Ticket } from '../../src/lib/tickets';
 import { readServiceBrands } from './serviceBrands';
 import { validateServiceSubscriber } from '../../src/lib/serviceBrands';
 import { ownedAssistantOrders } from './assistantHistory';
@@ -31,10 +31,12 @@ export async function createHelpTicket(uid: string, input: unknown, name: string
   if (value.orderId && !(await ownedAssistantOrders(uid, 1, value.orderId)).length) throw new TicketRequestError(400, 'Choose an order from your own account.');
   return createTicket(uid, { type: route === 'free' ? 'support' : 'dth_service', helpRoute: route, name, phone: value.phone,
     brand: value.brand, subscriberId: route === 'dth_service' ? value.subscriberId : '', fullAddress: route === 'dth_service' ? value.fullAddress : '', pinCode: route === 'dth_service' ? value.pinCode : '', issueCategory: category, description,
+    ...(route === 'dth_service' && value.preferredVisitDate ? { preferredVisitDate: value.preferredVisitDate } : {}),
+    ...(route === 'dth_service' && value.preferredVisitSlot ? { preferredVisitSlot: value.preferredVisitSlot } : {}),
     ...(value.orderId ? { orderId: value.orderId } : {}),
   }, new Date(), value.requestKey, actor);
 }
-export const upgradeHelpSchema = z.object({ acceptedTerms: z.literal(true), brand: z.string().max(50), subscriberId: z.string().regex(/^\d{1,25}$/), fullAddress: fullAddressSchema.optional(), pinCode: pinCodeSchema.optional() }).strict();
+export const upgradeHelpSchema = z.object({ acceptedTerms: z.literal(true), brand: z.string().max(50), subscriberId: z.string().regex(/^\d{1,25}$/), fullAddress: fullAddressSchema.optional(), pinCode: pinCodeSchema.optional(), ...serviceVisitFields }).strict();
 export async function upgradeHelpTicket(uid: string, id: string, input: unknown, by = uid, admin = false, now = Date.now()) {
   const value = upgradeHelpSchema.parse(input); const brand = (await readServiceBrands()).find(brand => brand.id === value.brand);
   if (!validateServiceSubscriber(brand, value.subscriberId)) throw new TicketRequestError(400, 'Check your brand and subscriber ID.');
@@ -42,7 +44,8 @@ export async function upgradeHelpTicket(uid: string, id: string, input: unknown,
   return db.runTransaction(async tx => {
     const snapshot = await tx.get(ref); const ticket = ticketSchema.parse(snapshot.data());
     if (!admin && ticket.uid !== uid) throw new TicketRequestError(404, 'Ticket not found.');
-    const serviceJob = (await tx.get(db.collection('server_service_requests').doc(id))).data();
+    const serviceJobRef = db.collection('server_service_requests').doc(id);
+    const serviceJob = (await tx.get(serviceJobRef)).data();
     if (serviceJob?.feeWaiver) throw new TicketRequestError(409, 'The admin has waived this service fee. No payment is required for this request.');
     const fullAddress = fullAddressSchema.parse(value.fullAddress || ticket.fullAddress || '');
     const pinCode = pinCodeSchema.parse(value.pinCode ?? savedPinCode(ticket));
@@ -55,11 +58,16 @@ export async function upgradeHelpTicket(uid: string, id: string, input: unknown,
     const capRef = db.collection('server_ticket_daily_caps').doc(documentKey(`${ticket.uid}:service_request:${day}`)); const cap = await tx.get(capRef); const count = cap.data()?.count || 0;
     if (count >= 5) throw new TicketRequestError(429, 'You can create up to 5 paid requests per day.');
     const timestamp = new Date(now).toISOString();
-    const updated: Ticket = { ...ticket, fullAddress, pinCode, type: 'service_request', helpRoute: 'dth_service', status: 'pending_payment', brand: value.brand, subscriberId: value.subscriberId,
+    const preferredVisit = {
+      ...(value.preferredVisitDate ? { preferredVisitDate: value.preferredVisitDate } : {}),
+      ...(value.preferredVisitSlot ? { preferredVisitSlot: value.preferredVisitSlot } : {}),
+    };
+    const updated: Ticket = { ...ticket, ...preferredVisit, fullAddress, pinCode, type: 'service_request', helpRoute: 'dth_service', status: 'pending_payment', brand: value.brand, subscriberId: value.subscriberId,
       payment: { ...ticket.payment, required: true, amount: 50, status: 'pending' }, updatedAt: timestamp, checkoutStartedAt: timestamp,
       statusHistory: [...ticket.statusHistory, { status: 'pending_payment', timestamp, by, type: 'service_request', event: 'upgraded' }] };
     const saveRecord = await prepareServiceRequestRecord(tx, updated, { uid: by, role: admin ? 'admin' : 'customer' });
     saveRecord();
+    if (serviceJob && (value.preferredVisitDate || value.preferredVisitSlot)) tx.set(serviceJobRef, preferredVisit, { merge: true });
     tx.set(ref, ticketSchema.parse(updated)); tx.set(capRef, { count: count + 1, expiresAt: new Date(now + 3 * 86_400_000) }); tx.set(lockRef, { active: true, ticketId: id });
     if (oldLock?.data()?.ticketId === id) tx.set(oldLockRef, { active: false, ticketId: id });
     return updated;

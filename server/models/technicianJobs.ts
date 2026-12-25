@@ -6,14 +6,19 @@ import type { Transaction } from 'firebase-admin/firestore';
 import { z } from 'zod';
 import { dispatchEligibleTicket, queueFields, queueDispatchEvent, queueOperatorAlert } from './serviceDispatch';
 import { documentKey } from '../persistence';
-import { stripTicketHtml } from '../../src/lib/tickets';
+import { serviceVisitFields, stripTicketHtml } from '../../src/lib/tickets';
+import { canonicalDistrict, type TechnicianServiceArea } from '../../src/lib/technicianServiceAreas';
+import { defaultServiceBrands } from '../../src/lib/serviceBrands';
+import { readPublicServiceBrands } from './serviceBrands';
 
 export async function technicianEligibility(uid: string, tx?: Transaction) {
   const db = getAdminFirestore(); const read = (path: string) => tx ? tx.get(db.doc(path)) : db.doc(path).get();
   const [registry, application] = await Promise.all([read(`server_technicians/${uid}`), read(`server_technician_applications/${uid}`)]);
   const active = registry.data(); const approved = application.data();
   if (active?.active !== true || approved?.status !== 'approved') throw new TechnicianError('Your technician profile must be approved and active to view jobs.', 403);
-  return { pins: (approved.pincodes as string[]).filter(pin => active.pincodes?.includes(pin)), name: String(approved.name ?? ''), phone: String(approved.phone ?? '') };
+  const savedAreas = approved.serviceAreas ?? active.serviceAreas;
+  const areas: TechnicianServiceArea[] = Array.isArray(savedAreas) ? savedAreas : [];
+  return { pins: (approved.pincodes as string[]).filter(pin => active.pincodes?.includes(pin)), areas, name: String(approved.name ?? ''), phone: String(approved.phone ?? '') };
 }
 function available(ticket: any) { return ticket && !ticket.cancelledAt && (ticket.type !== 'service_request' || ticket.payment?.status === 'paid') && ['open', 'in_progress', 'paid', 'placed_with_company'].includes(ticket.status); }
 export function technicianJobView(record: ServiceRequestRecord, uid: string) {
@@ -22,7 +27,7 @@ export function technicianJobView(record: ServiceRequestRecord, uid: string) {
     ...(own ? { acceptedAt: record.acceptedAt, customer: { name: record.customer.name, phone: record.customer.phone }, fullAddress: record.fullAddress, description: record.issue.description } : {}) };
 }
 export async function technicianJobs(uid: string, mode: 'open' | 'mine' | 'history' | 'completed', page: { limit: number; cursor?: { time: string; id: string } }) {
-  const { pins } = await technicianEligibility(uid);
+  const { pins, areas } = await technicianEligibility(uid);
   if (!pins.length && mode === 'open') return { jobs: [], nextCursor: null };
   if (mode === 'history' || mode === 'completed') {
     const outcomes = mode === 'completed' ? ['completed'] : ['completed', 'cancelled'];
@@ -33,9 +38,24 @@ export async function technicianJobs(uid: string, mode: 'open' | 'mine' | 'histo
   const filters = mode === 'mine' ? [{ field: 'status', op: 'eq' as const, value: 'accepted' }, { field: 'acceptedBy', op: 'eq' as const, value: uid }] : [{ field: 'status', op: 'eq' as const, value: 'requested' }, { field: 'dispatchReady', op: 'eq' as const, value: true }, { field: 'pinCode', op: 'in' as const, value: pins }];
   const rows = await queryRecords<ServiceRequestRecord>('server_service_requests', filters, { ...page, limit: page.limit + 1 });
   const selected = rows.slice(0, page.limit);
+  const brands = mode === 'open' && selected.length ? await readPublicServiceBrands().catch(() => defaultServiceBrands) : [];
   const jobs = await Promise.all(selected.map(async record => {
     const ticket = (await getAdminFirestore().doc(`tickets/${record.ticketId}`).get()).data();
     if ((mode === 'open' && (!dispatchEligibleTicket(ticket, record) || !record.acceptBy || Date.parse(record.acceptBy) <= Date.now() || record.excludedTechnicianUids?.includes(uid) || !pins.includes(record.pinCode))) || (mode !== 'open' && record.acceptedBy !== uid)) return null;
+    if (mode === 'open') {
+      const district = canonicalDistrict(areas.find(area => area.pincode === record.pinCode)?.district ?? '');
+      const brandId = ticket?.brand || record.brand;
+      const brandName = brands.find(brand => brand.id === brandId)?.displayName
+        ?? defaultServiceBrands.find(brand => brand.id === brandId)?.displayName;
+      return {
+        ...technicianJobView(record, uid),
+        district: district || undefined,
+        brandName,
+        queuedAt: record.queuedAt,
+        preferredVisitDate: serviceVisitFields.preferredVisitDate.safeParse(ticket?.preferredVisitDate ?? record.preferredVisitDate).data,
+        preferredVisitSlot: serviceVisitFields.preferredVisitSlot.safeParse(ticket?.preferredVisitSlot ?? record.preferredVisitSlot).data,
+      };
+    }
     if (mode === 'mine' && !available(ticket)) return { ...technicianJobView(record, uid), customer: undefined, fullAddress: undefined, description: undefined };
     return technicianJobView(record, uid);
   }));
