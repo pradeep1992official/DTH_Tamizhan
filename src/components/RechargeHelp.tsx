@@ -79,7 +79,7 @@ function GuidePicture({ guide, say }: { guide: Guide; say: (copy: Copy) => strin
       <div className="id-guide-phone"><Smartphone size={20} />
         <span>{say(['To', 'பெறுநர்'])}: <b>{guide.number}</b></span>
         <strong className="id-guide-sms">{guide.message}</strong>
-        <span className="id-guide-send">{say(['Send', 'அனுப்பு'])} ↗</span>
+        <span className="id-guide-send">{say(['Send', 'அனுப்பு'])}</span>
       </div>
       <ArrowRight className="id-guide-picture-arrow" size={20} />
       <div className="id-guide-reply"><span>{say(['Reply', 'பதில்'])}</span><span className="id-guide-highlight">{guide.id}<b>{guide.example}</b></span></div>
@@ -121,9 +121,9 @@ export function RechargeHelp({ currentLang, fieldLabel, operator }: { currentLan
             <li><span className="id-guide-step" aria-hidden="true">3</span><span>{say(['Enter that number in the box above.', 'அந்த எண்ணை மேலே உள்ள பெட்டியில் எழுதுங்கள்.'])}</span></li>
           </ol>
           {guide.number && guide.visual !== 'sms' && <a className="id-guide-provider-call" href={`tel:${guide.number}`}><PhoneCall size={19} aria-hidden="true" />{say(['Call', 'அழைக்கவும்'])} {guide.name}: <b>{guide.number}</b></a>}
-          <a className="id-guide-source" href={guide.source} target="_blank" rel="noopener noreferrer">{say(['Operator instructions', 'நிறுவனத்தின் வழிமுறை'])} ↗</a>
+          <a className="id-guide-source" href={guide.source} target="_blank" rel="noopener noreferrer">{say(['Operator instructions', 'நிறுவனத்தின் வழிமுறை'])}</a>
         </> : <p>{say(['Select your DTH company first to see its instructions.', 'முதலில் உங்கள் DTH நிறுவனத்தைத் தேர்வு செய்யுங்கள்.'])}</p>}
-        <a className="id-guide-support" href="/contact"><PhoneCall size={21} aria-hidden="true" /><span>{say(['Still need help? Contact us', 'இன்னும் உதவி வேண்டுமா? எங்களை அழைக்கவும்'])}</span><ArrowRight size={17} aria-hidden="true" /></a>
+        <a className="id-guide-support" href="/contact"><PhoneCall size={21} aria-hidden="true" /><span>{say(['Need help? Contact us', 'எங்களிடம் உதவி பெற'])}</span><ArrowRight size={17} aria-hidden="true" /></a>
       </div>
     </details>
   </aside>;
