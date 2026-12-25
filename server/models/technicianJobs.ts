@@ -21,11 +21,12 @@ export function technicianJobView(record: ServiceRequestRecord, uid: string) {
   return { id: record.id, ticketNo: record.ticketNo, pinCode: record.pinCode, issueType: record.issue.category, type: record.type, createdAt: record.createdAt, status: record.status, completedAt: record.completedAt, cancelledAt: record.cancelledAt,
     ...(own ? { acceptedAt: record.acceptedAt, customer: { name: record.customer.name, phone: record.customer.phone }, fullAddress: record.fullAddress, description: record.issue.description } : {}) };
 }
-export async function technicianJobs(uid: string, mode: 'open' | 'mine' | 'history', page: { limit: number; cursor?: { time: string; id: string } }) {
+export async function technicianJobs(uid: string, mode: 'open' | 'mine' | 'history' | 'completed', page: { limit: number; cursor?: { time: string; id: string } }) {
   const { pins } = await technicianEligibility(uid);
   if (!pins.length && mode === 'open') return { jobs: [], nextCursor: null };
-  if (mode === 'history') {
-    const events = await queryRecords<any>('server_service_request_events', [{ field: 'technicianUid', op: 'eq', value: uid }, { field: 'event', op: 'in', value: ['completed', 'cancelled'] }], { ...page, limit: page.limit + 1 });
+  if (mode === 'history' || mode === 'completed') {
+    const outcomes = mode === 'completed' ? ['completed'] : ['completed', 'cancelled'];
+    const events = await queryRecords<any>('server_service_request_events', [{ field: 'technicianUid', op: 'eq', value: uid }, { field: 'event', op: 'in', value: outcomes }], { ...page, limit: page.limit + 1 });
     const rows = events.slice(0, page.limit); const last = rows.at(-1);
     return { jobs: rows.map(event => ({ id: event.requestId, ticketNo: event.ticketNo, pinCode: event.pinCode, issueType: event.issueType, type: 'service_request', createdAt: event.createdAt, status: event.event, completedAt: event.event === 'completed' ? event.createdAt : undefined, cancelledAt: event.event === 'cancelled' ? event.createdAt : undefined })), nextCursor: events.length > page.limit && last ? Buffer.from(JSON.stringify({ time: last.createdAt, id: last.id })).toString('base64url') : null };
   }

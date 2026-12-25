@@ -38,7 +38,7 @@ techniciansRouter.use('/api/admin/technicians', adminLimiter, async (req, res, n
 });
 techniciansRouter.get('/api/technician/jobs', postalLookupLimiter, async (req, res) => {
   try {
-    const mode = z.enum(['open', 'mine', 'history']).parse(req.query.mode ?? 'open');
+    const mode = z.enum(['open', 'mine', 'history', 'completed']).parse(req.query.mode ?? 'open');
     res.json({ success: true, ...await technicianJobs(res.locals.technicianUid, mode, parsePage(req.query as Record<string, unknown>)) });
   } catch (error) { failure(res, error); }
 });

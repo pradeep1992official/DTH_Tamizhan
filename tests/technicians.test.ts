@@ -267,6 +267,8 @@ it('lets the assignee complete a job, records history and blocks other technicia
   expect(done.data.job.customer).toBeUndefined();
   expect(f.records.get('server_service_requests/job')).toMatchObject({ status: 'completed', updatedBy: 'applicant', outcomeNote: 'Dish aligned and tested.', completedAt: expect.any(String) });
   expect((await call('/api/technician/jobs?mode=history', 'applicant')).data.jobs[0].status).toBe('completed');
+  expect((await call('/api/technician/jobs?mode=completed', 'applicant')).data.jobs).toMatchObject([{ id: 'job', status: 'completed' }]);
+  expect((await call('/api/technician/jobs?mode=completed', 'other')).data.jobs).toEqual([]);
   expect((await call('/api/technician/jobs?mode=mine', 'applicant')).data.jobs).toEqual([]);
   expect((await call('/api/technician/jobs/job/status', 'applicant', { status: 'completed' })).status).toBe(200);
   expect((await call('/api/technician/jobs/job/status', 'applicant', { status: 'cancelled', note: 'Changed my mind' })).status).toBe(409);
@@ -291,6 +293,7 @@ it('requires a cancellation reason and locks the final outcome against concurren
   expect(saved.excludedTechnicianUids).toContain('applicant');
   expect(saved.acceptedBy).toBeUndefined();
   expect((await call('/api/technician/jobs?mode=history', 'applicant')).data.jobs[0].status).toBe('cancelled');
+  expect((await call('/api/technician/jobs?mode=completed', 'applicant')).data.jobs).toEqual([]);
   expect((await call('/api/technician/jobs', 'other')).data.jobs).toHaveLength(1);
   expect((await call('/api/technician/jobs', 'applicant')).data.jobs).toEqual([]);
 });
