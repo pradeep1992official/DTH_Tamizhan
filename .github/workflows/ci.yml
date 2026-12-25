@@ -24,7 +24,7 @@ jobs:
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
-          java-version: '21'
+          java-version: '25'
 
       - name: Install dependencies
         run: npm ci
@@ -36,7 +36,7 @@ jobs:
         run: npm run test:unit
 
       - name: Run Firestore emulator rules tests
-        run: npx firebase emulators:exec --only firestore "npm run test:rules"
+        run: npm run test:emulator
 
       - name: Build application
         run: npm run build

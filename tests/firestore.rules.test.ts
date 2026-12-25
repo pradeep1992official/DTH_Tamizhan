@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import http from 'node:http';
 
-const PROJECT_ID = 'ai-studio-dthtamizhan-ab9bf4ab-c166-4e84-a763-9f8a48360247';
+const PROJECT_ID = 'demo-dth-tamizhan';
 
 function checkEmulatorAvailable(host: string, port: number): Promise<boolean> {
   return new Promise((resolve) => {
@@ -57,6 +57,7 @@ describe('Firestore Security Rules', () => {
         },
       });
     } else {
+      if (process.env.FIRESTORE_EMULATOR_HOST) throw new Error('Firestore emulator is configured but not reachable; refusing to skip rule assertions.');
       console.warn(
         `\n[Notice] Firestore emulator is not running at ${emulatorHost}:${emulatorPort}. Skipping live emulator assertions. Run 'npm run test:emulator' to execute full emulator rules validation.\n`
       );
