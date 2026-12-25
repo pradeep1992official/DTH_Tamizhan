@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowClockwise, ArrowRight, ChatText, CheckCircle, Clock, MapPin, PauseCircle, PencilSimple, Phone, ShieldCheck, UserCircle, Wrench } from '../lib/icons';
+import { ArrowClockwise, ArrowLeft, ArrowRight, ChatText, CheckCircle, Clock, MapPin, PauseCircle, PencilSimple, Phone, ShieldCheck, UserCircle, Wrench } from '../lib/icons';
 import type { Language, UserProfile } from '../types';
 import { auth } from '../lib/firebase';
 import type { TechnicianApplication } from '../lib/technicians';
@@ -55,11 +55,11 @@ export function TechnicianSignup({ user, lang, onOpenAuth, onLanguageChange, onS
 
   return <section className="technician-page technician-signup-page" lang={lang}>
     <header className="technician-heading">
-      <span className="technician-heading-icon"><Wrench size={26} aria-hidden="true" /></span>
+      {isNewApplicant ? <Link className="technician-signup-back" to="/account" aria-label={say('Back to My Account', 'எனது கணக்கிற்குத் திரும்பு')}><ArrowLeft size={22} aria-hidden="true" /></Link>
+        : <span className="technician-heading-icon"><Wrench size={26} aria-hidden="true" /></span>}
       <div>
         {isNewApplicant ? <>
           <h1>{say('Join as a technician', 'தொழில்நுட்ப நிபுணராக இணையவும்')}</h1>
-          <p>{say('Apply in four steps. You can save and finish later.', 'நான்கு படிகளில் விண்ணப்பிக்கவும். சேமித்து பிறகு தொடரலாம்.')}</p>
         </> : <h1>{application
           ? editing ? say('Edit application', 'விண்ணப்பத்தைத் திருத்தவும்') : say('Application status', 'விண்ணப்ப நிலை')
           : say('Technician portal', 'தொழில்நுட்ப நிபுணர் தளம்')}</h1>}
@@ -100,6 +100,6 @@ export function TechnicianSignup({ user, lang, onOpenAuth, onLanguageChange, onS
         window.scrollTo({ top: 0, behavior: 'smooth' });
       }}
     />}
-    <p className="technician-back"><Link to="/account">{say('Back to My Account', 'எனது கணக்கிற்குத் திரும்பு')}</Link></p>
+    {!isNewApplicant && <p className="technician-back"><Link to="/account">{say('Back to My Account', 'எனது கணக்கிற்குத் திரும்பு')}</Link></p>}
   </section>;
 }

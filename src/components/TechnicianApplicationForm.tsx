@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { ArrowRight, CheckCircle, IdentificationCard, MapPin, ShieldCheck, UploadSimple, UserCircle, Wrench, X } from '../lib/icons';
+import { ArrowRight, CheckCircle, IdentificationCard, ShieldCheck, UploadSimple, UserCircle, Wrench, X } from '../lib/icons';
 import { districtTamil } from '../lib/newConnectionBookingCopy';
 import { downloadTechnicianAsset, technicianApi, uploadTechnicianAsset } from '../lib/technicianApi';
 import { technicianApplicationSchema, technicianDraftSchema, technicianIdTypes, technicianPhoneVerified, type TechnicianApplication, type TechnicianDraft } from '../lib/technicians';
@@ -29,7 +29,7 @@ function initialFields(user: UserProfile, application: TechnicianApplication | n
     name,
     phone: application?.phone ?? (phone ?? user.phoneNumber ?? '').replace(/^\+91/, '').replace(/\D/g, '').slice(0, 10),
     city: application?.city ?? '',
-    experienceYears: application?.experienceYears ?? 0,
+    experienceYears: application?.experienceYears ?? null,
     bio: application?.bio ?? '',
     skills: application?.skills ?? [],
     pincodes: application?.pincodes ?? [],
@@ -78,7 +78,7 @@ export function TechnicianApplicationForm({ user, application, verifiedPhone, la
       if (!parsed.success || parsed.data.revision !== revision) return;
       setFields(parsed.data.fields);
       setPinInput(parsed.data.pinInput);
-      setStep(parsed.data.step);
+      setStep(parsed.data.fields.city.trim().length < 2 || parsed.data.fields.experienceYears === null ? 0 : parsed.data.step);
       setFeedback('restored');
     }).catch(() => {
       if (!controller.signal.aborted) setError(say('Saved draft could not be loaded. Try refreshing if you have one.', 'சேமித்த வரைவை ஏற்ற முடியவில்லை. வரைவு இருந்தால் பக்கத்தைப் புதுப்பிக்கவும்.'));
@@ -100,7 +100,12 @@ export function TechnicianApplicationForm({ user, application, verifiedPhone, la
   const accountPhone = verifiedPhone?.match(/^\+91([6-9]\d{9})$/)?.[1];
   const isAadhaar = fields.idType === 'Aadhaar (last 4 digits)';
   const stages = [
-    say('Your details', 'உங்கள் விவரங்கள்'),
+    say('Profile', 'சுயவிவரம்'),
+    say('Areas', 'பகுதிகள்'),
+    say('Documents', 'ஆவணங்கள்'),
+  ];
+  const headings = [
+    say('Let’s get started', 'தொடங்கலாம்'),
     say('Service areas', 'சேவைப் பகுதிகள்'),
     say('Photos and ID', 'படங்களும் அடையாளமும்'),
     say('Review', 'சரிபார்ப்பு'),
@@ -194,14 +199,14 @@ export function TechnicianApplicationForm({ user, application, verifiedPhone, la
         setError(say('Enter your full name and a valid mobile number.', 'முழுப் பெயரையும் சரியான கைபேசி எண்ணையும் உள்ளிடவும்.'));
         return;
       }
+      if (fields.city.trim().length < 2 || fields.experienceYears === null) {
+        setError(say('Enter your city or town and select your experience.', 'உங்கள் நகரம் அல்லது ஊரை உள்ளிட்டு அனுபவ ஆண்டுகளைத் தேர்ந்தெடுக்கவும்.'));
+        return;
+      }
       goTo(1);
     } else if (step === 1) {
       void run('pins', async () => {
         if (!await checkPins(true)) return;
-        if (fields.city.trim().length < 2) {
-          setError(say('Enter your base town or use the district shown below.', 'உங்கள் ஊரை உள்ளிடவும் அல்லது காட்டப்பட்ட மாவட்டத்தைப் பயன்படுத்தவும்.'));
-          return;
-        }
         goTo(2);
       });
     } else if (step === 2) {
@@ -234,12 +239,11 @@ export function TechnicianApplicationForm({ user, application, verifiedPhone, la
   }
 
   if (loading) return <p role="status">{say('Checking for a saved draft…', 'சேமித்த வரைவு உள்ளதா எனச் சரிபார்க்கப்படுகிறது…')}</p>;
-  const baseDistrict = areas[fields.pincodes[0]]?.district;
   return <form className="technician-wizard" onSubmit={submit} noValidate>
     <div className="technician-wizard-top">
       <ol className="technician-wizard-progress" aria-label={say('Registration progress', 'பதிவு முன்னேற்றம்')}>
         {stages.map((label, index) => <li key={index} aria-current={index === step ? 'step' : undefined} data-complete={index < step || undefined}>
-          <span aria-hidden="true">{index < step ? <CheckCircle size={17} /> : index + 1}</span><span>{label}</span>
+          <span className="technician-wizard-step-dot" aria-hidden="true" /><span>{label}</span>
         </li>)}
       </ol>
       <button className="technician-wizard-secondary" type="button" disabled={busy} onClick={saveDraft}>
@@ -250,18 +254,19 @@ export function TechnicianApplicationForm({ user, application, verifiedPhone, la
       ? say('Draft saved. You can leave and continue after signing in again.', 'வரைவு சேமிக்கப்பட்டது. மீண்டும் உள்நுழைந்து தொடரலாம்.')
       : say('Your saved draft is ready to continue.', 'சேமித்த வரைவிலிருந்து தொடரலாம்.')}</p>}
     <fieldset disabled={busy} className="technician-card technician-wizard-panel">
-      <h2 ref={stepHeading} tabIndex={-1}>{stages[step]}</h2>
+      <h2 ref={stepHeading} tabIndex={-1}>{headings[step]}</h2>
       {step === 0 && <>
-        <p>{say('Check your name and mobile number.', 'உங்கள் பெயரையும் கைபேசி எண்ணையும் சரிபார்க்கவும்.')}</p>
-        <label>{say('Full name', 'முழுப் பெயர்')}<input required autoComplete="name" maxLength={100} value={fields.name} onChange={event => {
+        <label>{say('Full name', 'முழுப் பெயர்')}<input required autoComplete="name" placeholder={say('Your name', 'உங்கள் பெயர்')} maxLength={100} value={fields.name} onChange={event => {
           const name = event.target.value;
           setFields(current => ({ ...current, name, idName: current.idName === current.name ? name : current.idName }));
           setError(''); setFeedback(null);
         }} /></label>
         <label>{say('Mobile number', 'கைபேசி எண்')}<span className="technician-phone-input"><span>+91</span><input required type="tel" inputMode="numeric" autoComplete="tel-national" maxLength={10} value={fields.phone} onChange={event => change('phone', event.target.value.replace(/\D/g, '').slice(0, 10))} /></span></label>
         {verified ? <span className="technician-phone-badge is-verified"><CheckCircle size={17} aria-hidden="true" />{say('Phone verified', 'கைபேசி எண் சரிபார்க்கப்பட்டது')}</span>
-          : <button className="technician-wizard-secondary" type="button" onClick={accountPhone ? () => change('phone', accountPhone) : onOpenAuth}><ShieldCheck size={19} aria-hidden="true" />{accountPhone ? say('Use verified number', 'சரிபார்க்கப்பட்ட எண்ணைப் பயன்படுத்து') : say('Verify phone', 'கைபேசி எண்ணைச் சரிபார்')}</button>}
-        <label>{say('Years of experience', 'அனுபவ ஆண்டுகள்')}<select value={fields.experienceYears} onChange={event => change('experienceYears', Number(event.target.value))}>
+          : <button className="technician-wizard-secondary technician-wizard-verify" type="button" onClick={accountPhone ? () => change('phone', accountPhone) : onOpenAuth}><ShieldCheck size={19} aria-hidden="true" />{accountPhone ? say('Use verified number', 'சரிபார்க்கப்பட்ட எண்ணைப் பயன்படுத்து') : say('Verify mobile number', 'கைபேசி எண்ணைச் சரிபார்')}</button>}
+        <label>{say('City / Town', 'நகரம் / ஊர்')}<input required autoComplete="address-level2" maxLength={100} value={fields.city} onChange={event => change('city', event.target.value)} /></label>
+        <label>{say('Experience', 'அனுபவம்')}<select required value={fields.experienceYears ?? ''} onChange={event => change('experienceYears', event.target.value === '' ? null : Number(event.target.value))}>
+          <option value="" disabled>{say('Select years of experience', 'அனுபவ ஆண்டுகளைத் தேர்ந்தெடுக்கவும்')}</option>
           <option value={0}>{say('Just starting', 'புதிதாகத் தொடங்குகிறேன்')}</option>
           {Array.from({ length: 60 }, (_, index) => index + 1).map(year => <option key={year} value={year}>{year}</option>)}
         </select></label>
@@ -282,10 +287,6 @@ export function TechnicianApplicationForm({ user, application, verifiedPhone, la
               <button type="button" aria-label={`${say('Remove PIN', 'அஞ்சல் குறியீட்டை நீக்கு')} ${pin}`} onClick={() => change('pincodes', fields.pincodes.filter(value => value !== pin))}><X size={18} aria-hidden="true" /></button></li>;
           })}
         </ul>}
-        <label>{say('Base town or district', 'ஊர் அல்லது மாவட்டம்')}<input required autoComplete="address-level2" maxLength={100} value={fields.city} onChange={event => change('city', event.target.value)} /></label>
-        {baseDistrict && fields.city !== baseDistrict && <button type="button" className="technician-wizard-secondary" onClick={() => change('city', baseDistrict)}>
-          <MapPin size={18} aria-hidden="true" />{ta ? `${districtTamil[baseDistrict] || baseDistrict} பயன்படுத்தவும்` : `Use ${baseDistrict}`}
-        </button>}
       </>}
       {step === 2 && <>
         <p>{say('Add your photo, a photo of your tools, and both sides of your ID. Your ID is shared only with the owner reviewing your application.', 'உங்கள் படம், கருவிகளின் படம், அடையாள அட்டையின் இரு பக்கங்களையும் சேர்க்கவும். அடையாள ஆவணத்தை விண்ணப்பத்தைச் சரிபார்க்கும் உரிமையாளர் மட்டுமே பார்க்கலாம்.')}</p>
@@ -329,8 +330,8 @@ export function TechnicianApplicationForm({ user, application, verifiedPhone, la
       {step === 3 && <>
         <p>{say('Check your details before sending them for approval.', 'ஒப்புதலுக்கு அனுப்பும் முன் உங்கள் விவரங்களைச் சரிபார்க்கவும்.')}</p>
         <dl className="technician-wizard-review">
-          <div><dt>{stages[0]} <button type="button" onClick={() => goTo(0)}>{say('Edit', 'திருத்து')}</button></dt><dd>{fields.name} · +91 {fields.phone}</dd></div>
-          <div><dt>{stages[1]} <button type="button" onClick={() => goTo(1)}>{say('Edit', 'திருத்து')}</button></dt><dd>{fields.city} · {fields.pincodes.join(', ')}</dd></div>
+          <div><dt>{stages[0]} <button type="button" onClick={() => goTo(0)}>{say('Edit', 'திருத்து')}</button></dt><dd>{fields.name} · +91 {fields.phone} · {fields.city}</dd></div>
+          <div><dt>{stages[1]} <button type="button" onClick={() => goTo(1)}>{say('Edit', 'திருத்து')}</button></dt><dd>{fields.pincodes.join(', ')}</dd></div>
           <div><dt>{stages[2]} <button type="button" onClick={() => goTo(2)}>{say('Edit', 'திருத்து')}</button></dt><dd>{uploads.filter(upload => fields[upload.field]).length}/4 {say('uploaded', 'பதிவேற்றப்பட்டது')}</dd></div>
         </dl>
         <label className="technician-wizard-consent"><input type="checkbox" checked={consent} onChange={event => setConsent(event.target.checked)} />

@@ -401,15 +401,17 @@
 .technician-profile-actions > button { display: inline-flex; align-items: center; justify-content: center; justify-self: center; gap: 7px; min-height: 44px; padding-inline: 12px; color: var(--color-brand); font-weight: 650; }
 .technician-signup-page { max-width: 720px; padding-block: 12px 20px; }
 .technician-signup-page .technician-heading { margin-bottom: 12px; }
-.technician-signup-page .technician-heading p { margin-bottom: 0; font-size: 0.9375rem; }
+.technician-signup-back { display: grid; place-items: center; flex-shrink: 0; width: 44px; height: 44px; border-radius: 8px; color: var(--color-brand); }
+.technician-signup-page:has(.technician-signup-back) .technician-heading { align-items: center; gap: 6px; }
 .technician-wizard { display: grid; gap: 10px; }
 .technician-wizard-top { display: grid; gap: 8px; }
-.technician-wizard-progress { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin: 0; padding: 0; list-style: none; }
-.technician-wizard-progress li { display: grid; justify-items: center; align-content: start; gap: 5px; padding: 6px 3px; border-radius: 8px; color: var(--color-muted); font-size: 0.8125rem; line-height: 1.3; text-align: center; overflow-wrap: anywhere; }
-.technician-wizard-progress li > span:first-child { display: grid; place-items: center; width: 26px; height: 26px; border: 1px solid var(--color-rule); border-radius: 50%; font-weight: 700; }
-.technician-wizard-progress li[aria-current=step] { background: var(--color-accent-soft); color: var(--color-brand); font-weight: 750; }
-.technician-wizard-progress li[aria-current=step] > span:first-child { border-color: var(--color-brand); background: var(--color-brand); color: var(--color-ivory); }
-.technician-wizard-progress li[data-complete] { color: var(--color-success); }
+.technician-wizard-progress { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; }
+.technician-wizard-progress li { position: relative; display: grid; justify-items: center; align-content: start; gap: 6px; padding: 6px 3px; color: var(--color-muted); font-size: 0.875rem; line-height: 1.3; text-align: center; overflow-wrap: anywhere; }
+.technician-wizard-progress li:not(:last-child)::after { content: ''; position: absolute; inset-inline-start: 50%; top: 13px; width: 100%; height: 2px; background: var(--color-rule); }
+.technician-wizard-progress .technician-wizard-step-dot { position: relative; z-index: 1; width: 16px; height: 16px; border: 2px solid var(--color-rule-strong); border-radius: 50%; background: var(--color-paper); }
+.technician-wizard-progress li:is([aria-current=step],[data-complete]) { color: var(--color-brand); font-weight: 750; }
+.technician-wizard-progress li:is([aria-current=step],[data-complete]) .technician-wizard-step-dot,
+.technician-wizard-progress li[data-complete]::after { border-color: var(--color-brand); background: var(--color-brand); }
 .technician-wizard-secondary { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 48px; padding: 8px 12px; border: 1px solid var(--color-rule); border-radius: 8px; color: var(--color-brand); background: var(--color-paper); font-weight: 650; text-align: center; }
 .technician-wizard-secondary:hover:not(:disabled) { background: var(--color-accent-soft); }
 .technician-wizard-secondary:disabled { opacity: .6; }
@@ -421,6 +423,7 @@
 .technician-wizard-panel :is(input:not([type=checkbox],[type=file]),select) { min-height: 48px; font-size: 1rem; }
 .technician-wizard-panel .technician-pin-entry button { min-height: 48px; font-weight: 700; }
 .technician-wizard-panel .technician-wizard-secondary { justify-self: start; }
+.technician-wizard-panel .technician-wizard-verify { justify-self: stretch; min-height: 52px; }
 .technician-wizard-pins { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
 .technician-wizard-pins li { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding-inline-start: 8px; border-radius: 8px; background: var(--color-accent-soft); color: var(--color-brand); font-size: 0.9375rem; }
 .technician-wizard-pins button { display: grid; place-items: center; flex-shrink: 0; width: 44px; height: 44px; }
