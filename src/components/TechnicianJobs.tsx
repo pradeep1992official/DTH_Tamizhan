@@ -29,6 +29,9 @@ const jobModes = ['open', 'mine', 'completed'] as const;
 type JobMode = typeof jobModes[number];
 type JobPage = { jobs: Job[]; nextCursor: string | null };
 type JobCount = { count: number; hasMore: boolean };
+const backgroundRefreshMs = 120_000;
+const pushRefreshCooldownMs = 10_000;
+const firstPageReuseMs = 30_000;
 
 function preferredJobMode(accepted: JobCount): JobMode {
   return accepted.count > 0 || accepted.hasMore ? 'mine' : 'open';
@@ -59,7 +62,7 @@ export function TechnicianJobs({ user, lang, onOpenAuth, onLanguageChange, onSig
   const say = (en: string, ta: string) => lang === 'ta' ? ta : en;
   const [mode, setMode] = useState<JobMode | null>(null); const [jobs, setJobs] = useState<Job[]>([]);
   const [counts, setCounts] = useState<Partial<Record<JobMode, JobCount>>>({});
-  const [countRefresh, setCountRefresh] = useState(0);
+  const [countRefresh, setCountRefresh] = useState<{ skipMode?: JobMode }>({});
   const [cursor, setCursor] = useState<string | null>(null); const [busy, setBusy] = useState(!!user); const [error, setError] = useState(''); const [accepting, setAccepting] = useState<string | null>(null);
   const [outcome, setOutcome] = useState<{ id: string; status: 'completed' | 'cancelled' } | null>(null);
   const [outcomeNote, setOutcomeNote] = useState(''); const [outcomeError, setOutcomeError] = useState(''); const [notice, setNotice] = useState('');
@@ -68,6 +71,8 @@ export function TechnicianJobs({ user, lang, onOpenAuth, onLanguageChange, onSig
   const [accepted, setAccepted] = useState<Job | null>(null);
   const acceptedCall = useRef<HTMLAnchorElement>(null);
   const listRequest = useRef(0);
+  const prefetchedPages = useRef(new Map<JobMode, { page: Promise<JobPage>; requestedAt: number }>());
+  const hasLoadedMore = useRef(false);
   const name = user?.displayName?.trim().split(/\s+/)[0];
   const locale = lang === 'ta' ? 'ta-IN' : 'en-IN';
   const active = jobModes.some(key => counts[key] !== undefined);
@@ -84,8 +89,13 @@ export function TechnicianJobs({ user, lang, onOpenAuth, onLanguageChange, onSig
   useEffect(() => {
     if (!user) return;
     const controller = new AbortController();
+    const pages = prefetchedPages.current;
+    pages.clear();
     for (const key of jobModes) {
-      void fetchJobs(key, null, controller.signal).then(page => {
+      if (key === countRefresh.skipMode) continue;
+      const pageRequest = fetchJobs(key, null, controller.signal);
+      pages.set(key, { page: pageRequest, requestedAt: Date.now() });
+      void pageRequest.then(page => {
         if (controller.signal.aborted) return;
         recordCount(key, page.jobs.length, page.nextCursor);
         if (key === 'mine') {
@@ -93,47 +103,76 @@ export function TechnicianJobs({ user, lang, onOpenAuth, onLanguageChange, onSig
         }
       }).catch(() => {
         // Let the accepted-jobs list retry and report errors if the initial check fails.
-        if (!controller.signal.aborted && key === 'mine') setMode(current => current ?? 'mine');
+        if (controller.signal.aborted) return;
+        if (pages.get(key)?.page === pageRequest) pages.delete(key);
+        if (key === 'mine') setMode(current => current ?? 'mine');
       });
     }
-    return () => controller.abort();
+    return () => { controller.abort(); pages.clear(); };
   }, [user?.uid, countRefresh]);
 
   useEffect(() => {
     if (accepted) acceptedCall.current?.focus();
   }, [accepted]);
-  async function load(more = false, signal?: AbortSignal) {
-    if (!user || !mode) return; setBusy(true); setError('');
+  async function load({ more = false, signal, background = false, usePrefetched = false }: {
+    more?: boolean;
+    signal?: AbortSignal;
+    background?: boolean;
+    usePrefetched?: boolean;
+  } = {}) {
+    if (!user || !mode) return;
+    if (!background) { setBusy(true); setError(''); }
     const request = ++listRequest.current;
     const isCurrent = () => !signal?.aborted && request === listRequest.current && mode === live.current.mode;
+    const prefetched = prefetchedPages.current.get(mode);
+    prefetchedPages.current.delete(mode);
     try {
-      const data = await fetchJobs(mode, more ? cursor : null, signal);
+      const data = usePrefetched && prefetched && Date.now() - prefetched.requestedAt < firstPageReuseMs
+        ? await prefetched.page
+        : await fetchJobs(mode, more ? cursor : null, signal);
       if (!isCurrent()) return;
+      hasLoadedMore.current = more;
+      setError('');
       setJobs(old => more ? [...old, ...data.jobs] : data.jobs);
       setCursor(data.nextCursor);
       recordCount(mode, (more ? jobs.length : 0) + data.jobs.length, data.nextCursor);
     }
-    catch (error) { if (isCurrent()) setError(error instanceof Error ? error.message : say('Please retry.', 'மீண்டும் முயலவும்.')); }
-    finally { if (isCurrent()) setBusy(false); }
+    catch (error) { if (isCurrent() && !background) setError(error instanceof Error ? error.message : say('Please retry.', 'மீண்டும் முயலவும்.')); }
+    finally { if (isCurrent() && !background) setBusy(false); }
   }
-  useEffect(() => { const controller = new AbortController(); setJobs([]); setCursor(null); setAccepted(null); void load(false, controller.signal); return () => controller.abort(); }, [mode, user?.uid]);
+  useEffect(() => { const controller = new AbortController(); hasLoadedMore.current = false; setJobs([]); setCursor(null); setAccepted(null); void load({ signal: controller.signal, usePrefetched: true }); return () => controller.abort(); }, [mode, user?.uid]);
   useEffect(() => { if (!notice) return; const timer = setTimeout(() => setNotice(''), 5000); return () => clearTimeout(timer); }, [notice]);
   const live = useRef({ mode, accepting, outcome, busy, load }); live.current = { mode, accepting, outcome, busy, load };
   useEffect(() => {
-    if (!user) return; const controller = new AbortController(); let running = false;
-    async function refresh() {
+    if (!user || !active) return;
+    const controller = new AbortController();
+    let running = false;
+    let lastCheck: number | undefined;
+    async function refresh(reason: 'initial' | 'scheduled' | 'push') {
       if (running || document.visibilityState === 'hidden' || live.current.accepting || live.current.outcome) return;
+      const now = Date.now();
+      const cooldown = reason === 'push' ? pushRefreshCooldownMs : backgroundRefreshMs;
+      if (lastCheck !== undefined && now - lastCheck < cooldown) return;
+      lastCheck = now;
       running = true;
       try {
         const result = await technicianApi('/api/technician/job-notifications', undefined, controller.signal);
         if (!controller.signal.aborted) setNotifications(result.notifications.filter((row: { id: string }) => !seenNotifications.current.has(row.id)));
-        if (live.current.mode === 'open' && !live.current.busy && !live.current.accepting && !controller.signal.aborted) await live.current.load(false, controller.signal);
-      } catch { /* The main job list reports access and refresh failures. */ } finally { running = false; }
+      } catch { /* Keep existing notifications when a background check fails. */ }
+      try {
+        if (reason !== 'initial' && live.current.mode === 'open' && !live.current.busy && !live.current.accepting && !live.current.outcome && !hasLoadedMore.current && !controller.signal.aborted) {
+          await live.current.load({ signal: controller.signal, background: true });
+        }
+      } finally { running = false; }
     }
-    void refresh(); const timer = setInterval(() => void refresh(), 15000);
-    const focus = () => void refresh(); window.addEventListener('focus', focus); window.addEventListener('dth-job-push', focus);
-    return () => { controller.abort(); clearInterval(timer); window.removeEventListener('focus', focus); window.removeEventListener('dth-job-push', focus); };
-  }, [user?.uid]);
+    void refresh('initial');
+    const scheduled = () => void refresh('scheduled');
+    const push = () => void refresh('push');
+    const timer = setInterval(scheduled, backgroundRefreshMs);
+    window.addEventListener('focus', scheduled);
+    window.addEventListener('dth-job-push', push);
+    return () => { controller.abort(); clearInterval(timer); window.removeEventListener('focus', scheduled); window.removeEventListener('dth-job-push', push); };
+  }, [user?.uid, active]);
   const card = (job: Job, newlyAccepted = false) => {
     const statusLabel = job.status === 'completed' ? say('Completed', 'முடிந்தது') : job.status === 'cancelled' ? say('Cancelled', 'ரத்து செய்யப்பட்டது') : job.status === 'accepted' ? say('Accepted', 'ஏற்கப்பட்டது') : say('Open request', 'புதிய கோரிக்கை');
     const problem = helpProblems[job.issueType as keyof typeof helpProblems];
@@ -158,12 +197,12 @@ export function TechnicianJobs({ user, lang, onOpenAuth, onLanguageChange, onSig
             <strong>{visit || say('Not specified', 'குறிப்பிடப்படவில்லை')}</strong>
           </p>
           <button type="button" className="technician-primary" disabled={!!accepting || busy} onClick={async () => {
-            if (accepting) return; setAccepting(job.id); setError('');
+            if (accepting) return; ++listRequest.current; setAccepting(job.id); setError('');
             try {
               const result = await technicianApi(`/api/technician/jobs/${encodeURIComponent(job.id)}/accept`, {});
               setAccepted(result.job);
               setJobs(old => old.filter(row => row.id !== job.id));
-              setCountRefresh(value => value + 1);
+              setCountRefresh({});
             } catch (error) { setError(error instanceof Error ? error.message : say('Please retry.', 'மீண்டும் முயலவும்.')); } finally { setAccepting(null); }
           }}>{accepting === job.id ? say('Accepting…', 'ஏற்கிறது…') : say('Accept job', 'பணியை ஏற்கவும்')}</button>
         </div>
@@ -208,7 +247,7 @@ export function TechnicianJobs({ user, lang, onOpenAuth, onLanguageChange, onSig
               ? say('Job completed. The admin can now see your update.', 'பணி முடிந்தது. உங்கள் புதுப்பிப்பை நிர்வாகி இப்போது பார்க்கலாம்.')
               : say('Job cancelled and returned to the open queue for other technicians. The admin can see your reason.', 'பணி ரத்து செய்யப்பட்டு, மற்ற தொழில்நுட்ப நிபுணர்கள் ஏற்க மீண்டும் பட்டியலில் சேர்க்கப்பட்டது. ரத்துக்கான காரணத்தை நிர்வாகி பார்க்கலாம்.'));
           setOutcome(null); setAccepted(null); setJobs(old => old.filter(row => row.id !== job.id));
-          setCountRefresh(value => value + 1);
+          setCountRefresh({});
           setMode(outcome.status === 'completed' ? 'completed' : 'mine');
         } catch (error) {
           setOutcomeError(say(error instanceof Error ? error.message : 'Update failed. Please retry.', 'பணி நிலையைப் புதுப்பிக்க முடியவில்லை. மீண்டும் முயலவும்.'));
@@ -276,7 +315,7 @@ export function TechnicianJobs({ user, lang, onOpenAuth, onLanguageChange, onSig
           {active && !error && <span className="technician-dashboard-active">{say('Active', 'செயலில் உள்ளது')}</span>}
         </div>
         {user && <button className="technician-dashboard-refresh" type="button" disabled={busy || !!accepting} aria-label={say('Refresh jobs', 'பணிகளைப் புதுப்பிக்கவும்')} title={say('Refresh jobs', 'பணிகளைப் புதுப்பிக்கவும்')} onClick={() => {
-          setCountRefresh(value => value + 1);
+          setCountRefresh({ skipMode: mode ?? undefined });
           void load();
         }}><ArrowClockwise size={21} aria-hidden="true" /></button>}
       </div>
@@ -300,7 +339,7 @@ export function TechnicianJobs({ user, lang, onOpenAuth, onLanguageChange, onSig
         : mode === 'completed'
           ? say('You have no completed jobs yet.', 'நீங்கள் இன்னும் எந்தப் பணியையும் முடிக்கவில்லை.')
           : say('You have no accepted jobs yet.', 'நீங்கள் இன்னும் பணிகளை ஏற்கவில்லை.')}</p></div>}
-      <div className="technician-job-grid">{jobs.map(job => card(job))}</div>{cursor && <button className="technician-primary" disabled={busy} onClick={() => void load(true)}>{say('Load more', 'மேலும் பார்க்க')}</button>}
+      <div className="technician-job-grid">{jobs.map(job => card(job))}</div>{cursor && <button className="technician-primary" disabled={busy} onClick={() => void load({ more: true })}>{say('Load more', 'மேலும் பார்க்க')}</button>}
       {canManageAlerts && <TechnicianPush uid={user.uid} lang={lang} />}
     </>}
       </div>
