@@ -59,7 +59,19 @@ export function TechnicianSignup({ user, lang, onOpenAuth }: { user: UserProfile
   const statusText = { pending: say('Awaiting approval', 'ஒப்புதலுக்குக் காத்திருக்கிறது'), approved: say('Approved · Active', 'அங்கீகரிக்கப்பட்டது'), rejected: say('Changes requested', 'திருத்தங்கள் தேவை'), suspended: say('Profile paused', 'சுயவிவரம் இடைநிறுத்தப்பட்டுள்ளது') };
   return <section className="technician-page">
     <div className="technician-install"><InstallApp lang={lang} /></div>
-    <header className="technician-heading"><span className="technician-heading-icon"><Wrench size={28} aria-hidden="true" /></span><div><h1>{say('Join as a technician', 'தொழில்நுட்ப நிபுணராக இணையவும்')}</h1><p>{say('Build your profile, choose your service areas and submit for owner approval.', 'உங்கள் விவரங்கள் மற்றும் சேவைப் பகுதிகளைச் சமர்ப்பித்து ஒப்புதல் பெறவும்.')}</p></div></header>
+    <header className="technician-heading">
+      <span className="technician-heading-icon"><Wrench size={28} aria-hidden="true" /></span>
+      <div>
+        {application?.status === 'approved' ? (
+          <h1>{say('Your technician profile', 'உங்கள் தொழில்நுட்ப நிபுணர் விவரம்')}</h1>
+        ) : application || loading || loadFailed ? (
+          <h1>{say('Technician application', 'தொழில்நுட்ப நிபுணர் விண்ணப்பம்')}</h1>
+        ) : <>
+          <h1>{say('Join as a technician', 'தொழில்நுட்ப நிபுணராக இணையவும்')}</h1>
+          <p>{say('Build your profile, choose your service areas and submit for owner approval.', 'உங்கள் விவரங்கள் மற்றும் சேவைப் பகுதிகளைச் சமர்ப்பித்து ஒப்புதல் பெறவும்.')}</p>
+        </>}
+      </div>
+    </header>
     {!user ? <div className="technician-card technician-welcome"><ShieldCheck size={36} aria-hidden="true" /><h2>{say('Start your technician application', 'உங்கள் விண்ணப்பத்தைத் தொடங்கவும்')}</h2><p>{say('Sign in or create an account to save your details. Your profile becomes active only after the owner verifies and approves it.', 'உள்நுழைந்து உங்கள் விவரங்களைச் சமர்ப்பிக்கவும். உரிமையாளரின் ஒப்புதலுக்குப் பிறகே செயல்படுத்தப்படும்.')}</p><button className="technician-primary" onClick={onOpenAuth}>{say('Sign in / Create account', 'உள்நுழையவும் / கணக்கு உருவாக்கவும்')}<ArrowRight size={18} aria-hidden="true" /></button></div> : <>
       {loading && <p role="status">{say('Loading your application…', 'விண்ணப்பம் ஏற்றப்படுகிறது…')}</p>}
       {notice && <div className="technician-notice technician-dismissible-notice" role="status"><span>{notice}</span><button type="button" aria-label={say('Dismiss notification', 'அறிவிப்பை மூடு')} title={say('Dismiss', 'மூடு')} onClick={() => setNotice('')}><X size={18} aria-hidden="true" /></button></div>}

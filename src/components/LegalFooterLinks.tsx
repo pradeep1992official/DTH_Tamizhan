@@ -16,7 +16,7 @@ export function LegalFooterLinks({ currentLang }: { currentLang: Language }) {
       ['/faq', ta ? 'DTH கேள்விகள்' : 'DTH FAQs'],
     ] },
     { title: ta ? 'கூட்டாளர்கள்' : 'Partners', links: [
-      ['/technician/signup', ta ? 'தொழில்நுட்ப நிபுணராக இணையவும்' : 'Technician application'],
+      ['/technician/signup', ta ? 'தொழில்நுட்ப நிபுணர் விண்ணப்பம்' : 'Technician application'],
     ] },
     { title: ta ? 'கொள்கைகள்' : 'Policies', links: POLICY_ROUTES.map(route => [route.path, route[currentLang]]) },
   ];

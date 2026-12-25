@@ -15,6 +15,8 @@ vi.mock('../src/lib/adminNavigationAccess', () => ({ verifyAdminNavigationAccess
   AdminNavigationError: class extends Error { constructor(public reason: string) { super('Administrator access could not be verified.'); } },
 }));
 import { Header } from '../src/components/Header';
+import { technicianApi } from '../src/lib/technicianApi';
+vi.mock('../src/lib/technicianApi', () => ({ technicianApi: vi.fn() }));
 let props: any;
 const render = () => { harness.index = 0; harness.effects = []; return Header(props); };
 function nodes(tree: any): any[] {
@@ -31,6 +33,7 @@ async function open() {
 }
 beforeEach(() => {
   harness.values = []; harness.verify.mockReset(); harness.verify.mockResolvedValue(true);
+  vi.mocked(technicianApi).mockReset();
   vi.stubGlobal('document', { addEventListener: vi.fn(), removeEventListener: vi.fn(), getElementById: vi.fn() });
   props = { currentLang: 'en', user: { uid: 'delegate', email: 'new@example.com', role: 'customer' }, currentTheme: { isLightMode: true },
     onTabChange: vi.fn(), onOpenAuth: vi.fn(), onSignOut: vi.fn(), onLanguageChange: vi.fn(), onUpdateProfile: vi.fn(), activeTab: 'recharge' };
@@ -74,6 +77,17 @@ describe('header account and utility controls', () => {
     const support = nodes(render()).find(node => node.type === 'details');
     expect(nodes(support).some(node => node.props.to === '/help')).toBe(true);
     expect(nodes(support).some(node => node.props.to === '/technician/signup')).toBe(true);
+  });
+  it('routes approved technicians to service jobs in both menus and scopes approval to the signed-in account', async () => {
+    vi.mocked(technicianApi).mockResolvedValue({ application: { status: 'approved' } });
+    nodes(render()).find(node => node.type === 'details').props.onToggle({ currentTarget: { open: true } });
+    render();
+    const cleanups = harness.effects.map(effect => effect());
+    await flush();
+    expect(nodes(render()).filter(node => node.props.to === '/technician/jobs')).toHaveLength(2);
+    props.user = { ...props.user, uid: 'another-account' };
+    expect(nodes(render()).filter(node => node.props.to === '/technician/jobs')).toHaveLength(0);
+    cleanups.forEach(cleanup => cleanup?.());
   });
   it('marks new-connection navigation current in both navigation layouts', () => {
     props.activeTab = 'new-connection';
