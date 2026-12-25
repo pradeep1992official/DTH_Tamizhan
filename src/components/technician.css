@@ -410,6 +410,20 @@
 .technician-registration-intro li { display: flex; align-items: flex-start; gap: 8px; }
 .technician-registration-intro li svg { flex-shrink: 0; margin-top: 2px; color: var(--color-brand); }
 .technician-registration-intro .technician-primary { min-height: 52px; font-size: 1rem; }
+.technician-application-tracker { display: grid; gap: 14px; max-width: 510px; margin-inline: auto; }
+.technician-application-tracker header { display: grid; justify-items: center; gap: 6px; color: var(--color-brand); text-align: center; }
+.technician-application-tracker h1 { margin: 0; font-size: clamp(1.4rem, 5vw, 1.9rem); font-weight: 750; line-height: 1.2; }
+.technician-application-tracker header p, .technician-application-tracker > p { margin: 0; color: var(--color-muted); font-size: 0.9375rem; line-height: 1.5; }
+.technician-tracker-success { color: var(--color-success); }
+.technician-tracker-progress { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.technician-tracker-progress li { display: flex; align-items: center; gap: 9px; min-height: 40px; padding: 6px 9px; color: var(--color-ink); }
+.technician-tracker-progress li > svg { flex-shrink: 0; color: var(--color-success); }
+.technician-tracker-progress li[aria-current=step] { background: var(--color-accent-soft); color: var(--color-brand); border-radius: 8px; }
+.technician-tracker-progress li[aria-current=step] > svg { color: var(--color-brand); }
+.technician-application-tracker .technician-primary { min-height: 52px; font-size: 1rem; }
+.technician-tracker-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 4px 12px; }
+.technician-tracker-actions button, .technician-tracker-support { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; color: var(--color-brand); font-weight: 650; text-align: center; text-decoration: underline; text-underline-offset: 3px; }
+.technician-tracker-support { border-top: 1px solid var(--color-rule); }
 .technician-signup-back { display: grid; place-items: center; flex-shrink: 0; width: 44px; height: 44px; border-radius: 8px; color: var(--color-brand); }
 .technician-signup-page .technician-wizard-heading { align-items: center; gap: 6px; margin: 0; }
 .technician-wizard { display: grid; gap: 10px; }

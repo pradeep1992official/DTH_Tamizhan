@@ -525,6 +525,7 @@ export function MainApp() {
       {!showTechnicianDashboard && <Header
         recharge={recharge}
         showRechargeAssistant={recharge && showCustomerNavigation}
+        showTechnicianReviewNotice={location.pathname !== '/technician/signup'}
         currentLang={currentLang}
         onLanguageChange={handleLanguageChange}
         user={user}

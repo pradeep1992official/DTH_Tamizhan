@@ -1,4 +1,14 @@
 import { paymentAuthHeaders } from './paymentAuth';
+export function hasSeenTechnicianReview(uid: string, reviewedAt: string) {
+  try { return localStorage.getItem(`dth-technician-review:${uid}`) === reviewedAt; }
+  catch { return false; }
+}
+
+export function markTechnicianReviewSeen(uid: string, reviewedAt: string) {
+  try { localStorage.setItem(`dth-technician-review:${uid}`, reviewedAt); }
+  catch { /* The application status remains available when storage is disabled. */ }
+}
+
 export async function technicianApi(path: string, body?: unknown, signal?: AbortSignal) {
   const response = await fetch(path, { method: body === undefined ? 'GET' : 'POST', headers: { ...await paymentAuthHeaders(), 'Content-Type': 'application/json' }, cache: 'no-store', signal, body: body === undefined ? undefined : JSON.stringify(body) });
   const data = await response.json(); if (!response.ok || !data.success) throw new Error(data.error || 'This request could not be completed. Please retry.'); return data;

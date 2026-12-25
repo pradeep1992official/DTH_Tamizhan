@@ -21,11 +21,12 @@ import { Language, UserProfile } from '../types';
 import { AdminNavigationError, verifyAdminNavigationAccess } from '../lib/adminNavigationAccess';
 import { translations } from '../lib/translations';
 import { OperatorTheme } from '../lib/theme';
-import { technicianApi } from '../lib/technicianApi';
+import { hasSeenTechnicianReview, technicianApi } from '../lib/technicianApi';
 
 interface HeaderProps {
   recharge?: boolean;
   showRechargeAssistant?: boolean;
+  showTechnicianReviewNotice?: boolean;
   currentLang: Language;
   onLanguageChange: (lang: Language) => void;
   user: UserProfile | null;
@@ -41,6 +42,7 @@ export const Header: React.FC<HeaderProps> = ({
   currentLang,
   recharge = clientRechargeEnabled(),
   showRechargeAssistant = false,
+  showTechnicianReviewNotice = true,
   onLanguageChange,
   user,
   onOpenAuth,
@@ -53,7 +55,7 @@ export const Header: React.FC<HeaderProps> = ({
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isProfileDropdownOpen, setIsProfileDropdownOpen] = useState(false);
   const [technicianStatusRefresh, setTechnicianStatusRefresh] = useState(0);
-  const [technicianStatus, setTechnicianStatus] = useState<{ uid: string; status: 'approved' | 'applicant' | 'none' } | null>(null);
+  const [technicianStatus, setTechnicianStatus] = useState<{ uid: string; status: 'approved' | 'applicant' | 'none'; reviewedAt?: string } | null>(null);
   const [adminAccess, setAdminAccess] = useState<{ uid: string; status: 'checking' | 'allowed' | 'denied' | 'error' } | null>(null);
   const [adminAccessRetry, setAdminAccessRetry] = useState(0);
   const [adminAccessError, setAdminAccessError] = useState<'session' | 'server' | 'network'>('server');
@@ -61,6 +63,8 @@ export const Header: React.FC<HeaderProps> = ({
   const supportRef = useRef<HTMLDetailsElement>(null);
   const isAdmin = !!user && adminAccess?.uid === user.uid && adminAccess.status === 'allowed';
   const status = technicianStatus?.uid === user?.uid ? technicianStatus?.status : undefined;
+  const reviewAvailable = showTechnicianReviewNotice && user && technicianStatus?.uid === user.uid
+    && technicianStatus.reviewedAt && !hasSeenTechnicianReview(user.uid, technicianStatus.reviewedAt);
   const myJobsLabel = currentLang === 'ta' ? 'என் பணிகள்' : 'My Jobs';
   const technicianLabel = status === 'applicant'
     ? (currentLang === 'ta' ? 'விண்ணப்ப நிலை' : 'Application status')
@@ -75,7 +79,11 @@ export const Header: React.FC<HeaderProps> = ({
     const controller = new AbortController();
     technicianApi('/api/technician/application', undefined, controller.signal).then(({ application }) => {
       if (controller.signal.aborted) return;
-      setTechnicianStatus({ uid, status: application?.status === 'approved' ? 'approved' : application ? 'applicant' : 'none' });
+      setTechnicianStatus({
+        uid,
+        status: application?.status === 'approved' ? 'approved' : application ? 'applicant' : 'none',
+        reviewedAt: application?.status !== 'pending' ? application?.reviewedAt : undefined,
+      });
     }).catch(() => {
       // The application page can retry when the status is unavailable.
     });
@@ -371,6 +379,9 @@ export const Header: React.FC<HeaderProps> = ({
           <Link to="/technician/jobs" onClick={() => setIsMobileMenuOpen(false)} aria-current={activeTab === 'technician-jobs' ? 'page' : undefined}><Wrench size={20} aria-hidden="true" />{myJobsLabel}</Link>
         ) : <Link className="mobile-technician-link" to="/technician/signup" onClick={() => setIsMobileMenuOpen(false)}><Wrench size={20} aria-hidden="true" />{technicianLabel}</Link>}
       </nav>
+      {reviewAvailable && <div className="technician-review-update" role="status">
+        <Link to="/technician/signup">{currentLang === 'ta' ? 'உங்கள் விண்ணப்பம் பரிசீலிக்கப்பட்டது. நிலையைப் பார்க்கவும்.' : 'Your technician application was reviewed. View status.'}<ChevronRight size={16} aria-hidden="true" /></Link>
+      </div>}
     </header>
   );
 };
