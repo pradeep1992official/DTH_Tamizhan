@@ -2,19 +2,22 @@ import { useEffect, useState } from 'react';
 import { Bell, BellSlash, CheckCircle } from '../lib/icons';
 import { enableTechnicianPush, disableTechnicianPush, pushDevice } from '../lib/technicianPush';
 import type { Language } from '../types';
-export function TechnicianPush({ uid, lang }: { uid: string; lang: Language }) {
+export function TechnicianPush({ uid, lang, variant = 'jobs' }: { uid: string; lang: Language; variant?: 'jobs' | 'profile' }) {
   const [enabled, setEnabled] = useState(false); const [busy, setBusy] = useState(false); const [error, setError] = useState('');
   useEffect(() => {
-    setEnabled(pushDevice()?.uid === uid && typeof Notification !== 'undefined' && Notification.permission === 'granted');
-    if (pushDevice()?.uid === uid && typeof Notification !== 'undefined' && Notification.permission === 'granted') void enableTechnicianPush().catch(() => {});
-  }, [uid]);
-  return <details className="technician-push" onKeyDown={event => {
+    const registered = pushDevice()?.uid === uid && typeof Notification !== 'undefined' && Notification.permission === 'granted';
+    setEnabled(registered);
+    if (variant === 'jobs' && registered) void enableTechnicianPush().catch(() => {});
+  }, [uid, variant]);
+  return <details className={`technician-push${variant === 'profile' ? ' technician-profile-push' : ''}`} onKeyDown={event => {
     const disclosure = event.currentTarget;
     if (event.key !== 'Escape' || !disclosure.open) return;
     disclosure.open = false;
     disclosure.querySelector('summary')?.focus();
   }}>
-    <summary><Bell size={20} aria-hidden="true" />{enabled
+    <summary><Bell size={20} aria-hidden="true" />{variant === 'profile'
+      ? (lang === 'ta' ? 'பணி அறிவிப்புகள்' : 'Job notifications')
+      : enabled
       ? (lang === 'ta' ? 'பணி அறிவிப்பு அமைப்புகள்' : 'Job alert settings')
       : (lang === 'ta' ? 'புதிய பணி அறிவிப்புகளை இயக்கவும்' : 'Enable new job alerts')}</summary>
     <div className="technician-card technician-push-panel">

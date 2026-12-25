@@ -629,7 +629,7 @@ export function MainApp() {
           {!recharge && ['/recharge/*', '/plans/*', '/connections/*'].map(path => <Route key={path} path={path} element={<Navigate to={rechargeReturnTarget(location.search)} replace />} />)}
           {POLICY_ROUTES.map(route => <Route key={route.key} path={route.path} element={<PolicyPage policy={route.key} currentLang={currentLang} />} />)}
           <Route path="/account/bookings" element={<MyBookings key={user?.uid || 'guest'} user={user} lang={currentLang} onOpenAuth={() => setIsAuthOpen(true)} />} />
-          <Route path="/technician/signup" element={<TechnicianSignup key={user?.uid || 'guest'} user={user} lang={currentLang} onOpenAuth={() => setIsAuthOpen(true)} />} />
+          <Route path="/technician/signup" element={<TechnicianSignup key={user?.uid || 'guest'} user={user} lang={currentLang} onLanguageChange={handleLanguageChange} onSignOut={handleSignOut} onOpenAuth={() => setIsAuthOpen(true)} />} />
           <Route path="/technician/jobs" element={<TechnicianJobs key={user?.uid || 'guest'} user={user} lang={currentLang} onLanguageChange={handleLanguageChange} onSignOut={handleSignOut} onOpenAuth={() => setIsAuthOpen(true)} />} />
           <Route path="/technician" element={<Navigate to="/technician/jobs" replace />} />
           <Route path="/account" element={<AccountPage recharge={recharge} hasPastRecharges={hasPastRecharges} key={user?.uid || 'guest'} user={user} connections={connections} currentLang={currentLang} onOpenAuth={() => setIsAuthOpen(true)} onSignOut={handleSignOut} onUpdateProfile={handleUpdateProfile} />} />

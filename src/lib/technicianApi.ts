@@ -8,8 +8,11 @@ export async function uploadTechnicianAsset(file: File, kind: 'identity-front' |
   const response = await fetch(`/api/technician/assets/${kind}?mime=${encodeURIComponent(file.type)}`, { method: 'POST', headers: { ...await paymentAuthHeaders(), 'Content-Type': 'application/octet-stream' }, body: file });
   const data = await response.json(); if (!response.ok || !data.success) throw new Error(data.error || 'The upload failed. Please retry.'); return data.assetId as string;
 }
-export async function downloadTechnicianAsset(id: string) {
-  const response = await fetch(`/api/technician/assets/${id}`, { headers: await paymentAuthHeaders(), cache: 'no-store' });
+export async function fetchTechnicianAsset(id: string, signal?: AbortSignal) {
+  const response = await fetch(`/api/technician/assets/${encodeURIComponent(id)}`, { headers: await paymentAuthHeaders(), cache: 'no-store', signal });
   if (!response.ok) throw new Error('Document could not be downloaded.');
-  const blob = await response.blob(); const url = URL.createObjectURL(blob); const link = document.createElement('a'); link.href = url; link.download = `technician-document.${blob.type === 'application/pdf' ? 'pdf' : blob.type === 'image/png' ? 'png' : 'jpg'}`; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+  return response.blob();
+}
+export async function downloadTechnicianAsset(id: string) {
+  const blob = await fetchTechnicianAsset(id); const url = URL.createObjectURL(blob); const link = document.createElement('a'); link.href = url; link.download = `technician-document.${blob.type === 'application/pdf' ? 'pdf' : blob.type === 'image/png' ? 'png' : 'jpg'}`; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

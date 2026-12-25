@@ -8,9 +8,16 @@ import { technicianApi, uploadTechnicianAsset, downloadTechnicianAsset } from '.
 import './technician.css';
 import { TechnicianServiceAreas } from './TechnicianServiceAreas';
 import { InstallApp } from './InstallApp';
+import { TechnicianProfile } from './TechnicianProfile';
 import { serviceAreaIssue, type TechnicianServiceArea } from '../lib/technicianServiceAreas';
 
-export function TechnicianSignup({ user, lang, onOpenAuth }: { user: UserProfile | null; lang: Language; onOpenAuth: () => void }) {
+export function TechnicianSignup({ user, lang, onOpenAuth, onLanguageChange, onSignOut }: {
+  user: UserProfile | null;
+  lang: Language;
+  onOpenAuth: () => void;
+  onLanguageChange: (language: Language) => void;
+  onSignOut: () => void;
+}) {
   const ta = lang === 'ta'; const say = (en: string, tamil: string) => ta ? tamil : en;
   const [application, setApplication] = useState<TechnicianApplication | null>(null); const [loading, setLoading] = useState(!!user); const [busy, setBusy] = useState(false); const [editing, setEditing] = useState(false); const [notice, setNotice] = useState(''); const [loadFailed, setLoadFailed] = useState(false);
   const [draft, setDraft] = useState({ name: user?.displayName ?? '', phone: user?.phoneNumber?.replace(/^\+91/, '') ?? '', city: '', experienceYears: 0, bio: '', idType: technicianIdTypes[0] as string, idName: user?.displayName ?? '', idNumber: '', idFrontAssetId: '', idBackAssetId: '', photoAssetId: '', toolkitAssetId: '', skills: [] as string[], pincodes: [] as string[], consent: false });
@@ -56,15 +63,16 @@ export function TechnicianSignup({ user, lang, onOpenAuth }: { user: UserProfile
     catch (error) { setNotice(error instanceof Error ? error.message : say('Upload failed.', 'பதிவேற்றம் தோல்வி.')); } finally { setBusy(false); }
   }
   const verified = technicianPhoneVerified(draft.phone, auth?.currentUser?.phoneNumber ?? undefined);
-  const statusText = { pending: say('Awaiting approval', 'ஒப்புதலுக்குக் காத்திருக்கிறது'), approved: say('Approved · Active', 'அங்கீகரிக்கப்பட்டது'), rejected: say('Changes requested', 'திருத்தங்கள் தேவை'), suspended: say('Profile paused', 'சுயவிவரம் இடைநிறுத்தப்பட்டுள்ளது') };
+  if (application?.status === 'approved') {
+    return user ? <TechnicianProfile application={application} lang={lang} onLanguageChange={onLanguageChange} onSignOut={onSignOut} onOpenAuth={onOpenAuth} /> : null;
+  }
+  const statusText = { pending: say('Awaiting approval', 'ஒப்புதலுக்குக் காத்திருக்கிறது'), rejected: say('Changes requested', 'திருத்தங்கள் தேவை'), suspended: say('Profile paused', 'சுயவிவரம் இடைநிறுத்தப்பட்டுள்ளது') };
   return <section className="technician-page">
     <div className="technician-install"><InstallApp lang={lang} /></div>
     <header className="technician-heading">
       <span className="technician-heading-icon"><Wrench size={28} aria-hidden="true" /></span>
       <div>
-        {application?.status === 'approved' ? (
-          <h1>{say('Your technician profile', 'உங்கள் தொழில்நுட்ப நிபுணர் விவரம்')}</h1>
-        ) : application || loading || loadFailed ? (
+        {application || loading || loadFailed ? (
           <h1>{say('Technician application', 'தொழில்நுட்ப நிபுணர் விண்ணப்பம்')}</h1>
         ) : <>
           <h1>{say('Join as a technician', 'தொழில்நுட்ப நிபுணராக இணையவும்')}</h1>
@@ -76,10 +84,10 @@ export function TechnicianSignup({ user, lang, onOpenAuth }: { user: UserProfile
       {loading && <p role="status">{say('Loading your application…', 'விண்ணப்பம் ஏற்றப்படுகிறது…')}</p>}
       {notice && <div className="technician-notice technician-dismissible-notice" role="status"><span>{notice}</span><button type="button" aria-label={say('Dismiss notification', 'அறிவிப்பை மூடு')} title={say('Dismiss', 'மூடு')} onClick={() => setNotice('')}><X size={18} aria-hidden="true" /></button></div>}
       {loadFailed && <button type="button" className="technician-primary" onClick={() => void load()}>{say('Retry', 'மீண்டும் முயல்க')}</button>}
-      {!loading && !loadFailed && application && !editing && <section className="technician-card technician-status" data-status={application.status}><div className="technician-section-heading">{application.status === 'approved' ? <CheckCircle size={24} aria-hidden="true" /> : application.status === 'rejected' ? <ChatText size={24} aria-hidden="true" /> : application.status === 'suspended' ? <PauseCircle size={24} aria-hidden="true" /> : <Clock size={24} aria-hidden="true" />}<h2>{statusText[application.status]}</h2></div><p>{application.status === 'approved' ? say('Your technician profile is now active for the approved service PIN codes.', 'அங்கீகரிக்கப்பட்ட பகுதிகளுக்கு உங்கள் சுயவிவரம் செயல்பாட்டில் உள்ளது.') : say('Your profile stays inactive until the owner completes verification and approves it.', 'சரிபார்ப்பு மற்றும் உரிமையாளர் ஒப்புதல் பெறும் வரை செயல்படுத்தப்படாது.')}</p>
+      {!loading && !loadFailed && application && !editing && <section className="technician-card technician-status" data-status={application.status}><div className="technician-section-heading">{application.status === 'rejected' ? <ChatText size={24} aria-hidden="true" /> : application.status === 'suspended' ? <PauseCircle size={24} aria-hidden="true" /> : <Clock size={24} aria-hidden="true" />}<h2>{statusText[application.status]}</h2></div><p>{say('Your profile stays inactive until the owner completes verification and approves it.', 'சரிபார்ப்பு மற்றும் உரிமையாளர் ஒப்புதல் பெறும் வரை செயல்படுத்தப்படாது.')}</p>
         <dl className="technician-status-details"><div><dt><UserCircle size={17} aria-hidden="true" />{say('Name', 'பெயர்')}</dt><dd>{application.name}</dd></div><div><dt><Phone size={17} aria-hidden="true" />{say('Phone', 'தொலைபேசி')}</dt><dd>{application.phone}<span className={`technician-phone-badge ${application.phoneVerified ? 'is-verified' : 'is-pending'}`}>{application.phoneVerified ? <CheckCircle size={16} weight="duotone" aria-hidden="true" /> : <Clock size={16} aria-hidden="true" />}{application.phoneVerified ? say('Verified', 'சரிபார்க்கப்பட்டது') : say('Verification needed', 'சரிபார்ப்பு தேவை')}</span></dd></div><div><dt><MapPin size={17} aria-hidden="true" />{say('Service PIN codes', 'சேவை அஞ்சல் குறியீடுகள்')}</dt><dd className="technician-status-pins">{application.pincodes.map(pin => <span key={pin}>{pin}</span>)}</dd></div></dl>
         {application.reviewNote && <p className="technician-review-note"><ChatText size={18} aria-hidden="true" /><strong>{say('Review note: ', 'குறிப்பு: ')}</strong>{application.reviewNote}</p>}
-        <div className="technician-actions">{application.status === 'approved' && <Link className="technician-primary" to="/technician/jobs"><Wrench size={17} aria-hidden="true" />{say('View service jobs', 'View service jobs')}</Link>}{application.status !== 'approved' && <button className="technician-primary" onClick={() => { setEditing(true); change('consent', false); }}><PencilSimple size={17} aria-hidden="true" />{say('Edit application', 'விண்ணப்பத்தைத் திருத்தவும்')}</button>}{!application.phoneVerified && <button type="button" onClick={onOpenAuth}><ShieldCheck size={17} aria-hidden="true" />{say('Verify phone in sign-in methods', 'உள்நுழைவு முறைகளில் தொலைபேசியைச் சரிபார்க்கவும்')}</button>}<button type="button" onClick={() => void load()}><ArrowClockwise size={17} aria-hidden="true" />{say('Refresh status', 'நிலையைப் புதுப்பிக்கவும்')}</button></div>
+        <div className="technician-actions"><button className="technician-primary" onClick={() => { setEditing(true); change('consent', false); }}><PencilSimple size={17} aria-hidden="true" />{say('Edit application', 'விண்ணப்பத்தைத் திருத்தவும்')}</button>{!application.phoneVerified && <button type="button" onClick={onOpenAuth}><ShieldCheck size={17} aria-hidden="true" />{say('Verify phone in sign-in methods', 'உள்நுழைவு முறைகளில் தொலைபேசியைச் சரிபார்க்கவும்')}</button>}<button type="button" onClick={() => void load()}><ArrowClockwise size={17} aria-hidden="true" />{say('Refresh status', 'நிலையைப் புதுப்பிக்கவும்')}</button></div>
       </section>}
       {!loading && !loadFailed && (!application || editing) && <form className="technician-form" onSubmit={async event => {
         event.preventDefault(); if (busy) return;
