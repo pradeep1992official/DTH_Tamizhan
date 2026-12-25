@@ -483,6 +483,7 @@ export function MainApp() {
   const getActiveNavTab = () => {
     const path = location.pathname;
     if (path === '/') return 'home';
+    if (path === '/technician/jobs') return 'technician-jobs';
     if (path === '/help' || path === '/service-request' || path === '/my-tickets') return 'help';
     if (pageMetadata(path).status !== 200) return 'error';
     if (POLICY_ROUTES.some(route => route.path === path)) return 'policies';

@@ -17,6 +17,10 @@ export function TechnicianJobs({ user, lang, onOpenAuth }: { user: UserProfile |
   const [notifications, setNotifications] = useState<{ id: string; pinCode: string }[]>([]);
   const seenNotifications = useRef(new Set<string>());
   const [accepted, setAccepted] = useState<Job | null>(null);
+  const acceptedCall = useRef<HTMLAnchorElement>(null);
+  useEffect(() => {
+    if (accepted) acceptedCall.current?.focus();
+  }, [accepted]);
   async function load(more = false, signal?: AbortSignal) {
     if (!user) return; setBusy(true); setError('');
     try { const data = await technicianApi(`/api/technician/jobs?mode=${mode}${more && cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`, undefined, signal); if (!signal?.aborted) { setJobs(old => more ? [...old, ...data.jobs] : data.jobs); setCursor(data.nextCursor); } }
@@ -41,17 +45,18 @@ export function TechnicianJobs({ user, lang, onOpenAuth }: { user: UserProfile |
     const focus = () => void refresh(); window.addEventListener('focus', focus); window.addEventListener('dth-job-push', focus);
     return () => { controller.abort(); clearInterval(timer); window.removeEventListener('focus', focus); window.removeEventListener('dth-job-push', focus); };
   }, [user?.uid]);
-  const card = (job: Job) => {
+  const card = (job: Job, newlyAccepted = false) => {
     const statusLabel = job.status === 'completed' ? say('Completed', 'Completed') : job.status === 'cancelled' ? say('Cancelled', 'Cancelled') : job.status === 'accepted' ? say('Accepted', 'Accepted') : say('Open request', 'Open request');
     const problem = helpProblems[job.issueType as keyof typeof helpProblems];
     return <article className="service-job-card technician-job-card" key={job.id}>
       <header className="service-job-header"><strong>{job.ticketNo}</strong><span className={`technician-phone-badge ${job.status === 'cancelled' ? 'is-cancelled' : job.status === 'requested' ? 'is-pending' : 'is-verified'}`}><CheckCircle size={14} aria-hidden="true" />{statusLabel}</span></header>
-      <div className="technician-job-content"><span className="technician-job-pin"><MapPin size={18} aria-hidden="true" />{job.pinCode}</span><h2><Wrench size={18} aria-hidden="true" />{problem ? problem[lang] : job.issueType.replace(/_/g, ' ')}</h2><time dateTime={job.createdAt}><Clock size={14} aria-hidden="true" />{new Date(job.createdAt).toLocaleString(lang === 'ta' ? 'ta-IN' : 'en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' })}</time>
+      <div className="technician-job-content">
+      {job.customer && <a ref={newlyAccepted ? acceptedCall : undefined} className="technician-call-customer" href={`tel:+91${job.customer.phone}`}><Phone size={18} weight="duotone" aria-hidden="true" />{say('Call customer', 'வாடிக்கையாளரை அழைக்கவும்')}</a>}
+      <span className="technician-job-pin"><MapPin size={18} aria-hidden="true" />{job.pinCode}</span><h2><Wrench size={18} aria-hidden="true" />{problem ? problem[lang] : job.issueType.replace(/_/g, ' ')}</h2><time dateTime={job.createdAt}><Clock size={14} aria-hidden="true" />{new Date(job.createdAt).toLocaleString(lang === 'ta' ? 'ta-IN' : 'en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' })}</time>
       {job.customer ? <div className="technician-job-contact">
         <div className="technician-job-customer-heading"><UserCircle size={24} aria-hidden="true" /><div><span className="service-job-label">{say('Customer', 'வாடிக்கையாளர்')}</span><strong>{job.customer.name}</strong></div></div>
         <div className="technician-job-contact-field"><span className="service-job-label"><Phone size={14} aria-hidden="true" />{say('Phone number', 'தொலைபேசி எண்')}</span><strong>{job.customer.phone}</strong></div>
         <div className="technician-job-contact-field"><span className="service-job-label"><MapPin size={14} aria-hidden="true" />{say('Service address', 'சேவை முகவரி')}</span><p>{job.fullAddress || say('Address unavailable. Confirm the location with the customer.', 'முகவரி கிடைக்கவில்லை. வாடிக்கையாளரிடம் இருப்பிடத்தை உறுதிப்படுத்தவும்.')}</p></div>
-        <a className="technician-call-customer" href={`tel:+91${job.customer.phone}`}><Phone size={18} weight="duotone" aria-hidden="true" />{say('Call customer', 'வாடிக்கையாளரை அழைக்கவும்')}</a>
         {job.description && <div className="technician-job-contact-field"><span className="service-job-label">{say('Issue details', 'பிரச்சனை விவரங்கள்')}</span><p>{job.description}</p></div>}
       </div> : job.status === 'requested' ? <><p className="technician-job-private"><LockKey size={16} aria-hidden="true" />{say('Customer contact and address unlock after you accept.', 'ஏற்ற பிறகு வாடிக்கையாளர் தொடர்பு மற்றும் முகவரி காட்டப்படும்.')}</p><button type="button" className="technician-primary" disabled={!!accepting || busy} onClick={async () => {
         if (accepting) return; setAccepting(job.id); setError('');
@@ -75,11 +80,11 @@ export function TechnicianJobs({ user, lang, onOpenAuth }: { user: UserProfile |
       {!!notifications.length && <div className="technician-postal-warning" role="status"><strong>{notifications.length} new request(s) in your service areas</strong><button type="button" className="technician-text-button" onClick={() => { notifications.forEach(row => seenNotifications.current.add(row.id)); setNotifications([]); if (mode === 'open') void load(); else setMode('open'); }}>View requests</button></div>}
       {notice && <p className="technician-notice" role="status">{notice}<button type="button" onClick={() => setNotice('')}>Dismiss</button></p>}
       {error && <p className="technician-postal-warning" role="alert">{error}</p>}
+      {accepted && <section aria-label="Accepted request"><p className="technician-notice" role="status">{say('Request accepted. Customer details are now available.', 'கோரிக்கை ஏற்கப்பட்டது. வாடிக்கையாளர் விவரங்கள் கிடைக்கின்றன.')}</p>{card(accepted, true)}</section>}
       {!error && <TechnicianPush uid={user.uid} lang={lang} />}
-      {accepted && <section aria-label="Accepted request"><p className="technician-notice" role="status">{say('Request accepted. Customer details are now available.', 'கோரிக்கை ஏற்கப்பட்டது. வாடிக்கையாளர் விவரங்கள் கிடைக்கின்றன.')}</p>{card(accepted)}</section>}
       {busy && <p role="status">{say('Loading jobs…', 'பணிகள் ஏற்றப்படுகின்றன…')}</p>}
       {!busy && !error && !jobs.length && <div className="technician-card technician-welcome"><MapPin size={28} aria-hidden="true" /><p>{mode === 'open' ? say('No open requests in your service areas right now.', 'தற்போது உங்கள் பகுதியில் புதிய கோரிக்கைகள் இல்லை.') : say('You have no accepted jobs yet.', 'நீங்கள் இன்னும் பணிகளை ஏற்கவில்லை.')}</p></div>}
-      <div className="technician-job-grid">{jobs.map(card)}</div>{cursor && <button className="technician-primary" disabled={busy} onClick={() => void load(true)}>{say('Load more', 'மேலும் பார்க்க')}</button>}
+      <div className="technician-job-grid">{jobs.map(job => card(job))}</div>{cursor && <button className="technician-primary" disabled={busy} onClick={() => void load(true)}>{say('Load more', 'மேலும் பார்க்க')}</button>}
     </>}
     <p className="technician-back"><Link to="/technician/signup">{say('Your technician profile', 'உங்கள் தொழில்நுட்ப நிபுணர் விவரம்')}</Link></p>
   </section>;

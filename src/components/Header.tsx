@@ -52,7 +52,7 @@ export const Header: React.FC<HeaderProps> = ({
   const t = translations[currentLang];
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isProfileDropdownOpen, setIsProfileDropdownOpen] = useState(false);
-  const [isSupportOpen, setIsSupportOpen] = useState(false);
+  const [technicianStatusRefresh, setTechnicianStatusRefresh] = useState(0);
   const [technicianStatus, setTechnicianStatus] = useState<{ uid: string; status: 'approved' | 'applicant' | 'none' } | null>(null);
   const [adminAccess, setAdminAccess] = useState<{ uid: string; status: 'checking' | 'allowed' | 'denied' | 'error' } | null>(null);
   const [adminAccessRetry, setAdminAccessRetry] = useState(0);
@@ -61,17 +61,16 @@ export const Header: React.FC<HeaderProps> = ({
   const supportRef = useRef<HTMLDetailsElement>(null);
   const isAdmin = !!user && adminAccess?.uid === user.uid && adminAccess.status === 'allowed';
   const status = technicianStatus?.uid === user?.uid ? technicianStatus?.status : undefined;
-  const technicianPath = status === 'approved' ? '/technician/jobs' : '/technician/signup';
-  const technicianLabel = status === 'approved'
-    ? (currentLang === 'ta' ? 'சேவைப் பணிகளைப் பார்க்கவும்' : 'View service jobs')
-    : !user || status === 'none'
-      ? (currentLang === 'ta' ? 'தொழில்நுட்ப நிபுணராக இணையவும்' : 'Join as a technician')
-      : (currentLang === 'ta' ? 'தொழில்நுட்ப நிபுணர் விண்ணப்பம்' : 'Technician application');
+  const myJobsLabel = currentLang === 'ta' ? 'எனது பணிகள்' : 'My Jobs';
+  const technicianLabel = !user || status === 'none'
+    ? (currentLang === 'ta' ? 'தொழில்நுட்ப நிபுணராக இணையவும்' : 'Join as a technician')
+    : (currentLang === 'ta' ? 'தொழில்நுட்ப நிபுணர் விண்ணப்பம்' : 'Technician application');
 
-  const isTechnicianLinkVisible = isSupportOpen || isMobileMenuOpen;
   useEffect(() => {
-    setTechnicianStatus(null);
-    if (!user?.uid || !isTechnicianLinkVisible) return;
+    if (!user?.uid) {
+      setTechnicianStatus(null);
+      return;
+    }
     const uid = user.uid;
     const controller = new AbortController();
     technicianApi('/api/technician/application', undefined, controller.signal).then(({ application }) => {
@@ -81,7 +80,7 @@ export const Header: React.FC<HeaderProps> = ({
       // The application page can retry when the status is unavailable.
     });
     return () => controller.abort();
-  }, [user?.uid, isTechnicianLinkVisible]);
+  }, [user?.uid, technicianStatusRefresh]);
 
   useEffect(() => {
     if (!user || !isProfileDropdownOpen) { setAdminAccess(null); return; }
@@ -171,6 +170,7 @@ export const Header: React.FC<HeaderProps> = ({
           {recharge && <Link to="/recharge" aria-current={activeTab === 'recharge' ? 'page' : undefined}>{t.navRecharge}</Link>}
           {recharge && <Link to="/plans" aria-current={activeTab === 'plans' ? 'page' : undefined}>{t.navPlans}</Link>}
           <Link to="/new-connection" aria-current={activeTab === 'new-connection' ? 'page' : undefined}>{t.ncNav}</Link>
+          {status === 'approved' && <Link to="/technician/jobs" aria-current={activeTab === 'technician-jobs' ? 'page' : undefined}>{myJobsLabel}</Link>}
           <Link to="/help" aria-current={activeTab === 'help' ? 'page' : undefined}>{currentLang === 'ta' ? '\u0b89\u0ba4\u0bb5\u0bbf \u0baa\u0bc6\u0bb1' : 'Get Help'}</Link>
         </nav>
 
@@ -180,8 +180,10 @@ export const Header: React.FC<HeaderProps> = ({
         }}>
           {showRechargeAssistant && <div id="desktop-assistance-control" />}
           <details ref={supportRef} className="header-support" onToggle={event => {
-            setIsSupportOpen(event.currentTarget.open);
-            if (event.currentTarget.open) setIsProfileDropdownOpen(false);
+            if (event.currentTarget.open) {
+              setIsProfileDropdownOpen(false);
+              setTechnicianStatusRefresh(value => value + 1);
+            }
           }} onBlur={event => {
             if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget as Node)) event.currentTarget.open = false;
           }} onKeyDown={event => {
@@ -195,7 +197,7 @@ export const Header: React.FC<HeaderProps> = ({
               <strong>{currentLang === 'ta' ? 'உதவி வேண்டுமா?' : 'Need a hand?'}</strong>
               <p className="header-support-hours">{currentLang === 'ta' ? 'கட்டணம், ரீசார்ஜ், டிவி மற்றும் புதிய இணைப்புக்கு உதவி பெறுங்கள்.' : 'Get help with payments, recharges, TV and new connections.'}</p>
               <Link className="header-support-contact" to="/help">{currentLang === 'ta' ? 'உதவி பெற' : 'Open Get Help'}<ChevronRight size={15} aria-hidden="true" /></Link>
-              <Link className="header-technician-link" to={technicianPath} onClick={() => { if (supportRef.current) supportRef.current.open = false; }}><Wrench size={18} aria-hidden="true" /><span>{technicianLabel}</span><ChevronRight size={15} aria-hidden="true" /></Link>
+              {status !== 'approved' && <Link className="header-technician-link" to="/technician/signup" onClick={() => { if (supportRef.current) supportRef.current.open = false; }}><Wrench size={18} aria-hidden="true" /><span>{technicianLabel}</span><ChevronRight size={15} aria-hidden="true" /></Link>}
             </div>
           </details>
           <div className="header-language" role="group" aria-label={t.uiLanguage}>
@@ -365,7 +367,9 @@ export const Header: React.FC<HeaderProps> = ({
         {recharge && <Link to="/plans" onClick={() => setIsMobileMenuOpen(false)} aria-current={activeTab === 'plans' ? 'page' : undefined}><SquaresFour size={20} aria-hidden="true" />{currentLang === 'ta' ? 'பேக்குகள்' : t.navPlans}</Link>}
         <Link to="/new-connection" onClick={() => setIsMobileMenuOpen(false)} aria-current={activeTab === 'new-connection' ? 'page' : undefined}><Television size={20} aria-hidden="true" />{currentLang === 'ta' ? 'புதிய இணைப்பு' : t.ncNav}</Link>
         <Link to="/help" onClick={() => setIsMobileMenuOpen(false)} aria-current={activeTab === 'help' ? 'page' : undefined}><Lifebuoy size={20} aria-hidden="true" />{currentLang === 'ta' ? 'உதவி' : 'Get Help'}</Link>
-        <Link className="mobile-technician-link" to={technicianPath} onClick={() => setIsMobileMenuOpen(false)}><Wrench size={20} aria-hidden="true" />{technicianLabel}</Link>
+        {status === 'approved' ? (
+          <Link to="/technician/jobs" onClick={() => setIsMobileMenuOpen(false)} aria-current={activeTab === 'technician-jobs' ? 'page' : undefined}><Wrench size={20} aria-hidden="true" />{myJobsLabel}</Link>
+        ) : <Link className="mobile-technician-link" to="/technician/signup" onClick={() => setIsMobileMenuOpen(false)}><Wrench size={20} aria-hidden="true" />{technicianLabel}</Link>}
       </nav>
     </header>
   );

@@ -33,7 +33,7 @@ async function open() {
 }
 beforeEach(() => {
   harness.values = []; harness.verify.mockReset(); harness.verify.mockResolvedValue(true);
-  vi.mocked(technicianApi).mockReset();
+  vi.mocked(technicianApi).mockReset().mockResolvedValue({ application: null });
   vi.stubGlobal('document', { addEventListener: vi.fn(), removeEventListener: vi.fn(), getElementById: vi.fn() });
   props = { currentLang: 'en', user: { uid: 'delegate', email: 'new@example.com', role: 'customer' }, currentTheme: { isLightMode: true },
     onTabChange: vi.fn(), onOpenAuth: vi.fn(), onSignOut: vi.fn(), onLanguageChange: vi.fn(), onUpdateProfile: vi.fn(), activeTab: 'recharge' };
@@ -78,13 +78,19 @@ describe('header account and utility controls', () => {
     expect(nodes(support).some(node => node.props.to === '/help')).toBe(true);
     expect(nodes(support).some(node => node.props.to === '/technician/signup')).toBe(true);
   });
-  it('routes approved technicians to service jobs in both menus and scopes approval to the signed-in account', async () => {
+  it('shows My Jobs directly in both main menus for the approved account', async () => {
     vi.mocked(technicianApi).mockResolvedValue({ application: { status: 'approved' } });
-    nodes(render()).find(node => node.type === 'details').props.onToggle({ currentTarget: { open: true } });
     render();
     const cleanups = harness.effects.map(effect => effect());
     await flush();
-    expect(nodes(render()).filter(node => node.props.to === '/technician/jobs')).toHaveLength(2);
+    props.activeTab = 'technician-jobs';
+    const menus = nodes(render()).filter(node => node.props.className === 'desktop-navigation' || node.props.id === 'header-mobile-navigation');
+    expect(menus).toHaveLength(2);
+    for (const menu of menus) {
+      const link = React.Children.toArray(menu.props.children).find((node: any) => node.props?.to === '/technician/jobs') as React.ReactElement<any>;
+      expect(React.Children.toArray(link.props.children)).toContain('My Jobs');
+      expect(link.props['aria-current']).toBe('page');
+    }
     props.user = { ...props.user, uid: 'another-account' };
     expect(nodes(render()).filter(node => node.props.to === '/technician/jobs')).toHaveLength(0);
     cleanups.forEach(cleanup => cleanup?.());
