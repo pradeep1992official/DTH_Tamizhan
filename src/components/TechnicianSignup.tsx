@@ -68,21 +68,22 @@ export function TechnicianSignup({ user, lang, onOpenAuth, onLanguageChange, onS
       setApplication(current => current && { ...current, photoAssetId });
     }} /> : null;
   }
+  const isNewApplicant = !!user && !loading && !loadFailed && !application;
   const statusText = { pending: say('Awaiting approval', 'ஒப்புதலுக்குக் காத்திருக்கிறது'), rejected: say('Changes requested', 'திருத்தங்கள் தேவை'), suspended: say('Profile paused', 'சுயவிவரம் இடைநிறுத்தப்பட்டுள்ளது') };
   return <section className="technician-page">
     <div className="technician-install"><InstallApp lang={lang} /></div>
     <header className="technician-heading">
       <span className="technician-heading-icon"><Wrench size={28} aria-hidden="true" /></span>
       <div>
-        {application || loading || loadFailed ? (
-          <h1>{say('Technician application', 'தொழில்நுட்ப நிபுணர் விண்ணப்பம்')}</h1>
-        ) : <>
+        {isNewApplicant ? <>
           <h1>{say('Join as a technician', 'தொழில்நுட்ப நிபுணராக இணையவும்')}</h1>
           <p>{say('Build your profile, choose your service areas and submit for owner approval.', 'உங்கள் விவரங்கள் மற்றும் சேவைப் பகுதிகளைச் சமர்ப்பித்து ஒப்புதல் பெறவும்.')}</p>
-        </>}
+        </> : <h1>{application
+          ? editing ? say('Edit technician application', 'தொழில்நுட்ப நிபுணர் விண்ணப்பத்தைத் திருத்தவும்') : say('Application status', 'விண்ணப்ப நிலை')
+          : say('Technician portal', 'தொழில்நுட்ப நிபுணர் தளம்')}</h1>}
       </div>
     </header>
-    {!user ? <div className="technician-card technician-welcome"><ShieldCheck size={36} aria-hidden="true" /><h2>{say('Start your technician application', 'உங்கள் விண்ணப்பத்தைத் தொடங்கவும்')}</h2><p>{say('Sign in or create an account to save your details. Your profile becomes active only after the owner verifies and approves it.', 'உள்நுழைந்து உங்கள் விவரங்களைச் சமர்ப்பிக்கவும். உரிமையாளரின் ஒப்புதலுக்குப் பிறகே செயல்படுத்தப்படும்.')}</p><button className="technician-primary" onClick={onOpenAuth}>{say('Sign in / Create account', 'உள்நுழையவும் / கணக்கு உருவாக்கவும்')}<ArrowRight size={18} aria-hidden="true" /></button></div> : <>
+    {!user ? <div className="technician-card technician-welcome"><ShieldCheck size={36} aria-hidden="true" /><button className="technician-primary" onClick={onOpenAuth}>{say('Sign in to continue', 'தொடர உள்நுழையவும்')}<ArrowRight size={18} aria-hidden="true" /></button></div> : <>
       {loading && <p role="status">{say('Loading your application…', 'விண்ணப்பம் ஏற்றப்படுகிறது…')}</p>}
       {notice && <div className="technician-notice technician-dismissible-notice" role="status"><span>{notice}</span><button type="button" aria-label={say('Dismiss notification', 'அறிவிப்பை மூடு')} title={say('Dismiss', 'மூடு')} onClick={() => setNotice('')}><X size={18} aria-hidden="true" /></button></div>}
       {loadFailed && <button type="button" className="technician-primary" onClick={() => void load()}>{say('Retry', 'மீண்டும் முயல்க')}</button>}
@@ -124,7 +125,7 @@ export function TechnicianSignup({ user, lang, onOpenAuth, onLanguageChange, onS
           {([{ side: 'front', field: 'idFrontAssetId', kind: 'identity-front' }, { side: 'back', field: 'idBackAssetId', kind: 'identity-back' }] as const).map(({ side, field, kind }) => <div className="technician-upload" key={side}><label><span className="technician-upload-title"><IdentificationCard size={18} aria-hidden="true" />{side === 'front' ? say('ID front', 'அடையாள அட்டை முன்பக்கம்') : say('ID back', 'அடையாள அட்டை பின்பக்கம்')} *</span><small>{side === 'front' ? say('Upload the front side of your ID.', 'அடையாள அட்டையின் முன்பக்கத்தைப் பதிவேற்றவும்.') : say('Upload the back side of your ID.', 'அடையாள அட்டையின் பின்பக்கத்தைப் பதிவேற்றவும்.')}</small><input key={draft[field] || `empty-${side}`} type="file" required={!draft[field]} accept="image/jpeg,image/png,application/pdf" onChange={e => void upload(e.target.files?.[0], kind)} /></label><div className="technician-upload-status"><small>{draft[field] ? say('Document uploaded', 'ஆவணம் பதிவேற்றப்பட்டது') : 'JPG / PNG / PDF · 5 MB'}</small>{draft[field] && <button type="button" className="technician-remove-upload" aria-label={side === 'front' ? say('Remove ID front', 'முன்பக்கத்தை நீக்கு') : say('Remove ID back', 'பின்பக்கத்தை நீக்கு')} onClick={() => change(field, '')}><X size={14} aria-hidden="true" />{say('Remove', 'நீக்கு')}</button>}</div>{draft[field] && <button type="button" className="technician-text-button" onClick={() => void downloadTechnicianAsset(draft[field]).catch(e => setNotice(e.message))}>{say('View uploaded file', 'பதிவேற்றிய ஆவணத்தைப் பார்')}</button>}</div>)}
           {draft.idType === 'Aadhaar (last 4 digits)' && <small className="technician-wide">{say('Upload masked Aadhaar copies showing only the last 4 digits.', 'கடைசி 4 இலக்கங்கள் மட்டும் தெரியும் மறைக்கப்பட்ட ஆதார் நகல்களைப் பதிவேற்றவும்.')}</small>}
         </div></section>
-        <section className="technician-card"><label className="technician-consent"><input type="checkbox" required checked={draft.consent} onChange={e => change('consent', e.target.checked)} /><span>{say('I confirm these details are correct and consent to identity and profile verification.', 'எனது விவரங்கள் சரியானவை என்றும் அடையாளச் சரிபார்ப்பிற்கு ஒப்புதல் அளிக்கிறேன் என்றும் உறுதிப்படுத்துகிறேன்.')}</span></label><p className="technician-submit-note"><ShieldCheck size={16} aria-hidden="true" />{say('Your profile goes live only after owner approval.', 'உரிமையாளரின் ஒப்புதலுக்குப் பிறகே செயல்படுத்தப்படும்.')}</p><div className="technician-actions"><button className="technician-primary" type="submit">{busy ? say('Saving…', 'சேமிக்கிறது…') : say('Submit for approval', 'ஒப்புதலுக்குச் சமர்ப்பி')}<ArrowRight size={18} aria-hidden="true" /></button>{application && <button type="button" onClick={() => { useApplication(application); setPinInput(''); setEditing(false); setNotice(''); }}>{say('Cancel', 'ரத்து')}</button>}</div></section>
+        <section className="technician-card"><label className="technician-consent"><input type="checkbox" required checked={draft.consent} onChange={e => change('consent', e.target.checked)} /><span>{say('I confirm these details are correct and consent to identity and profile verification.', 'எனது விவரங்கள் சரியானவை என்றும் அடையாளச் சரிபார்ப்பிற்கு ஒப்புதல் அளிக்கிறேன் என்றும் உறுதிப்படுத்துகிறேன்.')}</span></label>{isNewApplicant && <p className="technician-submit-note"><ShieldCheck size={16} aria-hidden="true" />{say('Your profile goes live only after owner approval.', 'உரிமையாளரின் ஒப்புதலுக்குப் பிறகே செயல்படுத்தப்படும்.')}</p>}<div className="technician-actions"><button className="technician-primary" type="submit">{busy ? say('Saving…', 'சேமிக்கிறது…') : application ? say('Submit changes for review', 'மாற்றங்களை மறு ஆய்வுக்குச் சமர்ப்பிக்கவும்') : say('Submit for approval', 'ஒப்புதலுக்குச் சமர்ப்பி')}<ArrowRight size={18} aria-hidden="true" /></button>{application && <button type="button" onClick={() => { useApplication(application); setPinInput(''); setEditing(false); setNotice(''); }}>{say('Cancel', 'ரத்து')}</button>}</div></section>
       </fieldset></form>}
     </>}
     <p className="technician-back"><Link to="/account">{say('Back to My Account', 'எனது கணக்கிற்குத் திரும்பு')}</Link></p>

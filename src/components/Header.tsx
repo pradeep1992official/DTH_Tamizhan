@@ -62,9 +62,9 @@ export const Header: React.FC<HeaderProps> = ({
   const isAdmin = !!user && adminAccess?.uid === user.uid && adminAccess.status === 'allowed';
   const status = technicianStatus?.uid === user?.uid ? technicianStatus?.status : undefined;
   const myJobsLabel = currentLang === 'ta' ? 'எனது பணிகள்' : 'My Jobs';
-  const technicianLabel = !user || status === 'none'
-    ? (currentLang === 'ta' ? 'தொழில்நுட்ப நிபுணராக இணையவும்' : 'Join as a technician')
-    : (currentLang === 'ta' ? 'தொழில்நுட்ப நிபுணர் விண்ணப்பம்' : 'Technician application');
+  const technicianLabel = status === 'applicant'
+    ? (currentLang === 'ta' ? 'விண்ணப்ப நிலை' : 'Application status')
+    : (currentLang === 'ta' ? 'தொழில்நுட்ப நிபுணர் தளம்' : 'Technician portal');
 
   useEffect(() => {
     if (!user?.uid) {

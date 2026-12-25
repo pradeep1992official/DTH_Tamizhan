@@ -44,7 +44,7 @@ it('shows customer services before settings and separates technician application
   expect(account).not.toContain('href="/technician/signup"');
   const footer = render(<LegalFooterLinks currentLang="en" />);
   expect(footer).toContain('<summary>Partners</summary>');
-  expect(footer).toContain('href="/technician/signup">Technician application</a>');
+  expect(footer).toContain('href="/technician/signup">Technician portal</a>');
 });
 it('exposes Browse Packs beside Recharge for guests on desktop and mobile', () => {
   setClientRechargeEnabled(true);
