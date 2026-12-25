@@ -38,26 +38,26 @@ export async function technicianJobs(uid: string, mode: 'open' | 'mine' | 'histo
   const filters = mode === 'mine' ? [{ field: 'status', op: 'eq' as const, value: 'accepted' }, { field: 'acceptedBy', op: 'eq' as const, value: uid }] : [{ field: 'status', op: 'eq' as const, value: 'requested' }, { field: 'dispatchReady', op: 'eq' as const, value: true }, { field: 'pinCode', op: 'in' as const, value: pins }];
   const rows = await queryRecords<ServiceRequestRecord>('server_service_requests', filters, { ...page, limit: page.limit + 1 });
   const selected = rows.slice(0, page.limit);
-  const brands = mode === 'open' && selected.length ? await readPublicServiceBrands().catch(() => defaultServiceBrands) : [];
+  const brands = selected.length ? await readPublicServiceBrands().catch(() => defaultServiceBrands) : [];
   const jobs = await Promise.all(selected.map(async record => {
     const ticket = (await getAdminFirestore().doc(`tickets/${record.ticketId}`).get()).data();
     if ((mode === 'open' && (!dispatchEligibleTicket(ticket, record) || !record.acceptBy || Date.parse(record.acceptBy) <= Date.now() || record.excludedTechnicianUids?.includes(uid) || !pins.includes(record.pinCode))) || (mode !== 'open' && record.acceptedBy !== uid)) return null;
+    const brandId = ticket?.brand || record.brand;
+    const brandName = brands.find(brand => brand.id === brandId)?.displayName
+      ?? defaultServiceBrands.find(brand => brand.id === brandId)?.displayName;
+    const job = { ...technicianJobView(record, uid), brandName };
     if (mode === 'open') {
       const district = canonicalDistrict(areas.find(area => area.pincode === record.pinCode)?.district ?? '');
-      const brandId = ticket?.brand || record.brand;
-      const brandName = brands.find(brand => brand.id === brandId)?.displayName
-        ?? defaultServiceBrands.find(brand => brand.id === brandId)?.displayName;
       return {
-        ...technicianJobView(record, uid),
+        ...job,
         district: district || undefined,
-        brandName,
         queuedAt: record.queuedAt,
         preferredVisitDate: serviceVisitFields.preferredVisitDate.safeParse(ticket?.preferredVisitDate ?? record.preferredVisitDate).data,
         preferredVisitSlot: serviceVisitFields.preferredVisitSlot.safeParse(ticket?.preferredVisitSlot ?? record.preferredVisitSlot).data,
       };
     }
-    if (mode === 'mine' && !available(ticket)) return { ...technicianJobView(record, uid), customer: undefined, fullAddress: undefined, description: undefined };
-    return technicianJobView(record, uid);
+    if (!available(ticket)) return { ...job, customer: undefined, fullAddress: undefined, description: undefined };
+    return job;
   }));
   const last = selected.at(-1);
   return { jobs: jobs.filter(job => job !== null), nextCursor: rows.length > page.limit && last ? Buffer.from(JSON.stringify({ time: last.createdAt, id: last.id })).toString('base64url') : null };

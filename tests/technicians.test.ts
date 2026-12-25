@@ -231,6 +231,7 @@ it('keeps customer contact, address and free text out of the open job API', asyn
 });
 it('allows exactly one technician to accept and unlocks details only for that technician', async () => {
   seedJobs();
+  f.records.get('tickets/job').brand = 'airtel_dth';
   const results = await Promise.all(['applicant', 'other'].map(uid => call('/api/technician/jobs/job/accept', uid, {})));
   expect(results.map(result => result.status).sort()).toEqual([200, 409]);
   const rejected = results.find(result => result.status === 409)!;
@@ -238,7 +239,7 @@ it('allows exactly one technician to accept and unlocks details only for that te
   expect(JSON.stringify(rejected.data)).not.toMatch(/PRIVATE|9876543210/);
   const winner = f.records.get('server_service_requests/job').acceptedBy;
   expect(f.records.get('server_service_requests/job').acceptedTechnician).toEqual({ uid: winner, name: winner, phone: '9000000001' });
-  expect((await call('/api/technician/jobs?mode=mine', winner)).data.jobs[0]).toMatchObject({ customer: { phone: '9876543210' }, fullAddress: 'PRIVATE ADDRESS' });
+  expect((await call('/api/technician/jobs?mode=mine', winner)).data.jobs[0]).toMatchObject({ brandName: 'Airtel Digital TV', customer: { phone: '9876543210' }, fullAddress: 'PRIVATE ADDRESS' });
   const loser = winner === 'applicant' ? 'other' : 'applicant';
   expect((await call('/api/technician/jobs?mode=mine', loser)).data.jobs).toEqual([]);
   expect((await call('/api/technician/jobs/job/accept', winner, {})).status).toBe(409);
