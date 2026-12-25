@@ -82,6 +82,7 @@ export function HelpPage({ user, currentLang, onOpenAuth }: { user: UserProfile 
     <Link to="/my-tickets" className="help-track-requests">{say('Track my support requests', 'எனது ஆதரவுக் கோரிக்கைகளைக் கண்காணிக்கவும்')}</Link>
     <a href={`tel:${supportPhone}`}><Phone size={18} aria-hidden="true" />{say('Call us', 'அழைக்க')}</a>
     <a href={`https://wa.me/${whatsappPhone}`} target="_blank" rel="noopener noreferrer"><WhatsappLogo size={18} aria-hidden="true" />WhatsApp</a>
+    <a href="https://tawk.to/chat/6b2e95a91e0fc544038ecb3c/1kamvh8lo" target="_blank" rel="noopener noreferrer">{say('Chat with us', 'எங்களுடன் உரையாடுங்கள்')}</a>
     <span className="help-support-hours">{say('Mon–Fri · 10:00 am–6:00 pm IST', 'திங்கள்–வெள்ளி · காலை 10:00–மாலை 6:00 (IST)')}</span>
   </nav>;
   useEffect(() => { let active = true;
