@@ -3,12 +3,26 @@ import { Bell, BellSlash, CheckCircle } from '../lib/icons';
 import { enableTechnicianPush, disableTechnicianPush, pushDevice } from '../lib/technicianPush';
 import type { Language } from '../types';
 export function TechnicianPush({ uid, lang }: { uid: string; lang: Language }) {
+  const settingsLabel = lang === 'ta' ? 'பணி அறிவிப்பு அமைப்புகள்' : 'Job alert settings';
   const [enabled, setEnabled] = useState(false); const [busy, setBusy] = useState(false); const [error, setError] = useState('');
   useEffect(() => {
     setEnabled(pushDevice()?.uid === uid && typeof Notification !== 'undefined' && Notification.permission === 'granted');
     if (pushDevice()?.uid === uid && typeof Notification !== 'undefined' && Notification.permission === 'granted') void enableTechnicianPush().catch(() => {});
   }, [uid]);
-  return <div className="technician-card technician-push"><div className="flex items-center gap-2"><Bell size={21} aria-hidden="true" /><div><strong>{lang === 'ta' ? 'புதிய பணி அறிவிப்புகள்' : 'New job alerts'}</strong><p className="text-xs text-muted">{lang === 'ta' ? 'உங்கள் சேவைப் பகுதிகளில் புதிய பணி வந்ததும் அறியுங்கள்.' : 'Get notified when a request opens in your service areas.'}</p></div></div><button type="button" className="technician-primary inline-flex items-center gap-2" disabled={busy} onClick={async () => {
+  return <details className="technician-push" onKeyDown={event => {
+    const disclosure = event.currentTarget;
+    if (event.key !== 'Escape' || !disclosure.open) return;
+    disclosure.open = false;
+    disclosure.querySelector('summary')?.focus();
+  }}>
+    <summary aria-label={settingsLabel} title={settingsLabel}><Bell size={20} aria-hidden="true" /></summary>
+    <div className="technician-card technician-push-panel">
+      <div><strong>{lang === 'ta' ? 'புதிய பணி அறிவிப்புகள்' : 'New job alerts'}</strong><p className="text-xs text-muted">{lang === 'ta' ? 'உங்கள் சேவைப் பகுதிகளில் புதிய பணி வந்ததும் அறியுங்கள்.' : 'Get notified when a request opens in your service areas.'}</p></div>
+      <button type="button" className="technician-primary inline-flex items-center gap-2" disabled={busy} onClick={async () => {
     setBusy(true); setError(''); try { if (enabled) await disableTechnicianPush(); else await enableTechnicianPush(); setEnabled(!enabled); } catch (e) { setError(e instanceof Error ? e.message : 'Please retry.'); } finally { setBusy(false); }
-  }}>{enabled ? <BellSlash size={18} aria-hidden="true" /> : <Bell size={18} aria-hidden="true" />}{busy ? 'Please wait…' : enabled ? (lang === 'ta' ? 'அறிவிப்புகளை நிறுத்துக' : 'Turn off alerts') : (lang === 'ta' ? 'அறிவிப்புகளை இயக்கு' : 'Enable alerts')}</button>{enabled && <span className="technician-phone-badge is-verified"><CheckCircle size={14} aria-hidden="true" />{lang === 'ta' ? 'இந்தச் சாதனத்தில் இயக்கப்பட்டது' : 'Enabled on this device'}</span>}{error && <p role="alert" className="technician-postal-warning">{error}</p>}</div>;
+      }}>{enabled ? <BellSlash size={18} aria-hidden="true" /> : <Bell size={18} aria-hidden="true" />}{busy ? (lang === 'ta' ? 'காத்திருக்கவும்…' : 'Please wait…') : enabled ? (lang === 'ta' ? 'அறிவிப்புகளை நிறுத்துக' : 'Turn off alerts') : (lang === 'ta' ? 'அறிவிப்புகளை இயக்கு' : 'Enable alerts')}</button>
+      {enabled && <span className="technician-phone-badge is-verified"><CheckCircle size={14} aria-hidden="true" />{lang === 'ta' ? 'இந்தச் சாதனத்தில் இயக்கப்பட்டது' : 'Enabled on this device'}</span>}
+      {error && <p role="alert" className="technician-postal-warning">{error}</p>}
+    </div>
+  </details>;
 }
