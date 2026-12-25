@@ -401,6 +401,15 @@
 .technician-profile-actions > button { display: inline-flex; align-items: center; justify-content: center; justify-self: center; gap: 7px; min-height: 44px; padding-inline: 12px; color: var(--color-brand); font-weight: 650; }
 .technician-signup-page { max-width: 720px; padding-block: 12px 20px; }
 .technician-signup-page .technician-heading { margin-bottom: 12px; }
+.technician-registration-intro { display: grid; gap: 18px; max-width: 540px; margin-inline: auto; }
+.technician-registration-intro header { display: grid; gap: 8px; }
+.technician-registration-intro h1 { color: var(--color-brand); font-size: clamp(1.5rem, 5vw, 2rem); font-weight: 750; line-height: 1.25; }
+.technician-registration-intro header p { color: var(--color-muted); line-height: 1.5; }
+.technician-registration-intro h2 { margin-bottom: 8px; font-size: 1.0625rem; }
+.technician-registration-intro ul { display: grid; gap: 8px; padding: 0; list-style: none; }
+.technician-registration-intro li { display: flex; align-items: flex-start; gap: 8px; }
+.technician-registration-intro li svg { flex-shrink: 0; margin-top: 2px; color: var(--color-brand); }
+.technician-registration-intro .technician-primary { min-height: 52px; font-size: 1rem; }
 .technician-signup-back { display: grid; place-items: center; flex-shrink: 0; width: 44px; height: 44px; border-radius: 8px; color: var(--color-brand); }
 .technician-signup-page .technician-wizard-heading { align-items: center; gap: 6px; margin: 0; }
 .technician-wizard { display: grid; gap: 10px; }

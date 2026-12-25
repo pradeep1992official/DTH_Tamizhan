@@ -19,6 +19,7 @@ export function TechnicianSignup({ user, lang, onOpenAuth, onLanguageChange, onS
   const say = (en: string, ta: string) => lang === 'ta' ? ta : en;
   const [application, setApplication] = useState<TechnicianApplication | null>(null);
   const [loading, setLoading] = useState(!!user);
+  const [started, setStarted] = useState(false);
   const [editing, setEditing] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState('');
@@ -50,11 +51,33 @@ export function TechnicianSignup({ user, lang, onOpenAuth, onLanguageChange, onS
   }
 
   const isNewApplicant = !!user && !loading && !error && !application;
+  const showChecklist = isNewApplicant && !started;
   const statusText = { pending: say('Awaiting approval', 'ஒப்புதலுக்குக் காத்திருக்கிறது'), rejected: say('Changes requested', 'திருத்தங்கள் தேவை'), suspended: say('Profile paused', 'சுயவிவரம் இடைநிறுத்தப்பட்டுள்ளது') };
-  const showForm = user && !loading && !error && (!application || editing);
+  const showForm = user && !loading && !error && (editing || (isNewApplicant && started));
+  const requirements = [
+    say('Mobile number', 'கைபேசி எண்'),
+    say('Profile photo', 'சுயவிவரப் படம்'),
+    say('Toolkit photo', 'கருவிகளின் படம்'),
+    say('Identity document, both sides', 'அடையாள ஆவணத்தின் இரு பக்கங்கள்'),
+    say('3–10 service area PIN codes', '3–10 சேவைப் பகுதி அஞ்சல் குறியீடுகள்'),
+  ];
 
   return <section className="technician-page technician-signup-page" lang={lang}>
-    {!showForm && <header className="technician-heading">
+    {showChecklist && <div className="technician-card technician-registration-intro">
+      <header>
+        <span className="technician-heading-icon"><Wrench size={26} aria-hidden="true" /></span>
+        <h1>{say('Join DTH Tamizhan', 'DTH தமிழனில் இணையுங்கள்')}</h1>
+        <p>{say('Receive DTH service requests in your selected areas.', 'நீங்கள் தேர்ந்தெடுத்த பகுதிகளில் DTH சேவைக் கோரிக்கைகளைப் பெறுங்கள்.')}</p>
+      </header>
+      <div>
+        <h2>{say('Keep these ready', 'இவற்றைத் தயாராக வைத்திருங்கள்')}</h2>
+        <ul>{requirements.map(requirement => <li key={requirement}><CheckCircle size={18} aria-hidden="true" />{requirement}</li>)}</ul>
+      </div>
+      <button type="button" className="technician-primary" onClick={() => setStarted(true)}>
+        {say('Start registration', 'பதிவைத் தொடங்கு')}<ArrowRight size={20} aria-hidden="true" />
+      </button>
+    </div>}
+    {!showForm && !showChecklist && <header className="technician-heading">
       <span className="technician-heading-icon"><Wrench size={26} aria-hidden="true" /></span>
       <h1>{application ? say('Application status', 'விண்ணப்ப நிலை') : say('Technician portal', 'தொழில்நுட்ப நிபுணர் தளம்')}</h1>
     </header>}

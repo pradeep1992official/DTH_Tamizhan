@@ -81,7 +81,7 @@ export function TechnicianApplicationForm({ user, application, verifiedPhone, la
     () => Object.fromEntries((application?.serviceAreas ?? []).map(area => [area.pincode, area])),
   );
   const stepHeading = useRef<HTMLHeadingElement>(null);
-  const focusStep = useRef(false);
+  const focusStep = useRef(true);
   const operation = useRef(false);
 
   useEffect(() => {
@@ -113,11 +113,11 @@ export function TechnicianApplicationForm({ user, application, verifiedPhone, la
   }, []);
 
   useEffect(() => {
-    if (focusStep.current) {
-      stepHeading.current?.focus();
+    if (focusStep.current && stepHeading.current) {
+      stepHeading.current.focus();
       focusStep.current = false;
     }
-  }, [step]);
+  }, [step, loading]);
 
   const busy = working !== null;
   const mainPin = fields.pincodes[0];
