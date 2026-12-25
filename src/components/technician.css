@@ -37,8 +37,8 @@
 .technician-phone-badge.is-verified { color: #166534; background: #ecfdf3; border-color: #b8e5c8; }
 .technician-phone-badge.is-pending { color: #854d0e; background: #fffbeb; border-color: #f3d99a; }
 .technician-phone-badge.is-cancelled { color: #991b1b; background: #fff1f2; border-color: #fecdd3; }
-.technician-job-outcomes { padding-top: 12px; border-top: 1px solid var(--color-rule); }
-.technician-job-outcomes form, .technician-job-outcomes label { display: grid; gap: 10px; font-size: 13px; }
+.technician-job-outcomes { padding-top: 8px; border-top: 1px solid var(--color-rule); }
+.technician-job-outcomes form, .technician-job-outcomes label { display: grid; gap: 8px; font-size: 1rem; }
 .technician-job-outcomes textarea { width: 100%; min-height: 90px; padding: 10px; border: 1px solid var(--color-rule); border-radius: 8px; background: var(--color-paper); color: var(--color-ink); resize: vertical; }
 .technician-job-outcomes .technician-actions { margin-top: 0; }
 .service-job-outcome { grid-column: 1 / -1; display: grid; gap: 6px; margin-top: 6px; padding-top: 10px; border-top: 1px solid #b8e5c8; color: var(--color-ink); }
@@ -98,31 +98,39 @@
 .service-job-operator-action { display: grid; gap: 8px; max-width: 360px; padding: 12px; border: 1px solid #f1dcad; border-radius: 10px; background: #fff7e6; color: #854d0e; font-size: 13px; }
 .service-job-requeue-note { margin: 0 16px 12px; padding: 10px 12px; border-radius: 9px; background: #fff7e6; color: #854d0e; font-size: 12px; line-height: 1.6; }
 .service-job-queue-time { margin: 0 16px 12px; font-size: 12px; color: var(--color-muted); }
-.technician-job-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,300px),1fr)); gap: 16px; margin-top: 16px; }
-.technician-job-content { display: grid; gap: 12px; padding: 16px; }
-.technician-job-content h2 { display: flex; align-items: flex-start; gap: 8px; font-size: 17px; font-weight: 650; line-height: 1.5; }
+.technician-page.technician-jobs { padding-block: 16px; }
+.technician-jobs .technician-heading { gap: 10px; margin-bottom: 12px; }
+.technician-jobs .technician-heading-icon { width: 44px; height: 44px; border-radius: 12px; }
+.technician-jobs .technician-heading p { margin: 4px 0 0; font-size: 0.9375rem; line-height: 1.45; }
+.technician-jobs .technician-welcome { gap: 8px; padding: 16px; }
+.technician-jobs .technician-welcome p { font-size: 1rem; }
+.technician-job-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,300px),1fr)); gap: 10px; }
+.technician-job-grid:not(:empty) { margin-top: 10px; }
+.technician-job-content { display: grid; gap: 8px; padding: 12px; }
+.technician-job-content h2 { display: flex; align-items: flex-start; gap: 8px; font-size: 1.1875rem; font-weight: 650; line-height: 1.35; }
 .technician-job-content h2 > svg { flex-shrink: 0; margin-top: 4px; color: var(--color-brand); }
-.technician-job-content time, .technician-job-private { display: flex; align-items: flex-start; gap: 7px; color: var(--color-muted); font-size: 12px; line-height: 1.6; }
-.technician-job-private { padding: 12px; border-radius: 9px; background: var(--color-accent-soft); }
+.technician-job-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; }
+.technician-job-content time, .technician-job-private { display: flex; align-items: center; gap: 6px; color: var(--color-muted); font-size: 0.875rem; line-height: 1.45; }
+.technician-job-private { padding: 8px; border-radius: 9px; background: var(--color-accent-soft); }
 .technician-job-private > svg { flex-shrink: 0; margin-top: 2px; }
 .technician-job-pin { display: inline-flex; align-items: center; gap: 6px; width: fit-content; color: var(--color-brand); font-size: 18px; font-weight: 650; font-variant-numeric: tabular-nums; }
-.technician-job-contact { display: grid; gap: 10px; padding: 14px; border: 1px solid #b8e5c8; border-radius: 10px; background: #ecfdf3; font-size: 14px; overflow-wrap: anywhere; }
-.technician-job-contact p { line-height: 1.7; }
-.technician-job-customer-heading { display: flex; align-items: center; gap: 9px; padding-bottom: 10px; border-bottom: 1px solid #b8e5c8; }
-.technician-job-customer-heading > div, .technician-job-contact-field { display: grid; gap: 5px; }
+.technician-job-contact { display: grid; gap: 8px; padding: 10px; border: 1px solid #b8e5c8; border-radius: 10px; background: #ecfdf3; font-size: 1rem; overflow-wrap: anywhere; }
+.technician-job-contact p { line-height: 1.45; }
+.technician-job-customer-heading { display: flex; align-items: center; gap: 8px; padding-bottom: 6px; border-bottom: 1px solid #b8e5c8; }
+.technician-job-customer-heading > div, .technician-job-contact-field { display: grid; gap: 2px; }
 .technician-job-contact-field .service-job-label { color: #346448; }
-.technician-job-contact-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap: 8px; }
-.technician-job-contact-actions a { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 10px 14px; border-radius: 9px; font-weight: 650; text-align: center; text-decoration: none; }
+.technician-job-contact-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 125px), 1fr)); gap: 6px; }
+.technician-job-contact-actions a { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 48px; padding: 6px 8px; border-radius: 9px; font-size: 0.9375rem; font-weight: 650; line-height: 1.35; overflow-wrap: anywhere; text-align: center; text-decoration: none; }
 .technician-job-contact-actions svg { flex-shrink: 0; }
 .technician-job-content .technician-call-customer { background: #166534; color: #fff; }
 .technician-job-content .technician-call-customer:hover { background: #14532d; }
 .technician-job-content .technician-job-directions { border: 1px solid var(--color-brand); color: var(--color-brand); }
 .technician-job-content .technician-job-directions:hover { background: var(--color-accent-soft); }
-.technician-jobs-toolbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; margin-bottom: 16px; }
+.technician-jobs-toolbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px; margin-bottom: 8px; }
 .technician-jobs-toolbar > [role="group"] { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); justify-self: start; gap: 5px; padding: 4px; border: 1px solid var(--color-rule); border-radius: 11px; background: var(--color-paper); }
 .technician-jobs-tools { display: flex; align-items: center; flex-shrink: 0; position: relative; }
 .technician-jobs-toolbar > [role="group"] button, .technician-jobs-tools > button, .technician-push > summary { display: grid; place-items: center; min-height: 44px; min-width: 44px; padding: 8px 12px; font-size: 12px; font-weight: 600; border-radius: 8px; color: var(--color-brand); }
-.technician-jobs-toolbar > [role="group"] button { min-width: 0; text-align: center; overflow-wrap: anywhere; }
+.technician-jobs-toolbar > [role="group"] button { min-width: 0; padding-block: 5px; font-size: 0.9375rem; line-height: 1.35; text-align: center; overflow-wrap: anywhere; }
 @media (max-width: 420px) {
   .technician-jobs-toolbar { grid-template-columns: minmax(0, 1fr); gap: 4px; }
   .technician-jobs-tools { justify-self: end; }
@@ -136,6 +144,11 @@
 .service-job-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding: 12px 16px; background: var(--color-accent-soft); }
 .service-job-header > div { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px 14px; }
 .service-job-header strong { white-space: nowrap; font-size: 14px; color: var(--color-brand); }
+.technician-job-card .service-job-header { gap: 6px; padding: 8px 12px; }
+.technician-job-card .service-job-header strong { font-size: 1rem; }
+.technician-job-card .technician-phone-badge { padding-block: 3px; font-size: 0.875rem; }
+.technician-job-card .service-job-label { font-size: 0.875rem; }
+.technician-jobs .technician-primary, .technician-jobs .technician-actions button { font-size: 0.9375rem; }
 .service-job-header time { color: var(--color-muted); font-size: 11px; }
 .service-job-disclosure > summary { cursor: pointer; list-style: none; }
 .service-job-disclosure > summary::-webkit-details-marker { display: none; }
