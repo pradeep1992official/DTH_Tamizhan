@@ -43,4 +43,15 @@
   .recharge-page .recharge-offers { padding: 12px; gap: 10px; }
   .recharge-page .recharge-offers-terms { width: 100%; }
   .recharge-page .recharge-offer-term { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  /* Tamil discount labels need room to wrap inside the compact mobile cards. */
+  html[lang="ta"] .recharge-page .recharge-offer-term {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: 2px;
+  }
+  html[lang="ta"] .recharge-page .recharge-offer-term > strong {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
 }
