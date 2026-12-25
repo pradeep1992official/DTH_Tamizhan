@@ -264,7 +264,6 @@
 .id-guide-support { background: var(--color-brand); color: #fff; }
 .id-guide-support span { flex: 1; min-width: 0; }
 .id-guide-support svg { flex: 0 0 auto; }
-.id-guide-source { display: flex; align-items: center; min-height: 44px; color: var(--color-brand); font-size: 13px; text-decoration: underline !important; }
 @media (max-width: 360px) {
   .id-guide-content { padding: 10px; gap: 10px; }
   .id-guide-picture { gap: 5px; padding: 10px 5px; }
