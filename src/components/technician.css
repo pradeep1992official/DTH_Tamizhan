@@ -111,8 +111,13 @@
 .technician-job-customer-heading { display: flex; align-items: center; gap: 9px; padding-bottom: 10px; border-bottom: 1px solid #b8e5c8; }
 .technician-job-customer-heading > div, .technician-job-contact-field { display: grid; gap: 5px; }
 .technician-job-contact-field .service-job-label { color: #346448; }
-.technician-job-content .technician-call-customer { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 10px 14px; border-radius: 9px; background: #166534; color: #fff; font-weight: 650; text-decoration: none; }
+.technician-job-contact-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap: 8px; }
+.technician-job-contact-actions a { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 10px 14px; border-radius: 9px; font-weight: 650; text-align: center; text-decoration: none; }
+.technician-job-contact-actions svg { flex-shrink: 0; }
+.technician-job-content .technician-call-customer { background: #166534; color: #fff; }
 .technician-job-content .technician-call-customer:hover { background: #14532d; }
+.technician-job-content .technician-job-directions { border: 1px solid var(--color-brand); color: var(--color-brand); }
+.technician-job-content .technician-job-directions:hover { background: var(--color-accent-soft); }
 .technician-jobs-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 16px; }
 .technician-jobs-toolbar > div { display: flex; flex-wrap: wrap; gap: 5px; padding: 4px; border: 1px solid var(--color-rule); border-radius: 11px; background: var(--color-paper); }
 .technician-jobs-toolbar button { display: grid; place-items: center; min-height: 44px; min-width: 44px; padding: 8px 12px; font-size: 12px; font-weight: 600; border-radius: 8px; color: var(--color-brand); }

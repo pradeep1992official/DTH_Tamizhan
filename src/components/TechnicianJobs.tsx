@@ -48,15 +48,22 @@ export function TechnicianJobs({ user, lang, onOpenAuth }: { user: UserProfile |
   const card = (job: Job, newlyAccepted = false) => {
     const statusLabel = job.status === 'completed' ? say('Completed', 'Completed') : job.status === 'cancelled' ? say('Cancelled', 'Cancelled') : job.status === 'accepted' ? say('Accepted', 'Accepted') : say('Open request', 'Open request');
     const problem = helpProblems[job.issueType as keyof typeof helpProblems];
+    const address = job.fullAddress?.trim();
+    const directionsUrl = job.status === 'accepted' && address
+      ? `https://www.google.com/maps/dir/?${new URLSearchParams({ api: '1', destination: address, dir_action: 'navigate' })}`
+      : undefined;
     return <article className="service-job-card technician-job-card" key={job.id}>
       <header className="service-job-header"><strong>{job.ticketNo}</strong><span className={`technician-phone-badge ${job.status === 'cancelled' ? 'is-cancelled' : job.status === 'requested' ? 'is-pending' : 'is-verified'}`}><CheckCircle size={14} aria-hidden="true" />{statusLabel}</span></header>
       <div className="technician-job-content">
-      {job.customer && <a ref={newlyAccepted ? acceptedCall : undefined} className="technician-call-customer" href={`tel:+91${job.customer.phone}`}><Phone size={18} weight="duotone" aria-hidden="true" />{say('Call customer', 'வாடிக்கையாளரை அழைக்கவும்')}</a>}
+      {job.customer && <div className="technician-job-contact-actions">
+        <a ref={newlyAccepted ? acceptedCall : undefined} className="technician-call-customer" href={`tel:+91${job.customer.phone}`}><Phone size={18} weight="duotone" aria-hidden="true" />{say('Call customer', 'வாடிக்கையாளரை அழைக்கவும்')}</a>
+        {directionsUrl && <a className="technician-job-directions" href={directionsUrl} target="_blank" rel="noreferrer"><MapPin size={18} aria-hidden="true" />{say('Get directions', 'வழியைப் பார்க்கவும்')}</a>}
+      </div>}
       <span className="technician-job-pin"><MapPin size={18} aria-hidden="true" />{job.pinCode}</span><h2><Wrench size={18} aria-hidden="true" />{problem ? problem[lang] : job.issueType.replace(/_/g, ' ')}</h2><time dateTime={job.createdAt}><Clock size={14} aria-hidden="true" />{new Date(job.createdAt).toLocaleString(lang === 'ta' ? 'ta-IN' : 'en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' })}</time>
       {job.customer ? <div className="technician-job-contact">
         <div className="technician-job-customer-heading"><UserCircle size={24} aria-hidden="true" /><div><span className="service-job-label">{say('Customer', 'வாடிக்கையாளர்')}</span><strong>{job.customer.name}</strong></div></div>
         <div className="technician-job-contact-field"><span className="service-job-label"><Phone size={14} aria-hidden="true" />{say('Phone number', 'தொலைபேசி எண்')}</span><strong>{job.customer.phone}</strong></div>
-        <div className="technician-job-contact-field"><span className="service-job-label"><MapPin size={14} aria-hidden="true" />{say('Service address', 'சேவை முகவரி')}</span><p>{job.fullAddress || say('Address unavailable. Confirm the location with the customer.', 'முகவரி கிடைக்கவில்லை. வாடிக்கையாளரிடம் இருப்பிடத்தை உறுதிப்படுத்தவும்.')}</p></div>
+        <div className="technician-job-contact-field"><span className="service-job-label"><MapPin size={14} aria-hidden="true" />{say('Service address', 'சேவை முகவரி')}</span><p>{address || say('Address unavailable. Confirm the location with the customer.', 'முகவரி கிடைக்கவில்லை. வாடிக்கையாளரிடம் இருப்பிடத்தை உறுதிப்படுத்தவும்.')}</p></div>
         {job.description && <div className="technician-job-contact-field"><span className="service-job-label">{say('Issue details', 'பிரச்சனை விவரங்கள்')}</span><p>{job.description}</p></div>}
       </div> : job.status === 'requested' ? <><p className="technician-job-private"><LockKey size={16} aria-hidden="true" />{say('Customer contact and address unlock after you accept.', 'ஏற்ற பிறகு வாடிக்கையாளர் தொடர்பு மற்றும் முகவரி காட்டப்படும்.')}</p><button type="button" className="technician-primary" disabled={!!accepting || busy} onClick={async () => {
         if (accepting) return; setAccepting(job.id); setError('');
