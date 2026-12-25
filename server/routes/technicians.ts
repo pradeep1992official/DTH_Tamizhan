@@ -6,7 +6,7 @@ import rateLimit from 'express-rate-limit';
 import config from '../../firebase-applet-config.json';
 import { verifyAuthToken, isCallerAdminAuthorized, getAdminFirestore } from '../middleware/auth';
 import { orderCreateLimiter, adminLimiter } from '../middleware/rateLimiter';
-import { technicianApplication, submitTechnicianApplication, reviewTechnicianApplication, updateTechnicianProfilePhoto, TechnicianError } from '../models/technicians';
+import { technicianApplication, technicianApplicationDraft, saveTechnicianApplicationDraft, submitTechnicianApplication, reviewTechnicianApplication, updateTechnicianProfilePhoto, TechnicianError } from '../models/technicians';
 import { technicianStatuses } from '../../src/lib/technicians';
 import { queryRecords } from '../queries';
 import { lookupTechnicianPin, PostalValidationError } from '../technicianPostal';
@@ -79,6 +79,15 @@ techniciansRouter.get('/api/technician/application', async (_req, res) => {
 });
 techniciansRouter.post('/api/technician/application', orderCreateLimiter, async (req, res) => {
   try { res.json({ success: true, application: await submitTechnicianApplication(res.locals.technicianUid, req.body) }); } catch (error) { failure(res, error); }
+});
+techniciansRouter.get('/api/technician/application/draft', async (_req, res) => {
+  try { res.json({ success: true, draft: await technicianApplicationDraft(res.locals.technicianUid) }); } catch (error) { failure(res, error); }
+});
+techniciansRouter.post('/api/technician/application/draft', orderCreateLimiter, async (req, res) => {
+  try {
+    await saveTechnicianApplicationDraft(res.locals.technicianUid, req.body);
+    res.json({ success: true });
+  } catch (error) { failure(res, error); }
 });
 techniciansRouter.post('/api/technician/profile/photo', orderCreateLimiter, async (req, res) => {
   try {

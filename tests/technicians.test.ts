@@ -12,6 +12,7 @@ db.runTransaction = (action: any) => {
   const operation = f.tail.then(async () => {
     const writes: (() => void)[] = []; let writing = false;
     const tx: any = { get: async (r: any) => { if (writing) throw new Error('Read after write'); return snapshot(r.path); }, set: (r: any, value: any, options?: any) => { writing = true; writes.push(() => f.records.set(r.path, options?.merge ? { ...f.records.get(r.path), ...structuredClone(value) } : structuredClone(value))); }, create: (r: any, value: any) => { writing = true; writes.push(() => { if (f.records.has(r.path)) throw new Error('Duplicate'); f.records.set(r.path, structuredClone(value)); }); } };
+    tx.delete = (r: any) => { writing = true; writes.push(() => f.records.delete(r.path)); };
     const result = await action(tx); writes.forEach(write => write()); return result;
   }); f.tail = operation.then(() => {}, () => {}); return operation;
 };
@@ -61,6 +62,23 @@ it('saves signup as pending and only owner approval activates the technician', a
   expect(JSON.stringify(f.records.get('server_technicians/applicant'))).not.toMatch(/idNumber|idAssetId|TN-12345678/);
   expect((await call('/api/technician/application', 'applicant')).data.application.status).toBe('approved');
   expect([...f.records.keys()].filter(key => key.startsWith('server_technician_audit/'))).toHaveLength(2);
+});
+it('saves an unfinished application privately and removes the draft after submission', async () => {
+  const path = '/api/technician/application/draft';
+  const { consent, ...fields } = input();
+  const draft = { revision: 0, step: 2, pinInput: '', fields: { ...fields, toolkitAssetId: '' } };
+  expect((await call(path, undefined, draft)).status).toBe(401);
+  expect((await call(path, 'other', draft)).status).toBe(400);
+  expect((await call(path, 'applicant', { ...draft, status: 'approved' })).status).toBe(400);
+  expect((await call(path, 'applicant', draft)).status).toBe(200);
+  expect((await call(path, 'applicant')).data.draft).toEqual(draft);
+  expect((await call(path, 'other')).data.draft).toBeNull();
+  expect((await call('/api/technician/application', 'applicant')).data.application).toBeNull();
+  expect((await call('/api/technician/application', 'applicant', { ...fields, consent })).status).toBe(200);
+  expect((await call(path, 'applicant')).data.draft).toBeNull();
+  expect((await call(path, 'applicant', draft)).status).toBe(409);
+  await reviewTechnicianApplication('applicant', 'owner', approve());
+  expect((await call(path, 'applicant', { ...draft, revision: 2 })).status).toBe(409);
 });
 it('lets an active technician replace only their own profile photo without changing approval', async () => {
   const path = '/api/technician/profile/photo';

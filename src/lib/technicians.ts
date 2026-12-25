@@ -20,6 +20,23 @@ export const technicianApplicationSchema = z.object({
   if (value.idType !== 'Aadhaar (last 4 digits)' && !/^[A-Z0-9 /-]{4,30}$/i.test(value.idNumber)) ctx.addIssue({ code: 'custom', path: ['idNumber'], message: 'Enter the ID number shown on your document.' });
 });
 export type TechnicianInput = z.infer<typeof technicianApplicationSchema>;
+const technicianDraftFields = technicianApplicationSchema.shape;
+const draftAssetId = z.union([z.literal(''), z.string().regex(/^[a-f0-9]{64}$/)]);
+export const technicianDraftSchema = z.object({
+  revision: z.number().int().nonnegative(),
+  step: z.number().int().min(0).max(3),
+  pinInput: z.string().max(80),
+  fields: z.object({
+    name: text(100), phone: z.string().regex(/^\d{0,10}$/), city: text(100),
+    experienceYears: technicianDraftFields.experienceYears, bio: technicianDraftFields.bio, skills: technicianDraftFields.skills,
+    pincodes: z.array(z.string().regex(/^[1-9]\d{5}$/)).max(10),
+    idType: technicianDraftFields.idType, idName: text(100), idNumber: text(30),
+    idFrontAssetId: draftAssetId, idBackAssetId: draftAssetId, photoAssetId: draftAssetId, toolkitAssetId: draftAssetId,
+  }).strict(),
+}).strict().refine(({ fields }) => fields.idType !== 'Aadhaar (last 4 digits)' || /^\d{0,4}$/.test(fields.idNumber), {
+  path: ['fields', 'idNumber'], message: 'Enter only the last four Aadhaar digits.',
+});
+export type TechnicianDraft = z.infer<typeof technicianDraftSchema>;
 export interface TechnicianApplication extends TechnicianInput {
   serviceAreas?: TechnicianServiceArea[];
   idAssetId?: string; // Older applications retain their original private document for review.

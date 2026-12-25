@@ -2,7 +2,7 @@ import { validateTechnicianPins } from '../technicianPostal';
 import { createHash } from 'node:crypto';
 import { getAuth } from 'firebase-admin/auth';
 import { getAdminFirestore } from '../middleware/auth';
-import { technicianApplicationSchema, technicianReviewSchema, technicianPhoneVerified, type TechnicianApplication } from '../../src/lib/technicians';
+import { technicianApplicationSchema, technicianDraftSchema, technicianReviewSchema, technicianPhoneVerified, type TechnicianApplication, type TechnicianDraft } from '../../src/lib/technicians';
 
 export class TechnicianError extends Error { constructor(message: string, public status = 409) { super(message); } }
 export async function technicianApplication(uid: string) {
@@ -11,6 +11,40 @@ export async function technicianApplication(uid: string) {
   const application = result.data() as TechnicianApplication;
   const account = await getAuth().getUser(uid);
   return { ...application, phoneVerified: technicianPhoneVerified(application.phone, account.phoneNumber) };
+}
+
+export async function technicianApplicationDraft(uid: string) {
+  const db = getAdminFirestore();
+  const [application, saved] = await Promise.all([
+    db.doc(`server_technician_applications/${uid}`).get(),
+    db.doc(`server_technician_application_drafts/${uid}`).get(),
+  ]);
+  const current = application.data();
+  const draft = saved.data() as TechnicianDraft | undefined;
+  return current?.status !== 'approved' && draft?.revision === (current?.revision ?? 0) ? draft : null;
+}
+
+export async function saveTechnicianApplicationDraft(uid: string, input: unknown) {
+  const draft = technicianDraftSchema.parse(input);
+  const db = getAdminFirestore();
+  await db.runTransaction(async tx => {
+    const current = (await tx.get(db.doc(`server_technician_applications/${uid}`))).data();
+    if (current?.status === 'approved' || draft.revision !== (current?.revision ?? 0)) {
+      throw new TechnicianError('The application changed. Refresh before saving a draft.');
+    }
+    const assets = [
+      [draft.fields.idFrontAssetId, 'identity-front'],
+      [draft.fields.idBackAssetId, 'identity-back'],
+      [draft.fields.photoAssetId, 'profile'],
+      [draft.fields.toolkitAssetId, 'toolkit'],
+    ] as const;
+    for (const [id, kind] of assets) {
+      if (!id) continue;
+      const upload = (await tx.get(db.doc(`server_technician_assets/${id}`))).data();
+      if (upload?.uid !== uid || upload.kind !== kind) throw new TechnicianError('Choose files uploaded from your account.', 400);
+    }
+    tx.set(db.doc(`server_technician_application_drafts/${uid}`), draft);
+  });
 }
 
 export async function updateTechnicianProfilePhoto(uid: string, photoAssetId: string) {
@@ -54,6 +88,7 @@ export async function submitTechnicianApplication(uid: string, input: unknown) {
     const application: TechnicianApplication = { ...value, serviceAreas, uid, status: 'pending', revision: (saved?.revision ?? 0) + 1, createdAt: saved?.createdAt ?? at, submittedAt: at, updatedAt: at,
       phoneVerified: technicianPhoneVerified(value.phone, account.phoneNumber), verification: { phone: false, identity: false, profile: false }, reviewNote: '', reviewedAt: '', reviewedBy: '' };
     tx.set(ref, application);
+    tx.delete(db.doc(`server_technician_application_drafts/${uid}`));
     tx.set(db.doc(`server_technicians/${uid}`), { uid, active: false, updatedAt: at }, { merge: true });
     tx.create(db.collection('server_technician_audit').doc(), { uid, action: 'submitted', revision: application.revision, actor: uid, at });
     return application;
