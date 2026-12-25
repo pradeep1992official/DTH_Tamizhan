@@ -9,6 +9,7 @@ import { validityLabel } from '../../lib/newConnectionDisplay';
 import { BUSINESS_DETAILS } from '../../lib/trustContent';
 import { calculateConnectionExpiry, getPackDuration } from '../../lib/connectionExpiry';
 import { HomeServiceCard } from './HomeServiceCard';
+import { HomeReferralShare, type HomeReferralState } from './HomeReferralShare';
 import { HomeDetails, serviceAreaText } from './HomeDetails';
 
 const operators: { id: DthOperatorId; name: string; logo: string; match: string }[] = [
@@ -29,12 +30,13 @@ interface ContentProps extends HomeProps {
   openBooking?: HomeStatus | null; openService?: HomeStatus | null; now?: number;
   lastCompletedRecharge?: HomeRecharge | null;
   serverRendered?: boolean;
+  referral?: HomeReferralState;
 }
 export function homeConnection(connections: DthConnection[], uid?: string, _now = Date.now()) {
   return connections.filter(c => uid && c.user_id === uid)
     .sort((a, b) => (Date.parse(b.lastRechargeDate || b.createdAt) || 0) - (Date.parse(a.lastRechargeDate || a.createdAt) || 0))[0];
 }
-export function LaunchHomeContent({ currentLang: lang, catalog, user, isSignedIn = !!user, recharge = false, connections = [], onOpenAuth, onRechargeConnection, openBooking, openService, lastCompletedRecharge, now = Date.now(), serverRendered = false }: ContentProps) {
+export function LaunchHomeContent({ currentLang: lang, catalog, user, isSignedIn = !!user, recharge = false, connections = [], onOpenAuth, onRechargeConnection, openBooking, openService, lastCompletedRecharge, now = Date.now(), serverRendered = false, referral }: ContentProps) {
   const ta = lang === 'ta';
   const say = (en: string, tamil: string) => ta ? tamil : en;
   const pageHeading = say('DTH connections and support in Tamil Nadu', 'தமிழ்நாட்டில் DTH இணைப்பு மற்றும் உதவி');
@@ -157,6 +159,7 @@ export function LaunchHomeContent({ currentLang: lang, catalog, user, isSignedIn
         details.focus({ preventScroll: true });
       }}>{say('Scroll to explore', '\u0bae\u0bc7\u0bb2\u0bc1\u0bae\u0bcd \u0baa\u0bbe\u0bb0\u0bcd\u0b95\u0bcd\u0b95')}<ChevronDown size={20} aria-hidden="true" /></button>)}
     </section>
+    <HomeReferralShare key={isSignedIn ? user?.uid ?? "signed-in" : "guest"} lang={lang} referral={referral} isSignedIn={isSignedIn} onOpenAuth={onOpenAuth} />
     <HomeDetails currentLang={lang} catalog={catalog} recharge={recharge} serverRendered={serverRendered} />
   </>;
 }
