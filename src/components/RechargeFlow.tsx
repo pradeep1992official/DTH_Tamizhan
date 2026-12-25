@@ -572,7 +572,7 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
                 </div>
               )}
             </div>
-            <RechargeHelp currentLang={currentLang} fieldLabel={subscriberLabel(selectedOpId, false, currentLang)} />
+            <RechargeHelp currentLang={currentLang} operator={selectedOpId} fieldLabel={subscriberLabel(selectedOpId, false, currentLang)} />
           </div>
         )}
         </ConnectionFields>

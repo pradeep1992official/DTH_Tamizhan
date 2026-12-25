@@ -31,17 +31,44 @@ describe('service design and truthful content', () => {
     expect(render('sun_direct')).toContain('sun_direct_hero');
     expect(render('tata_play')).toContain('tata_play_hero');
   });
-  it.each(['en', 'ta'] as const)('keeps the ID guide without the front-page support block in %s', currentLang => {
-    const html = renderToStaticMarkup(<RechargeHelp currentLang={currentLang} />);
-    expect(html).toContain('<summary>');
-    expect(html).toContain('<figcaption>');
-    expect(html).not.toContain('[FILL IN]');
-    expect(html).toContain('<svg');
-    expect(html).toContain(translations[currentLang].uiIdPhotoSlot);
-    expect(html).not.toContain('business-support');
-    expect(html).not.toContain('Registered business name');
-    expect(html).not.toMatch(/tel:|mailto:/);
-    if (currentLang === 'ta') expect(html).not.toContain('Where is my');
+  it.each(['en', 'ta'] as const)('shows a compact visual guide for each operator in %s', currentLang => {
+    const examples = [
+      ['sun_direct', 'CDSN / Smart Card No.', '7601012345'],
+      ['airtel_dth', 'Customer ID', 'My Account'],
+      ['tata_play', 'Subscriber ID', '56677'],
+      ['dish_tv', 'VC No.', '9501795017'],
+      ['d2h', 'Customer ID', '9781897818'],
+    ] as const;
+    for (const [operator, label, hint] of examples) {
+      const html = renderToStaticMarkup(<RechargeHelp currentLang={currentLang} operator={operator} />);
+      expect(html).toContain('<summary>');
+      expect(html).toContain('<figcaption>');
+      expect(html).toContain('id-guide-picture');
+      expect(html).toContain('id-guide-steps');
+      expect(html.match(/class="id-guide-step"/g)).toHaveLength(3);
+      expect(html).toContain(label);
+      expect(html).toContain(hint);
+      expect(html).toContain('href="/contact"');
+      expect(html).not.toContain('[FILL IN]');
+      expect(html).not.toContain('business-support');
+      expect(html).not.toContain('id-photo-slot');
+      expect(html).toContain(currentLang === 'ta' ? 'மாதிரி படம்' : 'Example only');
+    }
+  });
+  it('does not show unselected operator instructions or send a message automatically', () => {
+    const empty = renderToStaticMarkup(<RechargeHelp currentLang="en" />);
+    expect(empty).not.toContain('id-guide-picture');
+    expect(empty).toContain('Select your DTH company first');
+    const tata = renderToStaticMarkup(<RechargeHelp currentLang="en" operator="tata_play" fieldLabel="Subscriber ID" />);
+    expect(tata).toContain('SUB');
+    expect(tata).not.toContain('My Account');
+    expect(tata).not.toContain('sms:');
+    expect(tata).not.toContain('7601012345');
+  });
+  it('tells d2h customers to use Customer ID rather than the viewing card', () => {
+    const html = renderToStaticMarkup(<RechargeHelp currentLang="en" operator="d2h" />);
+    expect(html).toContain('not the VC number');
+    expect(html).toContain('href="tel:9781897818"');
   });
   it('uses brand colour for payment actions for every operator', () => {
     for (const operator of ['sun_direct', 'tata_play', 'airtel_dth', 'dish_tv', 'd2h'] as const) {
