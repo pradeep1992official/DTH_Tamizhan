@@ -1833,4 +1833,4 @@ html[lang="ta"] .home-welcome-hero .home-hero-heading h1{max-width:800px;font-si
   .home-mobile { padding-bottom:0; }
   .home-referral-card { max-width:34rem; margin:16px auto 64px; }
 }
-@media(max-width:380px) { .home-referral-actions { grid-template-columns:minmax(0,1fr); } }
+@media(max-width:520px) { .home-referral-actions { grid-template-columns:minmax(0,1fr); } }
