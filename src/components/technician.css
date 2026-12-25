@@ -402,7 +402,7 @@
 .technician-signup-page { max-width: 720px; padding-block: 12px 20px; }
 .technician-signup-page .technician-heading { margin-bottom: 12px; }
 .technician-signup-back { display: grid; place-items: center; flex-shrink: 0; width: 44px; height: 44px; border-radius: 8px; color: var(--color-brand); }
-.technician-signup-page:has(.technician-signup-back) .technician-heading { align-items: center; gap: 6px; }
+.technician-signup-page .technician-wizard-heading { align-items: center; gap: 6px; margin: 0; }
 .technician-wizard { display: grid; gap: 10px; }
 .technician-wizard-top { display: grid; gap: 8px; }
 .technician-wizard-progress { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; }
@@ -424,9 +424,15 @@
 .technician-wizard-panel .technician-pin-entry button { min-height: 48px; font-weight: 700; }
 .technician-wizard-panel .technician-wizard-secondary { justify-self: start; }
 .technician-wizard-panel .technician-wizard-verify { justify-self: stretch; min-height: 52px; }
-.technician-wizard-pins { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
-.technician-wizard-pins li { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding-inline-start: 8px; border-radius: 8px; background: var(--color-accent-soft); color: var(--color-brand); font-size: 0.9375rem; }
-.technician-wizard-pins button { display: grid; place-items: center; flex-shrink: 0; width: 44px; height: 44px; }
+.technician-area-options { display: grid; gap: 4px; }
+.technician-wizard-panel .technician-area-options label { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 10px; border: 1px solid var(--color-rule); border-radius: 8px; cursor: pointer; }
+.technician-area-options label:has(input:checked) { background: var(--color-accent-soft); color: var(--color-brand); }
+.technician-area-options label:has(input:disabled:not(:checked)) { opacity: .55; cursor: default; }
+.technician-area-options label > span { display: grid; gap: 1px; min-width: 0; overflow-wrap: anywhere; }
+.technician-wizard-panel .technician-area-options input[type=checkbox] { width: 22px; height: 22px; }
+.technician-wizard-panel:has(.technician-area-options) h3 { margin: 0; }
+.technician-area-manual summary { min-height: 44px; padding: 10px 0; color: var(--color-brand); font-weight: 650; cursor: pointer; }
+.technician-area-manual label { margin-bottom: 4px; }
 .technician-wizard-inputs, .technician-wizard-uploads { display: grid; gap: 8px; }
 .technician-wizard-upload { display: grid; align-content: start; gap: 6px; padding: 10px; border: 1px solid var(--color-rule); border-radius: 9px; }
 .technician-wizard-upload h3 { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--color-brand); }
@@ -443,6 +449,8 @@
 .technician-wizard-panel .technician-wizard-consent { display: flex; align-items: flex-start; gap: 9px; min-height: 48px; padding: 10px; border-radius: 8px; background: var(--color-accent-soft); }
 .technician-wizard-consent input[type=checkbox] { margin-top: 3px; }
 .technician-wizard-actions { position: sticky; z-index: 2; bottom: 0; display: flex; gap: 8px; padding: 6px 0 calc(6px + env(safe-area-inset-bottom, 0px)); background: var(--color-ivory); }
+.technician-wizard-area-actions { flex-wrap: wrap; }
+.technician-area-count { flex-basis: 100%; margin: 0; color: var(--color-brand); font-size: 0.875rem; font-weight: 700; }
 .technician-wizard-actions .technician-primary { flex: 1; min-height: 52px; font-size: 1rem; }
 .technician-signup-page button:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
 @media (min-width: 540px) {

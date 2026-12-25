@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { ArrowRight, CheckCircle, IdentificationCard, ShieldCheck, UploadSimple, UserCircle, Wrench, X } from '../lib/icons';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
+import { ArrowLeft, ArrowRight, CheckCircle, IdentificationCard, ShieldCheck, UploadSimple, UserCircle, Wrench } from '../lib/icons';
 import { districtTamil } from '../lib/newConnectionBookingCopy';
 import { downloadTechnicianAsset, technicianApi, uploadTechnicianAsset } from '../lib/technicianApi';
 import { technicianApplicationSchema, technicianDraftSchema, technicianIdTypes, technicianPhoneVerified, type TechnicianApplication, type TechnicianDraft } from '../lib/technicians';
@@ -58,6 +59,12 @@ export function TechnicianApplicationForm({ user, application, verifiedPhone, la
   const [fields, setFields] = useState(() => initialFields(user, application, verifiedPhone));
   const [step, setStep] = useState(0);
   const [pinInput, setPinInput] = useState('');
+  const [extraPinInput, setExtraPinInput] = useState('');
+  const [areaSearch, setAreaSearch] = useState('');
+  const [selectedLocalities, setSelectedLocalities] = useState<Record<string, string>>({});
+  const [directory, setDirectory] = useState<typeof import('../lib/technicianAreaSuggestions') | null>(null);
+  const [directoryFailed, setDirectoryFailed] = useState(false);
+  const [baseLookupFailed, setBaseLookupFailed] = useState(false);
   const [consent, setConsent] = useState(false);
   const [loading, setLoading] = useState(true);
   const [working, setWorking] = useState<'pins' | 'draft' | 'submit' | Upload['kind'] | null>(null);
@@ -96,6 +103,40 @@ export function TechnicianApplicationForm({ user, application, verifiedPhone, la
   }, [step]);
 
   const busy = working !== null;
+  const mainPin = fields.pincodes[0];
+  const mainArea = mainPin ? areas[mainPin] : undefined;
+  const suggestions = useMemo(() => mainArea && directory
+    ? directory.suggestTechnicianAreas(mainArea, areaSearch) : [], [mainArea, directory, areaSearch]);
+  const visibleAreas = [
+    ...fields.pincodes.filter(pin => !suggestions.some(suggestion => suggestion.pin === pin)).map(pin => ({
+      pin, locality: selectedLocalities[pin] || directory?.suggestedLocalities(pin)[0] || areas[pin]?.postOffices[0],
+      district: areas[pin]?.district,
+    })),
+    ...suggestions,
+  ];
+
+  useEffect(() => {
+    if (step !== 1 || !mainPin || mainArea) return;
+    const controller = new AbortController();
+    setBaseLookupFailed(false);
+    technicianApi(`/api/technician/pincodes/${mainPin}`, undefined, controller.signal).then(({ area }) => {
+      if (!controller.signal.aborted) setAreas(current => ({ ...current, [mainPin]: area }));
+    }).catch(() => {
+      if (!controller.signal.aborted) setBaseLookupFailed(true);
+    });
+    return () => controller.abort();
+  }, [step, mainPin, mainArea]);
+
+  useEffect(() => {
+    if (step !== 1 || !mainPin || directory || directoryFailed) return;
+    let active = true;
+    import('../lib/technicianAreaSuggestions').then(value => {
+      if (active) setDirectory(value);
+    }).catch(() => {
+      if (active) setDirectoryFailed(true);
+    });
+    return () => { active = false; };
+  }, [step, mainPin, directory, directoryFailed]);
   const verified = technicianPhoneVerified(fields.phone, verifiedPhone);
   const accountPhone = verifiedPhone?.match(/^\+91([6-9]\d{9})$/)?.[1];
   const isAadhaar = fields.idType === 'Aadhaar (last 4 digits)';
@@ -106,10 +147,11 @@ export function TechnicianApplicationForm({ user, application, verifiedPhone, la
   ];
   const headings = [
     say('Let’s get started', 'தொடங்கலாம்'),
-    say('Service areas', 'சேவைப் பகுதிகள்'),
+    say('Where can you provide service?', 'எந்தப் பகுதிகளில் சேவை வழங்குவீர்கள்?'),
     say('Photos and ID', 'படங்களும் அடையாளமும்'),
     say('Review', 'சரிபார்ப்பு'),
   ];
+  const signupTitle = application ? say('Edit application', 'விண்ணப்பத்தைத் திருத்தவும்') : say('Join as a technician', 'தொழில்நுட்ப நிபுணராக இணையவும்');
 
   function change<K extends keyof Fields>(key: K, value: Fields[K]) {
     setFields(current => ({ ...current, [key]: value }));
@@ -123,13 +165,7 @@ export function TechnicianApplicationForm({ user, application, verifiedPhone, la
     setError('');
   }
 
-  async function checkPins(requireThree: boolean) {
-    const incoming = pinInput.split(/[\s,;]+/).filter(Boolean);
-    const pins = [...fields.pincodes, ...incoming];
-    if (!requireThree && !incoming.length) {
-      setError(say('Enter a PIN code, then tap Add.', 'அஞ்சல் குறியீட்டை உள்ளிட்டு சேர் என்பதை அழுத்தவும்.'));
-      return false;
-    }
+  async function checkPins(pins: string[]) {
     if (pins.some(pin => !/^[1-9]\d{5}$/.test(pin)) || pins.length > 10) {
       setError(say('Use six-digit PIN codes. You can add up to 10.', 'ஆறு இலக்க அஞ்சல் குறியீடுகளைப் பயன்படுத்தவும். அதிகபட்சம் 10 சேர்க்கலாம்.'));
       return false;
@@ -147,16 +183,40 @@ export function TechnicianApplicationForm({ user, application, verifiedPhone, la
         setError(say(issue, 'உங்கள் முதன்மை மாவட்டம் அல்லது அதன் அண்டை மாவட்டங்களில் உள்ள அஞ்சல் குறியீடுகளை மட்டும் சேர்க்கவும்.'));
         return false;
       }
-      if (incoming.length) { change('pincodes', pins); setPinInput(''); }
-      if (requireThree && pins.length < 3) {
-        setError(say('Add at least 3 service PIN codes.', 'குறைந்தது 3 சேவை அஞ்சல் குறியீடுகளைச் சேர்க்கவும்.'));
-        return false;
-      }
       return true;
     } catch (failure) {
       setError(say(failure instanceof Error ? failure.message : 'Could not check these PIN codes. Try again.', 'அஞ்சல் குறியீடுகளைச் சரிபார்க்க முடியவில்லை. மீண்டும் முயலவும்.'));
       return false;
     }
+  }
+
+  function addMainPin() {
+    const pin = pinInput.trim() || mainPin;
+    if (!pin || !/^[1-9]\d{5}$/.test(pin)) {
+      setError(say('Enter your six-digit main PIN, then tap Add.', 'உங்கள் முதன்மை ஆறு இலக்க அஞ்சல் குறியீட்டை உள்ளிட்டு சேர் என்பதை அழுத்தவும்.'));
+      return;
+    }
+    void run('pins', async () => {
+      const pins = [pin, ...fields.pincodes.slice(1).filter(value => value !== pin)];
+      if (!await checkPins(pins)) return;
+      change('pincodes', pins);
+      setPinInput(pin);
+      setAreaSearch('');
+    });
+  }
+
+  function addExtraPins() {
+    const incoming = extraPinInput.split(/[\s,;]+/).filter(Boolean);
+    if (!incoming.length) {
+      setError(say('Enter a PIN code, then tap Add.', 'அஞ்சல் குறியீட்டை உள்ளிட்டு சேர் என்பதை அழுத்தவும்.'));
+      return;
+    }
+    void run('pins', async () => {
+      const pins = [...fields.pincodes, ...incoming];
+      if (!await checkPins(pins)) return;
+      change('pincodes', pins);
+      setExtraPinInput('');
+    });
   }
 
   async function run(action: NonNullable<typeof working>, callback: () => Promise<void>) {
@@ -205,8 +265,16 @@ export function TechnicianApplicationForm({ user, application, verifiedPhone, la
       }
       goTo(1);
     } else if (step === 1) {
+      if (pinInput.trim() && pinInput.trim() !== mainPin) {
+        setError(say('Tap Add to confirm the new main PIN before continuing.', 'தொடரும் முன் புதிய முதன்மை அஞ்சல் குறியீட்டுக்கு சேர் என்பதை அழுத்தவும்.'));
+        return;
+      }
+      if (fields.pincodes.length < 3) {
+        setError(say('Select at least 3 service areas, including your main PIN.', 'முதன்மை அஞ்சல் குறியீடு உட்பட குறைந்தது 3 சேவைப் பகுதிகளைத் தேர்ந்தெடுக்கவும்.'));
+        return;
+      }
       void run('pins', async () => {
-        if (!await checkPins(true)) return;
+        if (!await checkPins(fields.pincodes)) return;
         goTo(2);
       });
     } else if (step === 2) {
@@ -238,8 +306,14 @@ export function TechnicianApplicationForm({ user, application, verifiedPhone, la
     }
   }
 
-  if (loading) return <p role="status">{say('Checking for a saved draft…', 'சேமித்த வரைவு உள்ளதா எனச் சரிபார்க்கப்படுகிறது…')}</p>;
+  if (loading) return <><h1>{signupTitle}</h1><p role="status">{say('Checking for a saved draft…', 'சேமித்த வரைவு உள்ளதா எனச் சரிபார்க்கப்படுகிறது…')}</p></>;
   return <form className="technician-wizard" onSubmit={submit} noValidate>
+    <header className="technician-heading technician-wizard-heading">
+      {step === 0 && !application
+        ? <Link className="technician-signup-back" to="/account" aria-label={say('Back to My Account', 'எனது கணக்கிற்குத் திரும்பு')}><ArrowLeft size={22} aria-hidden="true" /></Link>
+        : <button type="button" className="technician-signup-back" disabled={busy} aria-label={say('Back', 'பின் செல்')} onClick={() => step ? goTo(step - 1) : onCancel()}><ArrowLeft size={22} aria-hidden="true" /></button>}
+      <h1>{step === 0 ? signupTitle : step === 1 ? say('Service areas', 'சேவைப் பகுதிகள்') : headings[step]}</h1>
+    </header>
     <div className="technician-wizard-top">
       <ol className="technician-wizard-progress" aria-label={say('Registration progress', 'பதிவு முன்னேற்றம்')}>
         {stages.map((label, index) => <li key={index} aria-current={index === step ? 'step' : undefined} data-complete={index < step || undefined}>
@@ -272,21 +346,54 @@ export function TechnicianApplicationForm({ user, application, verifiedPhone, la
         </select></label>
       </>}
       {step === 1 && <>
-        <p>{say('Add 3 to 10 PIN codes. Add your base PIN first, then PINs in the same or neighbouring districts.', '3 முதல் 10 அஞ்சல் குறியீடுகளைச் சேர்க்கவும். முதன்மை அஞ்சல் குறியீட்டை முதலில் சேர்க்கவும். பின்னர் அதே மாவட்டம் அல்லது அண்டை மாவட்டங்களிலுள்ள குறியீடுகளைச் சேர்க்கவும்.')}</p>
-        <label htmlFor="technician-wizard-pin">{say('Service PIN code', 'சேவை அஞ்சல் குறியீடு')}</label>
+        <label htmlFor="technician-wizard-pin">{say('Your main PIN code', 'உங்கள் முதன்மை அஞ்சல் குறியீடு')}</label>
         <div className="technician-pin-entry">
-          <input id="technician-wizard-pin" inputMode="numeric" maxLength={80} placeholder="605757" value={pinInput} onChange={event => { setPinInput(event.target.value); setError(''); setFeedback(null); }} onKeyDown={event => {
-            if (event.key === 'Enter') { event.preventDefault(); void run('pins', async () => { await checkPins(false); }); }
+          <input id="technician-wizard-pin" inputMode="numeric" maxLength={6} placeholder={mainPin || '605757'} value={pinInput} onChange={event => { setPinInput(event.target.value.replace(/\D/g, '').slice(0, 6)); setError(''); setFeedback(null); }} onKeyDown={event => {
+            if (event.key === 'Enter') { event.preventDefault(); addMainPin(); }
           }} />
-          <button type="button" onClick={() => void run('pins', async () => { await checkPins(false); })}>{working === 'pins' ? say('Checking…', 'சரிபார்க்கிறது…') : say('Add', 'சேர்')}</button>
+          <button type="button" onClick={addMainPin}>{working === 'pins' ? say('Checking…', 'சரிபார்க்கிறது…') : say('Add', 'சேர்')}</button>
         </div>
-        {fields.pincodes.length > 0 && <ul className="technician-wizard-pins">
-          {fields.pincodes.map((pin, index) => {
-            const district = areas[pin]?.district;
-            return <li key={pin}><span><strong>{pin}</strong>{district && <> · {ta ? districtTamil[district] || district : district}</>}{index === 0 && <> · {say('Base', 'முதன்மை')}</>}</span>
-              <button type="button" aria-label={`${say('Remove PIN', 'அஞ்சல் குறியீட்டை நீக்கு')} ${pin}`} onClick={() => change('pincodes', fields.pincodes.filter(value => value !== pin))}><X size={18} aria-hidden="true" /></button></li>;
-          })}
-        </ul>}
+        {!mainPin && <p>{say('Add your main PIN to find service areas in the same or neighbouring districts.', 'அதே மாவட்டம் அல்லது அண்டை மாவட்டங்களில் உள்ள சேவைப் பகுதிகளைக் காண முதன்மை அஞ்சல் குறியீட்டைச் சேர்க்கவும்.')}</p>}
+        {mainArea && <p>{say('Main district', 'முதன்மை மாவட்டம்')} · <strong>{ta ? districtTamil[mainArea.district] || mainArea.district : mainArea.district}</strong></p>}
+        {mainPin && <>
+          {(baseLookupFailed || directoryFailed) && <p role="status">{say('Suggestions are unavailable. You can still add PINs manually.', 'பரிந்துரைகள் கிடைக்கவில்லை. அஞ்சல் குறியீடுகளை நீங்களே சேர்க்கலாம்.')}</p>}
+          {!baseLookupFailed && !directoryFailed && (!mainArea || !directory) && <p role="status">{say('Finding nearby areas…', 'அருகிலுள்ள பகுதிகளைத் தேடுகிறது…')}</p>}
+          {mainArea && directory && <label>{say('Search by village or town', 'கிராமம் அல்லது ஊரைத் தேடுங்கள்')}
+            <input type="search" placeholder={say('Enter a locality name', 'பகுதியின் பெயரை உள்ளிடவும்')} value={areaSearch} maxLength={80} onChange={event => setAreaSearch(event.target.value)} />
+          </label>}
+          <h3>{say('Suggested nearby areas', 'அருகிலுள்ள பரிந்துரைக்கப்பட்ட பகுதிகள்')}</h3>
+          <div className="technician-area-options">
+            {visibleAreas.map(({ pin, locality, district }) => {
+              const isMain = pin === mainPin;
+              const isSelected = fields.pincodes.includes(pin);
+              const detail = isMain
+                ? say('Main area', 'முதன்மைப் பகுதி')
+                : district ? (ta ? districtTamil[district] || district : district) : say('Selected area', 'தேர்ந்தெடுத்த பகுதி');
+              return <label key={pin}>
+                <input type="checkbox" checked={isSelected} disabled={isMain || (!isSelected && fields.pincodes.length >= 10)} onChange={() => {
+                  if (isSelected) {
+                    change('pincodes', fields.pincodes.filter(value => value !== pin));
+                  } else {
+                    if (locality) setSelectedLocalities(current => ({ ...current, [pin]: locality }));
+                    change('pincodes', [...fields.pincodes, pin]);
+                  }
+                }} />
+                <span><strong>{locality || pin}</strong><small>{locality && <>{pin} · </>}{detail}</small></span>
+              </label>;
+            })}
+          </div>
+          {mainArea && directory && !suggestions.length && <p role="status">{say('No more suggestions match. Try another name or add a PIN manually.', 'பொருத்தமான பரிந்துரைகள் இல்லை. வேறு பெயரைத் தேடவும் அல்லது அஞ்சல் குறியீட்டைச் சேர்க்கவும்.')}</p>}
+          <details className="technician-area-manual">
+            <summary>{say('Add another PIN manually', 'வேறு அஞ்சல் குறியீட்டைச் சேர்க்கவும்')}</summary>
+            <label htmlFor="technician-wizard-extra-pin">{say('Additional PIN code', 'கூடுதல் அஞ்சல் குறியீடு')}</label>
+            <div className="technician-pin-entry">
+              <input id="technician-wizard-extra-pin" inputMode="numeric" maxLength={80} value={extraPinInput} onChange={event => setExtraPinInput(event.target.value)} onKeyDown={event => {
+                if (event.key === 'Enter') { event.preventDefault(); addExtraPins(); }
+              }} />
+              <button type="button" disabled={fields.pincodes.length >= 10} onClick={addExtraPins}>{say('Add', 'சேர்')}</button>
+            </div>
+          </details>
+        </>}
       </>}
       {step === 2 && <>
         <p>{say('Add your photo, a photo of your tools, and both sides of your ID. Your ID is shared only with the owner reviewing your application.', 'உங்கள் படம், கருவிகளின் படம், அடையாள அட்டையின் இரு பக்கங்களையும் சேர்க்கவும். அடையாள ஆவணத்தை விண்ணப்பத்தைச் சரிபார்க்கும் உரிமையாளர் மட்டுமே பார்க்கலாம்.')}</p>
@@ -340,7 +447,8 @@ export function TechnicianApplicationForm({ user, application, verifiedPhone, la
       </>}
       {error && <p className="technician-postal-warning" role="alert">{error}</p>}
     </fieldset>
-    <div className="technician-wizard-actions">
+    <div className={`technician-wizard-actions${step === 1 ? ' technician-wizard-area-actions' : ''}`}>
+      {step === 1 && <p className="technician-area-count" role="status">{say(`${fields.pincodes.length} of 10 areas selected · minimum 3`, `10 பகுதிகளில் ${fields.pincodes.length} தேர்வு · குறைந்தது 3`)}</p>}
       {step > 0 && <button type="button" className="technician-wizard-secondary" disabled={busy} onClick={() => goTo(step - 1)}>{say('Back', 'பின் செல்')}</button>}
       {step === 0 && application && <button type="button" className="technician-wizard-secondary" disabled={busy} onClick={onCancel}>{say('Cancel', 'ரத்து செய்')}</button>}
       <button type="submit" className="technician-primary" disabled={busy || (step === 3 && !consent)}>

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowClockwise, ArrowLeft, ArrowRight, ChatText, CheckCircle, Clock, MapPin, PauseCircle, PencilSimple, Phone, ShieldCheck, UserCircle, Wrench } from '../lib/icons';
+import { ArrowClockwise, ArrowRight, ChatText, CheckCircle, Clock, MapPin, PauseCircle, PencilSimple, Phone, ShieldCheck, UserCircle, Wrench } from '../lib/icons';
 import type { Language, UserProfile } from '../types';
 import { auth } from '../lib/firebase';
 import type { TechnicianApplication } from '../lib/technicians';
@@ -54,17 +54,10 @@ export function TechnicianSignup({ user, lang, onOpenAuth, onLanguageChange, onS
   const showForm = user && !loading && !error && (!application || editing);
 
   return <section className="technician-page technician-signup-page" lang={lang}>
-    <header className="technician-heading">
-      {isNewApplicant ? <Link className="technician-signup-back" to="/account" aria-label={say('Back to My Account', 'எனது கணக்கிற்குத் திரும்பு')}><ArrowLeft size={22} aria-hidden="true" /></Link>
-        : <span className="technician-heading-icon"><Wrench size={26} aria-hidden="true" /></span>}
-      <div>
-        {isNewApplicant ? <>
-          <h1>{say('Join as a technician', 'தொழில்நுட்ப நிபுணராக இணையவும்')}</h1>
-        </> : <h1>{application
-          ? editing ? say('Edit application', 'விண்ணப்பத்தைத் திருத்தவும்') : say('Application status', 'விண்ணப்ப நிலை')
-          : say('Technician portal', 'தொழில்நுட்ப நிபுணர் தளம்')}</h1>}
-      </div>
-    </header>
+    {!showForm && <header className="technician-heading">
+      <span className="technician-heading-icon"><Wrench size={26} aria-hidden="true" /></span>
+      <h1>{application ? say('Application status', 'விண்ணப்ப நிலை') : say('Technician portal', 'தொழில்நுட்ப நிபுணர் தளம்')}</h1>
+    </header>}
     {!user && <div className="technician-card technician-welcome"><ShieldCheck size={36} aria-hidden="true" /><button type="button" className="technician-primary" onClick={onOpenAuth}>{say('Sign in to continue', 'தொடர உள்நுழையவும்')}<ArrowRight size={18} aria-hidden="true" /></button></div>}
     {loading && <p role="status">{say('Loading your application…', 'விண்ணப்பம் ஏற்றப்படுகிறது…')}</p>}
     {error && <div><p className="technician-postal-warning" role="alert">{error}</p><button type="button" className="technician-primary" onClick={() => void load()}>{say('Retry', 'மீண்டும் முயல்க')}</button></div>}
