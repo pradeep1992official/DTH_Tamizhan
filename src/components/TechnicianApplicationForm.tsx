@@ -17,13 +17,14 @@ const idTypesTamil: Record<typeof technicianIdTypes[number], string> = {
 
 const uploads = [
   { field: 'photoAssetId', kind: 'profile', icon: UserCircle, name: ['Profile photo', 'சுயவிவரப் படம்'], help: ['Use a clear photo of your face.', 'உங்கள் முகம் தெளிவாகத் தெரியும் படம்.'] },
-  { field: 'toolkitAssetId', kind: 'toolkit', icon: Wrench, name: ['Toolkit photo', 'கருவிகளின் படம்'], help: ['Show the tools you use for DTH work.', 'DTH பணிக்குப் பயன்படுத்தும் கருவிகளைக் காட்டவும்.'] },
+  { field: 'toolkitAssetId', kind: 'toolkit', icon: Wrench, name: ['Toolkit photo', 'கருவிகளின் புகைப்படம்'], help: ['Show the tools you use for DTH work.', 'DTH பணிக்குப் பயன்படுத்தும் கருவிகளைக் காட்டவும்.'] },
   { field: 'idFrontAssetId', kind: 'identity-front', icon: IdentificationCard, name: ['ID front', 'அடையாள அட்டை முன்பக்கம்'], help: ['Include the whole front side.', 'முன்பக்கம் முழுவதும் தெரிய வேண்டும்.'] },
   { field: 'idBackAssetId', kind: 'identity-back', icon: IdentificationCard, name: ['ID back', 'அடையாள அட்டை பின்பக்கம்'], help: ['Include the whole back side.', 'பின்பக்கம் முழுவதும் தெரிய வேண்டும்.'] },
 ] as const;
 
 type Fields = TechnicianDraft['fields'];
 type Upload = typeof uploads[number];
+type LocalizedMessage = { en: string; ta: string };
 type UploadPreview = { assetId: string; url: string; mime: string };
 
 function initialFields(user: UserProfile, application: TechnicianApplication | null, phone?: string): Fields {
@@ -71,11 +72,12 @@ export function TechnicianApplicationForm({ user, application, verifiedPhone, la
   const [loading, setLoading] = useState(true);
   const [working, setWorking] = useState<'pins' | 'draft' | 'submit' | 'preview' | Upload['kind'] | null>(null);
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
-  const [uploadError, setUploadError] = useState<{ field: Upload['field']; message: string } | null>(null);
+  const [uploadError, setUploadError] = useState<{ field: Upload['field']; message: LocalizedMessage } | null>(null);
   const [previews, setPreviews] = useState<Partial<Record<Upload['field'], UploadPreview>>>({});
   const previewUrls = useRef(new Map<Upload['field'], string>());
   const mounted = useRef(true);
-  const [error, setError] = useState('');
+  const [error, setError] = useState<LocalizedMessage | null>(null);
+  const showError = (en: string, ta: string) => setError({ en, ta });
   const [feedback, setFeedback] = useState<'restored' | 'saved' | null>(null);
   const [areas, setAreas] = useState<Record<string, TechnicianServiceArea>>(
     () => Object.fromEntries((application?.serviceAreas ?? []).map(area => [area.pincode, area])),
@@ -95,7 +97,7 @@ export function TechnicianApplicationForm({ user, application, verifiedPhone, la
       setStep(parsed.data.fields.city.trim().length < 2 || parsed.data.fields.experienceYears === null ? 0 : Math.min(2, parsed.data.step));
       setFeedback('restored');
     }).catch(() => {
-      if (!controller.signal.aborted) setError(say('Saved draft could not be loaded. Try refreshing if you have one.', 'சேமித்த வரைவை ஏற்ற முடியவில்லை. வரைவு இருந்தால் பக்கத்தைப் புதுப்பிக்கவும்.'));
+      if (!controller.signal.aborted) showError('Saved draft could not be loaded. Try refreshing if you have one.', 'சேமித்த வரைவை ஏற்ற முடியவில்லை. வரைவு இருந்தால் பக்கத்தைப் புதுப்பிக்கவும்.');
     }).finally(() => {
       if (!controller.signal.aborted) setLoading(false);
     });
@@ -167,27 +169,27 @@ export function TechnicianApplicationForm({ user, application, verifiedPhone, la
     say('Where can you provide service?', 'எந்தப் பகுதிகளில் சேவை வழங்குவீர்கள்?'),
     say('Photos and ID', 'படங்களும் அடையாளமும்'),
   ];
-  const signupTitle = application ? say('Edit application', 'விண்ணப்பத்தைத் திருத்தவும்') : say('Join as a technician', 'தொழில்நுட்ப நிபுணராக இணையவும்');
+  const signupTitle = application ? say('Edit application', 'விண்ணப்பத்தைத் திருத்தவும்') : say('Join as a technician', 'தொழில்நுட்ப நிபுணராக இணையுங்கள்');
 
   function change<K extends keyof Fields>(key: K, value: Fields[K]) {
     setFields(current => ({ ...current, [key]: value }));
-    setError('');
+    setError(null);
     setFeedback(null);
   }
 
   function goTo(next: number) {
     focusStep.current = next !== step;
     setStep(next);
-    setError('');
+    setError(null);
   }
 
   async function checkPins(pins: string[]) {
     if (pins.some(pin => !/^[1-9]\d{5}$/.test(pin)) || pins.length > 10) {
-      setError(say('Use six-digit PIN codes. You can add up to 10.', 'ஆறு இலக்க அஞ்சல் குறியீடுகளைப் பயன்படுத்தவும். அதிகபட்சம் 10 சேர்க்கலாம்.'));
+      showError('Use six-digit PIN codes. You can add up to 10.', 'ஆறு இலக்க அஞ்சல் குறியீடுகளைப் பயன்படுத்தவும். அதிகபட்சம் 10 சேர்க்கலாம்.');
       return false;
     }
     if (new Set(pins).size !== pins.length) {
-      setError(say('That PIN is already in the list.', 'அந்த அஞ்சல் குறியீடு ஏற்கனவே பட்டியலில் உள்ளது.'));
+      showError('That PIN is already in the list.', 'அந்த அஞ்சல் குறியீடு ஏற்கனவே பட்டியலில் உள்ளது.');
       return false;
     }
     try {
@@ -196,12 +198,12 @@ export function TechnicianApplicationForm({ user, application, verifiedPhone, la
       setAreas(current => ({ ...current, ...Object.fromEntries(results.map(area => [area.pincode, area])) }));
       const issue = serviceAreaIssue(results);
       if (issue) {
-        setError(say(issue, 'உங்கள் முதன்மை மாவட்டம் அல்லது அதன் அண்டை மாவட்டங்களில் உள்ள அஞ்சல் குறியீடுகளை மட்டும் சேர்க்கவும்.'));
+        showError(issue, 'உங்கள் முதன்மை மாவட்டம் அல்லது அதன் அண்டை மாவட்டங்களில் உள்ள அஞ்சல் குறியீடுகளை மட்டும் சேர்க்கவும்.');
         return false;
       }
       return true;
     } catch (failure) {
-      setError(say(failure instanceof Error ? failure.message : 'Could not check these PIN codes. Try again.', 'அஞ்சல் குறியீடுகளைச் சரிபார்க்க முடியவில்லை. மீண்டும் முயலவும்.'));
+      showError(failure instanceof Error ? failure.message : 'Could not check these PIN codes. Try again.', 'அஞ்சல் குறியீடுகளைச் சரிபார்க்க முடியவில்லை. மீண்டும் முயலவும்.');
       return false;
     }
   }
@@ -209,7 +211,7 @@ export function TechnicianApplicationForm({ user, application, verifiedPhone, la
   function addMainPin() {
     const pin = pinInput.trim() || mainPin;
     if (!pin || !/^[1-9]\d{5}$/.test(pin)) {
-      setError(say('Enter your six-digit main PIN, then tap Add.', 'உங்கள் முதன்மை ஆறு இலக்க அஞ்சல் குறியீட்டை உள்ளிட்டு சேர் என்பதை அழுத்தவும்.'));
+      showError('Enter your six-digit main PIN, then tap Add.', 'உங்கள் முதன்மை ஆறு இலக்க அஞ்சல் குறியீட்டை உள்ளிட்டு சேர் என்பதை அழுத்தவும்.');
       return;
     }
     void run('pins', async () => {
@@ -224,7 +226,7 @@ export function TechnicianApplicationForm({ user, application, verifiedPhone, la
   function addExtraPins() {
     const incoming = extraPinInput.split(/[\s,;]+/).filter(Boolean);
     if (!incoming.length) {
-      setError(say('Enter a PIN code, then tap Add.', 'அஞ்சல் குறியீட்டை உள்ளிட்டு சேர் என்பதை அழுத்தவும்.'));
+      showError('Enter a PIN code, then tap Add.', 'அஞ்சல் குறியீட்டை உள்ளிட்டு சேர் என்பதை அழுத்தவும்.');
       return;
     }
     void run('pins', async () => {
@@ -239,7 +241,7 @@ export function TechnicianApplicationForm({ user, application, verifiedPhone, la
     if (operation.current) return;
     operation.current = true;
     setWorking(action);
-    setError('');
+    setError(null);
     setFeedback(null);
     try { await callback(); }
     finally { operation.current = false; setWorking(null); }
@@ -251,7 +253,7 @@ export function TechnicianApplicationForm({ user, application, verifiedPhone, la
         await technicianApi('/api/technician/application/draft', { revision, fields, step, pinInput });
         setFeedback('saved');
       } catch (failure) {
-        setError(say(failure instanceof Error ? failure.message : 'Could not save your draft. Try again.', 'வரைவைச் சேமிக்க முடியவில்லை. மீண்டும் முயலவும்.'));
+        showError(failure instanceof Error ? failure.message : 'Could not save your draft. Try again.', 'வரைவைச் சேமிக்க முடியவில்லை. மீண்டும் முயலவும்.');
       }
     });
   }
@@ -269,7 +271,7 @@ export function TechnicianApplicationForm({ user, application, verifiedPhone, la
         rememberPreview(upload.field, id, prepared);
         change(upload.field, id);
       } catch (failure) {
-        setUploadError({ field: upload.field, message: say(failure instanceof Error ? failure.message : 'Upload failed. Choose the file again.', 'பதிவேற்றம் தோல்வியடைந்தது. கோப்பை மீண்டும் தேர்ந்தெடுக்கவும்.') });
+        setUploadError({ field: upload.field, message: { en: failure instanceof Error ? failure.message : 'Upload failed. Choose the file again.', ta: 'பதிவேற்றம் தோல்வியடைந்தது. கோப்பை மீண்டும் தேர்ந்தெடுக்கவும்.' } });
       }
     });
   }
@@ -321,10 +323,10 @@ export function TechnicianApplicationForm({ user, application, verifiedPhone, la
         <span><CheckCircle size={16} aria-hidden="true" />{say('Uploaded', 'பதிவேற்றப்பட்டது')}</span>
         {preview?.assetId !== assetId && <button type="button" onClick={() => void run('preview', async () => {
           try { rememberPreview(upload.field, assetId, await fetchTechnicianAsset(assetId)); }
-          catch { setError(say('Could not open the preview.', 'முன்னோட்டத்தைத் திறக்க முடியவில்லை.')); }
+          catch { showError('Could not open the preview.', 'முன்னோட்டத்தைத் திறக்க முடியவில்லை.'); }
         })}>{say('Preview', 'முன்னோட்டம்')}</button>}
       </div>}
-      {uploadError?.field === upload.field && <p className="technician-postal-warning" role="alert">{uploadError.message}</p>}
+      {uploadError?.field === upload.field && <p className="technician-postal-warning" role="alert">{uploadError.message[lang]}</p>}
     </div>;
   }
 
@@ -333,21 +335,21 @@ export function TechnicianApplicationForm({ user, application, verifiedPhone, la
     if (busy) return;
     if (step === 0) {
       if (fields.name.trim().length < 2 || !/^[6-9]\d{9}$/.test(fields.phone)) {
-        setError(say('Enter your full name and a valid mobile number.', 'முழுப் பெயரையும் சரியான கைபேசி எண்ணையும் உள்ளிடவும்.'));
+        showError('Enter your full name and a valid mobile number.', 'முழுப் பெயரையும் சரியான கைபேசி எண்ணையும் உள்ளிடவும்.');
         return;
       }
       if (fields.city.trim().length < 2 || fields.experienceYears === null) {
-        setError(say('Enter your city or town and select your experience.', 'உங்கள் நகரம் அல்லது ஊரை உள்ளிட்டு அனுபவ ஆண்டுகளைத் தேர்ந்தெடுக்கவும்.'));
+        showError('Enter your city or town and select your experience.', 'உங்கள் நகரம் அல்லது ஊரை உள்ளிட்டு அனுபவ ஆண்டுகளைத் தேர்ந்தெடுக்கவும்.');
         return;
       }
       goTo(1);
     } else if (step === 1) {
       if (pinInput.trim() && pinInput.trim() !== mainPin) {
-        setError(say('Tap Add to confirm the new main PIN before continuing.', 'தொடரும் முன் புதிய முதன்மை அஞ்சல் குறியீட்டுக்கு சேர் என்பதை அழுத்தவும்.'));
+        showError('Tap Add to confirm the new main PIN before continuing.', 'தொடரும் முன் புதிய முதன்மை அஞ்சல் குறியீட்டுக்கு சேர் என்பதை அழுத்தவும்.');
         return;
       }
       if (fields.pincodes.length < 3) {
-        setError(say('Select at least 3 service areas, including your main PIN.', 'முதன்மை அஞ்சல் குறியீடு உட்பட குறைந்தது 3 சேவைப் பகுதிகளைத் தேர்ந்தெடுக்கவும்.'));
+        showError('Select at least 3 service areas, including your main PIN.', 'முதன்மை அஞ்சல் குறியீடு உட்பட குறைந்தது 3 சேவைப் பகுதிகளைத் தேர்ந்தெடுக்கவும்.');
         return;
       }
       void run('pins', async () => {
@@ -356,18 +358,17 @@ export function TechnicianApplicationForm({ user, application, verifiedPhone, la
       });
     } else {
       if (!uploads.every(upload => fields[upload.field])) {
-        setError(say('Add all four photos or documents before continuing.', 'தொடரும் முன் நான்கு படங்கள் அல்லது ஆவணங்களையும் சேர்க்கவும்.'));
+        showError('Add all four photos or documents before continuing.', 'தொடரும் முன் நான்கு படங்கள் அல்லது ஆவணங்களையும் சேர்க்கவும்.');
         return;
       }
       if (!fields.idType || fields.idName.trim().length < 2 || !(isAadhaar ? /^\d{4}$/ : /^[A-Z0-9 /-]{4,30}$/i).test(fields.idNumber.trim())) {
-        setError(isAadhaar
-          ? say('Enter the name on your ID and the last four Aadhaar digits.', 'ஆவணத்தின் பெயரையும் ஆதாரின் கடைசி நான்கு இலக்கங்களையும் உள்ளிடவும்.')
-          : say('Choose an ID type and enter the name and number shown on it.', 'அடையாள ஆவண வகையைத் தேர்ந்தெடுத்து அதிலுள்ள பெயரையும் எண்ணையும் உள்ளிடவும்.'));
+        if (isAadhaar) showError('Enter the name on your ID and the last four Aadhaar digits.', 'ஆவணத்தின் பெயரையும் ஆதாரின் கடைசி நான்கு இலக்கங்களையும் உள்ளிடவும்.');
+        else showError('Choose an ID type and enter the name and number shown on it.', 'அடையாள ஆவண வகையைத் தேர்ந்தெடுத்து அதிலுள்ள பெயரையும் எண்ணையும் உள்ளிடவும்.');
         return;
       }
       const input = technicianApplicationSchema.safeParse({ ...fields, consent });
       if (!input.success) {
-        setError(say('Check your details and tick the consent box.', 'விவரங்களைச் சரிபார்த்து ஒப்புதல் பெட்டியைத் தேர்ந்தெடுக்கவும்.'));
+        showError('Check your details and tick the consent box.', 'விவரங்களைச் சரிபார்த்து ஒப்புதல் பெட்டியைத் தேர்ந்தெடுக்கவும்.');
         return;
       }
       void run('submit', async () => {
@@ -375,7 +376,7 @@ export function TechnicianApplicationForm({ user, application, verifiedPhone, la
           const { application: saved } = await technicianApi('/api/technician/application', input.data);
           onSubmitted(saved);
         } catch (failure) {
-          setError(say(failure instanceof Error ? failure.message : 'Could not submit your application. Try again.', 'விண்ணப்பத்தைச் சமர்ப்பிக்க முடியவில்லை. மீண்டும் முயலவும்.'));
+          showError(failure instanceof Error ? failure.message : 'Could not submit your application. Try again.', 'விண்ணப்பத்தைச் சமர்ப்பிக்க முடியவில்லை. மீண்டும் முயலவும்.');
         }
       });
     }
@@ -396,7 +397,7 @@ export function TechnicianApplicationForm({ user, application, verifiedPhone, la
         </li>)}
       </ol>
       <button className="technician-wizard-secondary" type="button" disabled={busy} onClick={saveDraft}>
-        {working === 'draft' ? say('Saving…', 'சேமிக்கிறது…') : say('Save and continue later', 'சேமித்து பிறகு தொடரவும்')}
+        {working === 'draft' ? say('Saving…', 'சேமிக்கிறது…') : say('Save and continue later', 'சேமித்து பின்னர் தொடரவும்')}
       </button>
     </div>
     {feedback && <p className="technician-notice" role="status">{feedback === 'saved'
@@ -408,27 +409,27 @@ export function TechnicianApplicationForm({ user, application, verifiedPhone, la
         <label>{say('Full name', 'முழுப் பெயர்')}<input required autoComplete="name" placeholder={say('Your name', 'உங்கள் பெயர்')} maxLength={100} value={fields.name} onChange={event => {
           const name = event.target.value;
           setFields(current => ({ ...current, name, idName: current.idName === current.name ? name : current.idName }));
-          setError(''); setFeedback(null);
+          setError(null); setFeedback(null);
         }} /></label>
         <label>{say('Mobile number', 'கைபேசி எண்')}<span className="technician-phone-input"><span>+91</span><input required type="tel" inputMode="numeric" autoComplete="tel-national" maxLength={10} value={fields.phone} onChange={event => change('phone', event.target.value.replace(/\D/g, '').slice(0, 10))} /></span></label>
         {verified ? <span className="technician-phone-badge is-verified"><CheckCircle size={17} aria-hidden="true" />{say('Phone verified', 'கைபேசி எண் சரிபார்க்கப்பட்டது')}</span>
-          : <button className="technician-wizard-secondary technician-wizard-verify" type="button" onClick={accountPhone ? () => change('phone', accountPhone) : onOpenAuth}><ShieldCheck size={19} aria-hidden="true" />{accountPhone ? say('Use verified number', 'சரிபார்க்கப்பட்ட எண்ணைப் பயன்படுத்து') : say('Verify mobile number', 'கைபேசி எண்ணைச் சரிபார்')}</button>}
+          : <button className="technician-wizard-secondary technician-wizard-verify" type="button" onClick={accountPhone ? () => change('phone', accountPhone) : onOpenAuth}><ShieldCheck size={19} aria-hidden="true" />{accountPhone ? say('Use verified number', 'சரிபார்க்கப்பட்ட எண்ணைப் பயன்படுத்து') : say('Verify mobile number', 'எண்ணைச் சரிபார்க்கவும்')}</button>}
         <label>{say('City / Town', 'நகரம் / ஊர்')}<input required autoComplete="address-level2" maxLength={100} value={fields.city} onChange={event => change('city', event.target.value)} /></label>
-        <label>{say('Experience', 'அனுபவம்')}<select required value={fields.experienceYears ?? ''} onChange={event => change('experienceYears', event.target.value === '' ? null : Number(event.target.value))}>
+        <label>{say('Experience', 'அனுபவம்')}<select lang={lang} required value={fields.experienceYears ?? ''} onChange={event => change('experienceYears', event.target.value === '' ? null : Number(event.target.value))}>
           <option value="" disabled>{say('Select years of experience', 'அனுபவ ஆண்டுகளைத் தேர்ந்தெடுக்கவும்')}</option>
           <option value={0}>{say('Just starting', 'புதிதாகத் தொடங்குகிறேன்')}</option>
-          {Array.from({ length: 60 }, (_, index) => index + 1).map(year => <option key={year} value={year}>{year}</option>)}
+          {Array.from({ length: 60 }, (_, index) => index + 1).map(year => <option key={year} value={year}>{ta ? `${year} ${year === 1 ? 'ஆண்டு' : 'ஆண்டுகள்'}` : year}</option>)}
         </select></label>
       </>}
       {step === 1 && <>
-        <label htmlFor="technician-wizard-pin">{say('Your main PIN code', 'உங்கள் முதன்மை அஞ்சல் குறியீடு')}</label>
+        <label htmlFor="technician-wizard-pin">{say('Your main PIN code', 'முதன்மை அஞ்சல் குறியீடு')}</label>
         <div className="technician-pin-entry">
-          <input id="technician-wizard-pin" inputMode="numeric" maxLength={6} placeholder={mainPin || '605757'} value={pinInput} onChange={event => { setPinInput(event.target.value.replace(/\D/g, '').slice(0, 6)); setError(''); setFeedback(null); }} onKeyDown={event => {
+          <input id="technician-wizard-pin" inputMode="numeric" maxLength={6} placeholder={mainPin || '605757'} value={pinInput} onChange={event => { setPinInput(event.target.value.replace(/\D/g, '').slice(0, 6)); setError(null); setFeedback(null); }} onKeyDown={event => {
             if (event.key === 'Enter') { event.preventDefault(); addMainPin(); }
           }} />
           <button type="button" onClick={addMainPin}>{working === 'pins' ? say('Checking…', 'சரிபார்க்கிறது…') : say('Add', 'சேர்')}</button>
         </div>
-        {!mainPin && <p>{say('Add your main PIN to find service areas in the same or neighbouring districts.', 'அதே மாவட்டம் அல்லது அண்டை மாவட்டங்களில் உள்ள சேவைப் பகுதிகளைக் காண முதன்மை அஞ்சல் குறியீட்டைச் சேர்க்கவும்.')}</p>}
+        <p>{say('Select PINs in your main district or a directly neighbouring district.', 'உங்கள் முதன்மை மாவட்டத்திலோ அதை ஒட்டிய மாவட்டத்திலோ உள்ள அஞ்சல் குறியீடுகளை மட்டும் தேர்ந்தெடுக்கவும்.')}</p>
         {mainArea && <p>{say('Main district', 'முதன்மை மாவட்டம்')} · <strong>{ta ? districtTamil[mainArea.district] || mainArea.district : mainArea.district}</strong></p>}
         {mainPin && <>
           {(baseLookupFailed || directoryFailed) && <p role="status">{say('Suggestions are unavailable. You can still add PINs manually.', 'பரிந்துரைகள் கிடைக்கவில்லை. அஞ்சல் குறியீடுகளை நீங்களே சேர்க்கலாம்.')}</p>}
@@ -436,7 +437,7 @@ export function TechnicianApplicationForm({ user, application, verifiedPhone, la
           {mainArea && directory && <label>{say('Search by village or town', 'கிராமம் அல்லது ஊரைத் தேடுங்கள்')}
             <input type="search" placeholder={say('Enter a locality name', 'பகுதியின் பெயரை உள்ளிடவும்')} value={areaSearch} maxLength={80} onChange={event => setAreaSearch(event.target.value)} />
           </label>}
-          <h3>{say('Suggested nearby areas', 'அருகிலுள்ள பரிந்துரைக்கப்பட்ட பகுதிகள்')}</h3>
+          <h3>{say('Suggested nearby areas', 'அருகிலுள்ள பகுதிகள்')}</h3>
           <div className="technician-area-options">
             {visibleAreas.map(({ pin, locality, district }) => {
               const isMain = pin === mainPin;
@@ -475,9 +476,9 @@ export function TechnicianApplicationForm({ user, application, verifiedPhone, la
         <h3>{say('Identity document', 'அடையாள ஆவணம்')}</h3>
         <p>{say('Upload both sides as photos or PDFs up to 5 MB each. Only you and the reviewer can view them.', 'இரு பக்கங்களையும் தலா 5 MB வரையிலான படம் அல்லது PDF ஆகப் பதிவேற்றவும். நீங்களும் சரிபார்ப்பவரும் மட்டுமே அவற்றைப் பார்க்கலாம்.')}</p>
         <div className="technician-wizard-inputs">
-          <label>{say('ID type', 'அடையாள ஆவண வகை')}<select value={fields.idType} onChange={event => {
+          <label>{say('ID type', 'அடையாள ஆவண வகை')}<select lang={lang} value={fields.idType} onChange={event => {
             setFields(current => ({ ...current, idType: event.target.value as Fields['idType'], idNumber: '', idFrontAssetId: '', idBackAssetId: '' }));
-            setError(''); setFeedback(null);
+            setError(null); setFeedback(null);
           }}><option value="" disabled>{say('Select ID type', 'ஆவண வகையைத் தேர்ந்தெடு')}</option>{technicianIdTypes.map(type => <option key={type} value={type}>{ta ? idTypesTamil[type] : type}</option>)}</select></label>
           <label>{isAadhaar ? say('Last 4 Aadhaar digits', 'ஆதாரின் கடைசி 4 இலக்கங்கள்') : say('ID number', 'அடையாள எண்')}
             <input required autoComplete="off" inputMode={isAadhaar ? 'numeric' : 'text'} maxLength={isAadhaar ? 4 : 30} value={fields.idNumber} onChange={event => change('idNumber', isAadhaar ? event.target.value.replace(/\D/g, '').slice(0, 4) : event.target.value.toUpperCase())} />
@@ -490,14 +491,14 @@ export function TechnicianApplicationForm({ user, application, verifiedPhone, la
           <span>{say('My details are correct. I agree to identity and profile verification.', 'எனது விவரங்கள் சரியானவை. அடையாளம் மற்றும் சுயவிவரச் சரிபார்ப்புக்கு ஒப்புக்கொள்கிறேன்.')}</span>
         </label>
       </>}
-      {error && <p className="technician-postal-warning" role="alert">{error}</p>}
+      {error && <p className="technician-postal-warning" role="alert">{error[lang]}</p>}
     </fieldset>
     <div className={`technician-wizard-actions${step === 1 ? ' technician-wizard-area-actions' : ''}`}>
       {step === 1 && <p className="technician-area-count" role="status">{say(`${fields.pincodes.length} of 10 areas selected · minimum 3`, `10 பகுதிகளில் ${fields.pincodes.length} தேர்வு · குறைந்தது 3`)}</p>}
       {step > 0 && <button type="button" className="technician-wizard-secondary" disabled={busy} onClick={() => goTo(step - 1)}>{say('Back', 'பின் செல்')}</button>}
       {step === 0 && application && <button type="button" className="technician-wizard-secondary" disabled={busy} onClick={onCancel}>{say('Cancel', 'ரத்து செய்')}</button>}
       <button type="submit" className="technician-primary" disabled={busy || (step === 2 && !consent)}>
-        {working === 'submit' ? say('Sending…', 'அனுப்புகிறது…') : step < 2 ? say('Continue', 'தொடரவும்') : application ? say('Send changes', 'மாற்றங்களை அனுப்பு') : say('Submit for approval', 'ஒப்புதலுக்கு அனுப்பு')}<ArrowRight size={20} aria-hidden="true" />
+        {working === 'submit' ? say('Sending…', 'அனுப்புகிறது…') : step < 2 ? say('Continue', 'தொடரவும்') : application ? say('Send changes', 'மாற்றங்களை அனுப்பு') : say('Submit for approval', 'ஒப்புதலுக்கு அனுப்பவும்')}<ArrowRight size={20} aria-hidden="true" />
       </button>
     </div>
   </form>;

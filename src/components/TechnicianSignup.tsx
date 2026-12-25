@@ -57,7 +57,7 @@ export function TechnicianSignup({ user, lang, onOpenAuth, onLanguageChange, onS
   const requirements = [
     say('Mobile number', 'கைபேசி எண்'),
     say('Profile photo', 'சுயவிவரப் படம்'),
-    say('Toolkit photo', 'கருவிகளின் படம்'),
+    say('Toolkit photo', 'கருவிகளின் புகைப்படம்'),
     say('Identity document, both sides', 'அடையாள ஆவணத்தின் இரு பக்கங்கள்'),
     say('3–10 service area PIN codes', '3–10 சேவைப் பகுதி அஞ்சல் குறியீடுகள்'),
   ];
@@ -98,7 +98,7 @@ export function TechnicianSignup({ user, lang, onOpenAuth, onLanguageChange, onS
       {application.reviewNote && <p className="technician-review-note"><ChatText size={18} aria-hidden="true" /><strong>{say('Review note: ', 'குறிப்பு: ')}</strong>{application.reviewNote}</p>}
       <div className="technician-actions">
         <button type="button" className="technician-primary" onClick={() => { setEditing(true); setSubmitted(false); }}><PencilSimple size={17} aria-hidden="true" />{say('Edit application', 'விண்ணப்பத்தைத் திருத்தவும்')}</button>
-        {!application.phoneVerified && <button type="button" onClick={onOpenAuth}><ShieldCheck size={17} aria-hidden="true" />{say('Verify phone', 'கைபேசி எண்ணைச் சரிபார்')}</button>}
+        {!application.phoneVerified && <button type="button" onClick={onOpenAuth}><ShieldCheck size={17} aria-hidden="true" />{say('Verify phone', 'எண்ணைச் சரிபார்க்கவும்')}</button>}
         <button type="button" onClick={() => void load()}><ArrowClockwise size={17} aria-hidden="true" />{say('Refresh status', 'நிலையைப் புதுப்பிக்கவும்')}</button>
       </div>
     </section>}
