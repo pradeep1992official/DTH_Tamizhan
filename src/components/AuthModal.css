@@ -40,7 +40,8 @@
 .signin-phone-logo svg { width: 18px; height: 18px; }
 .signin-email { border-color: var(--color-brand); border-radius: 8px; background: var(--color-brand); color: #fff; box-shadow: none; }
 .signin-email:hover, .signin-email[aria-expanded='true'] { background: var(--color-accent-deep); border-color: var(--color-accent-deep); color: #fff; }
-.signin-email-logo { display: inline-grid; place-items: center; width: 28px; height: 28px; flex-shrink: 0; border-radius: 6px; background: #fff; font-size: 18px; }
+.signin-email-logo { display: inline-grid; place-items: center; width: 28px; height: 28px; flex-shrink: 0; border-radius: 6px; background: #fff; color: var(--color-brand); }
+.signin-email-logo svg { width: 18px; height: 18px; }
 #auth-method-panel:not([hidden]) { border: 0; border-radius: 0; padding: 0; background: transparent; }
 #auth-method-panel[hidden] { display: none; }
 @media (max-width: 440px) {
