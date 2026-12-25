@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowClockwise, MapPin, Clock, LockKey, CheckCircle, Phone, Wrench, UserCircle } from '../lib/icons';
+import { ArrowClockwise, Briefcase, Calendar, ChevronDown, MapPin, LockKey, CheckCircle, Phone, Wrench, UserCircle, Menu, History } from '../lib/icons';
 import type { UserProfile, Language } from '../types';
 import { technicianApi } from '../lib/technicianApi';
 import { helpProblems } from '../lib/help';
@@ -8,28 +8,91 @@ import './technician.css';
 import { TechnicianPush } from './TechnicianPush';
 
 type Job = { id: string; ticketNo: string; pinCode: string; issueType: string; createdAt: string; status: string; completedAt?: string; cancelledAt?: string; customer?: { name: string; phone: string }; fullAddress?: string; description?: string };
-export function TechnicianJobs({ user, lang, onOpenAuth }: { user: UserProfile | null; lang: Language; onOpenAuth: () => void }) {
+const jobModes = ['open', 'mine', 'completed'] as const;
+type JobMode = typeof jobModes[number];
+type JobPage = { jobs: Job[]; nextCursor: string | null };
+type JobCount = { count: number; hasMore: boolean };
+
+function preferredJobMode(accepted: JobCount): JobMode {
+  return accepted.count > 0 || accepted.hasMore ? 'mine' : 'open';
+}
+
+function fetchJobs(mode: JobMode, cursor?: string | null, signal?: AbortSignal): Promise<JobPage> {
+  const query = new URLSearchParams({ mode });
+  if (cursor) query.set('cursor', cursor);
+  return technicianApi(`/api/technician/jobs?${query}`, undefined, signal);
+}
+
+export function TechnicianJobs({ user, lang, onOpenAuth, onLanguageChange, onSignOut }: {
+  user: UserProfile | null;
+  lang: Language;
+  onOpenAuth: () => void;
+  onLanguageChange: (language: Language) => void;
+  onSignOut: () => void;
+}) {
   const say = (en: string, ta: string) => lang === 'ta' ? ta : en;
-  const [mode, setMode] = useState<'open' | 'mine' | 'completed'>('open'); const [jobs, setJobs] = useState<Job[]>([]);
-  const [cursor, setCursor] = useState<string | null>(null); const [busy, setBusy] = useState(false); const [error, setError] = useState(''); const [accepting, setAccepting] = useState<string | null>(null);
+  const [mode, setMode] = useState<JobMode | null>(null); const [jobs, setJobs] = useState<Job[]>([]);
+  const [counts, setCounts] = useState<Partial<Record<JobMode, JobCount>>>({});
+  const [countRefresh, setCountRefresh] = useState(0);
+  const [cursor, setCursor] = useState<string | null>(null); const [busy, setBusy] = useState(!!user); const [error, setError] = useState(''); const [accepting, setAccepting] = useState<string | null>(null);
   const [outcome, setOutcome] = useState<{ id: string; status: 'completed' | 'cancelled' } | null>(null);
   const [outcomeNote, setOutcomeNote] = useState(''); const [outcomeError, setOutcomeError] = useState(''); const [notice, setNotice] = useState('');
   const [notifications, setNotifications] = useState<{ id: string; pinCode: string }[]>([]);
   const seenNotifications = useRef(new Set<string>());
   const [accepted, setAccepted] = useState<Job | null>(null);
   const acceptedCall = useRef<HTMLAnchorElement>(null);
+  const listRequest = useRef(0);
+  const name = user?.displayName?.trim().split(/\s+/)[0];
+  const locale = lang === 'ta' ? 'ta-IN' : 'en-IN';
+  const active = jobModes.some(key => counts[key] !== undefined);
+  const canManageAlerts = active && !error;
+  const chooseMode = (next: JobMode) => {
+    if (next === mode) return;
+    setOutcome(null);
+    setMode(next);
+  };
+  function recordCount(key: JobMode, count: number, nextCursor: string | null) {
+    setCounts(previous => ({ ...previous, [key]: { count, hasMore: Boolean(nextCursor) } }));
+  }
+
+  useEffect(() => {
+    if (!user) return;
+    const controller = new AbortController();
+    for (const key of jobModes) {
+      void fetchJobs(key, null, controller.signal).then(page => {
+        if (controller.signal.aborted) return;
+        recordCount(key, page.jobs.length, page.nextCursor);
+        if (key === 'mine') {
+          setMode(current => current ?? preferredJobMode({ count: page.jobs.length, hasMore: Boolean(page.nextCursor) }));
+        }
+      }).catch(() => {
+        // Let the accepted-jobs list retry and report errors if the initial check fails.
+        if (!controller.signal.aborted && key === 'mine') setMode(current => current ?? 'mine');
+      });
+    }
+    return () => controller.abort();
+  }, [user?.uid, countRefresh]);
+
   useEffect(() => {
     if (accepted) acceptedCall.current?.focus();
   }, [accepted]);
   async function load(more = false, signal?: AbortSignal) {
-    if (!user) return; setBusy(true); setError('');
-    try { const data = await technicianApi(`/api/technician/jobs?mode=${mode}${more && cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`, undefined, signal); if (!signal?.aborted) { setJobs(old => more ? [...old, ...data.jobs] : data.jobs); setCursor(data.nextCursor); } }
-    catch (error) { if (!signal?.aborted) setError(error instanceof Error ? error.message : 'Please retry.'); }
-    finally { if (!signal?.aborted) setBusy(false); }
+    if (!user || !mode) return; setBusy(true); setError('');
+    const request = ++listRequest.current;
+    const isCurrent = () => !signal?.aborted && request === listRequest.current && mode === live.current.mode;
+    try {
+      const data = await fetchJobs(mode, more ? cursor : null, signal);
+      if (!isCurrent()) return;
+      setJobs(old => more ? [...old, ...data.jobs] : data.jobs);
+      setCursor(data.nextCursor);
+      recordCount(mode, (more ? jobs.length : 0) + data.jobs.length, data.nextCursor);
+    }
+    catch (error) { if (isCurrent()) setError(error instanceof Error ? error.message : say('Please retry.', 'மீண்டும் முயலவும்.')); }
+    finally { if (isCurrent()) setBusy(false); }
   }
   useEffect(() => { const controller = new AbortController(); setJobs([]); setCursor(null); setAccepted(null); void load(false, controller.signal); return () => controller.abort(); }, [mode, user?.uid]);
   useEffect(() => { if (!notice) return; const timer = setTimeout(() => setNotice(''), 5000); return () => clearTimeout(timer); }, [notice]);
-  const live = useRef({ mode, accepting, outcome, load }); live.current = { mode, accepting, outcome, load };
+  const live = useRef({ mode, accepting, outcome, busy, load }); live.current = { mode, accepting, outcome, busy, load };
   useEffect(() => {
     if (!user) return; const controller = new AbortController(); let running = false;
     async function refresh() {
@@ -38,7 +101,7 @@ export function TechnicianJobs({ user, lang, onOpenAuth }: { user: UserProfile |
       try {
         const result = await technicianApi('/api/technician/job-notifications', undefined, controller.signal);
         if (!controller.signal.aborted) setNotifications(result.notifications.filter((row: { id: string }) => !seenNotifications.current.has(row.id)));
-        if (live.current.mode === 'open' && !controller.signal.aborted) await live.current.load(false, controller.signal);
+        if (live.current.mode === 'open' && !live.current.busy && !live.current.accepting && !controller.signal.aborted) await live.current.load(false, controller.signal);
       } catch { /* The main job list reports access and refresh failures. */ } finally { running = false; }
     }
     void refresh(); const timer = setInterval(() => void refresh(), 15000);
@@ -56,25 +119,34 @@ export function TechnicianJobs({ user, lang, onOpenAuth }: { user: UserProfile |
       <header className="service-job-header"><strong>{job.ticketNo}</strong><span className={`technician-phone-badge ${job.status === 'cancelled' ? 'is-cancelled' : job.status === 'requested' ? 'is-pending' : 'is-verified'}`}><CheckCircle size={14} aria-hidden="true" />{statusLabel}</span></header>
       <div className="technician-job-content">
       {job.customer && <div className="technician-job-contact-actions">
-        <a ref={newlyAccepted ? acceptedCall : undefined} className="technician-call-customer" href={`tel:+91${job.customer.phone}`}><Phone size={18} weight="duotone" aria-hidden="true" />{say('Call customer', 'வாடிக்கையாளரை அழைக்கவும்')}</a>
+        <a ref={newlyAccepted ? acceptedCall : undefined} className="technician-call-customer" href={`tel:+91${job.customer.phone}`} aria-label={say('Call customer', 'வாடிக்கையாளரை அழைக்கவும்')}><Phone size={18} weight="duotone" aria-hidden="true" />{say('Call', 'அழைக்கவும்')}</a>
         {directionsUrl && <a className="technician-job-directions" href={directionsUrl} target="_blank" rel="noreferrer"><MapPin size={18} aria-hidden="true" />{say('Get directions', 'வழியைப் பார்க்கவும்')}</a>}
       </div>}
       <h2><Wrench size={18} aria-hidden="true" />{problem ? problem[lang] : job.issueType.replace(/_/g, ' ')}</h2>
       <div className="technician-job-meta">
         <span className="technician-job-pin"><MapPin size={18} aria-hidden="true" />{job.pinCode}</span>
-        <time dateTime={job.createdAt}><Clock size={14} aria-hidden="true" />{new Date(job.createdAt).toLocaleString(lang === 'ta' ? 'ta-IN' : 'en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' })}</time>
+        <time dateTime={job.createdAt}><Calendar size={16} aria-hidden="true" />{new Date(job.createdAt).toLocaleString(locale, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' })}</time>
       </div>
-      {job.customer ? <div className="technician-job-contact">
+      {job.status === 'requested' && <><p className="technician-job-private"><LockKey size={16} aria-hidden="true" />{say('Customer contact and address unlock after you accept.', 'ஏற்ற பிறகு வாடிக்கையாளர் தொடர்பு மற்றும் முகவரி காட்டப்படும்.')}</p><button type="button" className="technician-primary" disabled={!!accepting || busy} onClick={async () => {
+        if (accepting) return; setAccepting(job.id); setError('');
+        try {
+          const result = await technicianApi(`/api/technician/jobs/${encodeURIComponent(job.id)}/accept`, {});
+          setAccepted(result.job);
+          setJobs(old => old.filter(row => row.id !== job.id));
+          setCountRefresh(value => value + 1);
+        } catch (error) { setError(error instanceof Error ? error.message : 'Please retry.'); } finally { setAccepting(null); }
+      }}>{accepting === job.id ? say('Accepting…', 'ஏற்கிறது…') : say('Accept request', 'கோரிக்கையை ஏற்கவும்')}</button></>}
+      {job.status === 'accepted' && <details className="technician-job-details" onToggle={event => {
+        if (!event.currentTarget.open && outcome?.id === job.id && !accepting) setOutcome(null);
+      }}>
+        <summary>{say('View job details', 'பணி விவரங்களைப் பார்க்கவும்')}<ChevronDown size={16} aria-hidden="true" /></summary>
+        {job.customer ? <div className="technician-job-contact">
         <div className="technician-job-customer-heading"><UserCircle size={24} aria-hidden="true" /><div><span className="service-job-label">{say('Customer', 'வாடிக்கையாளர்')}</span><strong>{job.customer.name}</strong></div></div>
         <div className="technician-job-contact-field"><span className="service-job-label"><Phone size={14} aria-hidden="true" />{say('Phone number', 'தொலைபேசி எண்')}</span><strong>{job.customer.phone}</strong></div>
         <div className="technician-job-contact-field"><span className="service-job-label"><MapPin size={14} aria-hidden="true" />{say('Service address', 'சேவை முகவரி')}</span><p>{address || say('Address unavailable. Confirm the location with the customer.', 'முகவரி கிடைக்கவில்லை. வாடிக்கையாளரிடம் இருப்பிடத்தை உறுதிப்படுத்தவும்.')}</p></div>
         {job.description && <div className="technician-job-contact-field"><span className="service-job-label">{say('Issue details', 'பிரச்சனை விவரங்கள்')}</span><p>{job.description}</p></div>}
-      </div> : job.status === 'requested' ? <><p className="technician-job-private"><LockKey size={16} aria-hidden="true" />{say('Customer contact and address unlock after you accept.', 'ஏற்ற பிறகு வாடிக்கையாளர் தொடர்பு மற்றும் முகவரி காட்டப்படும்.')}</p><button type="button" className="technician-primary" disabled={!!accepting || busy} onClick={async () => {
-        if (accepting) return; setAccepting(job.id); setError('');
-        try { const result = await technicianApi(`/api/technician/jobs/${encodeURIComponent(job.id)}/accept`, {}); setAccepted(result.job); setJobs(old => old.filter(row => row.id !== job.id)); }
-        catch (error) { setError(error instanceof Error ? error.message : 'Please retry.'); } finally { setAccepting(null); }
-      }}>{accepting === job.id ? say('Accepting…', 'ஏற்கிறது…') : say('Accept request', 'கோரிக்கையை ஏற்கவும்')}</button></> : <p className="technician-job-private">{job.status === 'accepted' ? 'The original customer request is no longer open.' : `${statusLabel} on ${new Date(job.completedAt || job.cancelledAt || job.createdAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}`}</p>}
-      {job.status === 'accepted' && <div className="technician-job-outcomes">{outcome?.id !== job.id ? <div className="technician-actions">
+        </div> : <p className="technician-job-private">{say('The original customer request is no longer open.', 'வாடிக்கையாளரின் அசல் கோரிக்கை இப்போது திறந்த நிலையில் இல்லை.')}</p>}
+      <div className="technician-job-outcomes">{outcome?.id !== job.id ? <div className="technician-actions">
         <button type="button" className="technician-primary" disabled={!!accepting} onClick={() => { setOutcome({ id: job.id, status: 'completed' }); setOutcomeNote(''); setOutcomeError(''); }}>{say('Mark completed', 'முடிந்ததாகக் குறிக்கவும்')}</button>
         <button type="button" disabled={!!accepting} onClick={() => { setOutcome({ id: job.id, status: 'cancelled' }); setOutcomeNote(''); setOutcomeError(''); }}>{say('Cancel job', 'பணியை ரத்து செய்யவும்')}</button>
       </div> : <form onSubmit={async event => {
@@ -87,6 +159,7 @@ export function TechnicianJobs({ user, lang, onOpenAuth }: { user: UserProfile |
               ? say('Job completed. The admin can now see your update.', 'பணி முடிந்தது. உங்கள் புதுப்பிப்பை நிர்வாகி இப்போது பார்க்கலாம்.')
               : say('Job cancelled and returned to the open queue for other technicians. The admin can see your reason.', 'பணி ரத்து செய்யப்பட்டு, மற்ற தொழில்நுட்ப நிபுணர்கள் ஏற்க மீண்டும் பட்டியலில் சேர்க்கப்பட்டது. ரத்துக்கான காரணத்தை நிர்வாகி பார்க்கலாம்.'));
           setOutcome(null); setAccepted(null); setJobs(old => old.filter(row => row.id !== job.id));
+          setCountRefresh(value => value + 1);
           setMode(outcome.status === 'completed' ? 'completed' : 'mine');
         } catch (error) {
           setOutcomeError(say(error instanceof Error ? error.message : 'Update failed. Please retry.', 'பணி நிலையைப் புதுப்பிக்க முடியவில்லை. மீண்டும் முயலவும்.'));
@@ -104,34 +177,92 @@ export function TechnicianJobs({ user, lang, onOpenAuth }: { user: UserProfile |
           </button>
           <button type="button" disabled={!!accepting} onClick={() => setOutcome(null)}>{say('Go back', 'பின்னால் செல்லவும்')}</button>
         </div>
-      </form>}</div>}
+      </form>}</div></details>}
       </div></article>;
   };
-  return <section className="technician-page technician-jobs"><header className="technician-heading"><span className="technician-heading-icon"><Wrench size={26} aria-hidden="true" /></span><div><h1>{say('Your service jobs', 'உங்கள் சேவைப் பணிகள்')}</h1><p>{say('Open requests in your approved service PIN codes.', 'உங்கள் அங்கீகரிக்கப்பட்ட பகுதிகளில் உள்ள கோரிக்கைகள்.')}</p></div></header>
-    {!user ? <div className="technician-card technician-welcome"><p>{say('Sign in to view technician jobs.', 'பணிகளைப் பார்க்க உள்நுழையவும்.')}</p><button className="technician-primary" onClick={onOpenAuth}>{say('Sign in', 'உள்நுழைக')}</button></div> : <>
-      <div className="technician-jobs-toolbar">
-        <div role="group" aria-label={say('Job list', 'பணிப் பட்டியல்')}>
-          <button aria-pressed={mode === 'open'} disabled={!!accepting} onClick={() => setMode('open')}>{say('Open requests', 'புதிய கோரிக்கைகள்')}</button>
-          <button aria-pressed={mode === 'mine'} disabled={!!accepting} onClick={() => setMode('mine')}>{say('My accepted jobs', 'ஏற்ற பணிகள்')}</button>
-          <button aria-pressed={mode === 'completed'} disabled={!!accepting} onClick={() => setMode('completed')}>{say('Completed jobs', 'முடிந்த பணிகள்')}</button>
-        </div>
-        <div className="technician-jobs-tools">
-          <button disabled={busy || !!accepting} aria-label="Refresh jobs" title="Refresh" onClick={() => void load()}><ArrowClockwise size={20} aria-hidden="true" /></button>
-          {!error && <TechnicianPush uid={user.uid} lang={lang} />}
+  const sections = [
+    { mode: 'open', label: say('Available', 'கிடைக்கும் பணிகள்'), nav: say('Jobs', 'பணிகள்'), icon: Wrench },
+    { mode: 'mine', label: say('My Jobs', 'எனது பணிகள்'), nav: say('My Jobs', 'எனது பணிகள்'), icon: Briefcase },
+    { mode: 'completed', label: say('Done', 'முடிந்தவை'), nav: say('History', 'வரலாறு'), icon: History },
+  ] as const;
+
+  return <div className="technician-dashboard">
+    <header className="technician-dashboard-header">
+      <div className="technician-dashboard-header-inner">
+        <Link to="/technician/jobs" onClick={() => {
+          if (counts.mine && !accepting) chooseMode(preferredJobMode(counts.mine));
+        }} className="technician-dashboard-brand">
+          <Wrench size={20} aria-hidden="true" />{say('DTH Technician', 'DTH தொழில்நுட்ப நிபுணர்')}
+        </Link>
+        <div className="technician-dashboard-header-tools">
+          <div className="technician-dashboard-languages" role="group" aria-label={say('Language', 'மொழி')}>
+            <button type="button" lang="ta" aria-pressed={lang === 'ta'} onClick={() => onLanguageChange('ta')}>தமிழ்</button>
+            <button type="button" lang="en" aria-label="English" aria-pressed={lang === 'en'} onClick={() => onLanguageChange('en')}>EN</button>
+          </div>
+          <details className="technician-dashboard-menu" onKeyDown={event => {
+            if (event.key !== 'Escape' || !event.currentTarget.open) return;
+            event.currentTarget.open = false;
+            event.currentTarget.querySelector('summary')?.focus();
+          }}>
+            <summary aria-label={say('Menu', 'பட்டி')}><Menu size={23} aria-hidden="true" /></summary>
+            <nav aria-label={say('Technician menu', 'தொழில்நுட்ப நிபுணர் பட்டி')}>
+              <Link to="/technician/signup">{say('Technician profile', 'தொழில்நுட்ப நிபுணர் விவரம்')}</Link>
+              <Link to="/help">{say('Get help', 'உதவி பெறவும்')}</Link>
+              <Link to="/">{say('DTH Tamizhan home', 'DTH தமிழன் முகப்பு')}</Link>
+              {user && <button type="button" onClick={event => {
+                const menu = event.currentTarget.closest('details');
+                if (menu) menu.open = false;
+                onSignOut();
+              }}>{say('Sign out', 'வெளியேறவும்')}</button>}
+            </nav>
+          </details>
         </div>
       </div>
-      {!!notifications.length && <div className="technician-postal-warning" role="status"><strong>{notifications.length} new request(s) in your service areas</strong><button type="button" className="technician-text-button" onClick={() => { notifications.forEach(row => seenNotifications.current.add(row.id)); setNotifications([]); if (mode === 'open') void load(); else setMode('open'); }}>View requests</button></div>}
+    </header>
+    <section className="technician-page technician-jobs">
+      <div className="technician-dashboard-content">
+      <div className="technician-dashboard-intro">
+        <div>
+          <h1>{user ? (name ? say(`Vanakkam, ${name}!`, `வணக்கம், ${name}!`) : say('Vanakkam!', 'வணக்கம்!')) : say('Technician dashboard', 'தொழில்நுட்ப நிபுணர் முகப்பு')}</h1>
+          {active && !error && <span className="technician-dashboard-active">{say('Active', 'செயலில் உள்ளது')}</span>}
+        </div>
+        {user && <button className="technician-dashboard-refresh" type="button" disabled={busy || !!accepting} aria-label={say('Refresh jobs', 'பணிகளைப் புதுப்பிக்கவும்')} title={say('Refresh jobs', 'பணிகளைப் புதுப்பிக்கவும்')} onClick={() => {
+          setCountRefresh(value => value + 1);
+          void load();
+        }}><ArrowClockwise size={21} aria-hidden="true" /></button>}
+      </div>
+    {!user ? <div className="technician-card technician-welcome"><p>{say('Sign in to view technician jobs.', 'பணிகளைப் பார்க்க உள்நுழையவும்.')}</p><button className="technician-primary" onClick={onOpenAuth}>{say('Sign in', 'உள்நுழைக')}</button></div> : <>
+      <div className="technician-dashboard-counts" role="group" aria-label={say('Job list', 'பணிப் பட்டியல்')}>
+        {sections.map(section => {
+          const count = counts[section.mode];
+          return <button key={section.mode} type="button" aria-pressed={mode === section.mode} disabled={!!accepting} onClick={() => chooseMode(section.mode)}>
+            <span>{section.label}</span>
+            <strong>{count ? `${count.count.toLocaleString(locale)}${count.hasMore ? '+' : ''}` : '—'}</strong>
+          </button>;
+        })}
+      </div>
+      {!!notifications.length && <div className="technician-postal-warning" role="status"><strong>{say(`${notifications.length} new service requests`, `${notifications.length} புதிய சேவைக் கோரிக்கைகள்`)}</strong><button type="button" className="technician-text-button" onClick={() => { notifications.forEach(row => seenNotifications.current.add(row.id)); setNotifications([]); if (mode === 'open') void load(); else chooseMode('open'); }}>{say('View requests', 'கோரிக்கைகளைப் பார்க்கவும்')}</button></div>}
       {notice && <p className="technician-notice" role="status">{notice}<button type="button" onClick={() => setNotice('')}>{say('Dismiss', 'மூடவும்')}</button></p>}
       {error && <p className="technician-postal-warning" role="alert">{error}</p>}
       {accepted && <section aria-label="Accepted request"><p className="technician-notice" role="status">{say('Request accepted. Customer details are now available.', 'கோரிக்கை ஏற்கப்பட்டது. வாடிக்கையாளர் விவரங்கள் கிடைக்கின்றன.')}</p>{card(accepted, true)}</section>}
       {busy && <p role="status">{say('Loading jobs…', 'பணிகள் ஏற்றப்படுகின்றன…')}</p>}
-      {!busy && !error && !jobs.length && <div className="technician-card technician-welcome"><MapPin size={28} aria-hidden="true" /><p>{mode === 'open'
+      {!busy && !error && !accepted && !jobs.length && <div className="technician-card technician-welcome"><MapPin size={28} aria-hidden="true" /><p>{mode === 'open'
         ? say('No open requests in your service areas right now.', 'தற்போது உங்கள் பகுதியில் புதிய கோரிக்கைகள் இல்லை.')
         : mode === 'completed'
           ? say('You have no completed jobs yet.', 'நீங்கள் இன்னும் எந்தப் பணியையும் முடிக்கவில்லை.')
           : say('You have no accepted jobs yet.', 'நீங்கள் இன்னும் பணிகளை ஏற்கவில்லை.')}</p></div>}
       <div className="technician-job-grid">{jobs.map(job => card(job))}</div>{cursor && <button className="technician-primary" disabled={busy} onClick={() => void load(true)}>{say('Load more', 'மேலும் பார்க்க')}</button>}
+      {canManageAlerts && <TechnicianPush uid={user.uid} lang={lang} />}
     </>}
-    <p className="technician-back"><Link to="/technician/signup">{say('Your technician profile', 'உங்கள் தொழில்நுட்ப நிபுணர் விவரம்')}</Link></p>
-  </section>;
+      </div>
+      {user && (
+      <nav className="technician-dashboard-dock" aria-label={say('Technician navigation', 'தொழில்நுட்ப நிபுணர் வழிசெலுத்தல்')}>
+        <div>
+          {sections.map(({ mode: key, nav, icon: Icon }) => <button key={key} type="button" aria-current={mode === key ? 'page' : undefined} disabled={!!accepting} onClick={() => chooseMode(key)}><Icon size={21} aria-hidden="true" />{nav}</button>)}
+          <Link to="/technician/signup"><UserCircle size={22} aria-hidden="true" />{say('Me', 'என் விவரம்')}</Link>
+        </div>
+      </nav>
+      )}
+    </section>
+  </div>;
 }

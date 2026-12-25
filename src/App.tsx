@@ -512,6 +512,7 @@ export function MainApp() {
   const t = translations[currentLang];
   const isLight = currentTheme.isLightMode;
   const activeTab = getActiveNavTab();
+  const showTechnicianDashboard = activeTab === 'technician-jobs';
   const showCustomerNavigation = activeTab !== 'admin-portal' && !location.pathname.startsWith('/technician');
   const activeMobileTab = ['recharge', 'plans'].includes(activeTab) ? 'recharge'
     : ['account', 'connections', 'bookings'].includes(activeTab) ? 'account'
@@ -521,7 +522,7 @@ export function MainApp() {
     <div className={`app-shell min-h-screen flex flex-col ${currentTheme.pageBg} ${currentTheme.pageText}${showCustomerNavigation ? ' has-customer-mobile-nav' : ''}`}>
       <RouteEffects recharge={recharge} currentLang={currentLang} />
       <a href="#main-content" className="skip-link">{t.uiSkipContent}</a>
-      <Header
+      {!showTechnicianDashboard && <Header
         recharge={recharge}
         showRechargeAssistant={recharge && showCustomerNavigation}
         currentLang={currentLang}
@@ -533,10 +534,10 @@ export function MainApp() {
         activeTab={activeTab}
         onTabChange={handleNavTabChange}
         currentTheme={currentTheme}
-      />
+      />}
 
       {/* Main Content View Container */}
-      <main id="main-content" className="app-main">
+      <main id="main-content" className={`app-main${showTechnicianDashboard ? ' app-main-technician' : ''}`}>
         {connectionError && <p role="alert" className="border border-rule rounded-lg p-3 my-3 text-error">{connectionError}</p>}
         {sessionError && <p role="alert" className="border border-rule rounded-lg p-3 my-3 text-error">{sessionError}</p>}
         {recharge && showCustomerNavigation && <React.Suspense fallback={null}><RechargeAssistant key={user?.uid || 'guest'} currentLang={currentLang} displayName={user?.displayName}
@@ -629,7 +630,7 @@ export function MainApp() {
           {POLICY_ROUTES.map(route => <Route key={route.key} path={route.path} element={<PolicyPage policy={route.key} currentLang={currentLang} />} />)}
           <Route path="/account/bookings" element={<MyBookings key={user?.uid || 'guest'} user={user} lang={currentLang} onOpenAuth={() => setIsAuthOpen(true)} />} />
           <Route path="/technician/signup" element={<TechnicianSignup key={user?.uid || 'guest'} user={user} lang={currentLang} onOpenAuth={() => setIsAuthOpen(true)} />} />
-          <Route path="/technician/jobs" element={<TechnicianJobs key={user?.uid || 'guest'} user={user} lang={currentLang} onOpenAuth={() => setIsAuthOpen(true)} />} />
+          <Route path="/technician/jobs" element={<TechnicianJobs key={user?.uid || 'guest'} user={user} lang={currentLang} onLanguageChange={handleLanguageChange} onSignOut={handleSignOut} onOpenAuth={() => setIsAuthOpen(true)} />} />
           <Route path="/technician" element={<Navigate to="/technician/jobs" replace />} />
           <Route path="/account" element={<AccountPage recharge={recharge} hasPastRecharges={hasPastRecharges} key={user?.uid || 'guest'} user={user} connections={connections} currentLang={currentLang} onOpenAuth={() => setIsAuthOpen(true)} onSignOut={handleSignOut} onUpdateProfile={handleUpdateProfile} />} />
           <Route path="/history" element={<CustomerHistoryPage user={user} currentLang={currentLang} onOpenAuth={() => setIsAuthOpen(true)} />} />
@@ -670,7 +671,7 @@ export function MainApp() {
       </main>
 
       {/* Footer */}
-      {location.pathname !== '/' && <footer id="site-footer" tabIndex={-1} className={`app-footer ${currentTheme.footerBg} ${currentTheme.footerText}`}>
+      {location.pathname !== '/' && !showTechnicianDashboard && <footer id="site-footer" tabIndex={-1} className={`app-footer ${currentTheme.footerBg} ${currentTheme.footerText}`}>
         <div className="app-footer-inner">
           <div className="footer-overview">
             <Link to="/" className="footer-brand" aria-label={t.uiDTHTamizhanHome}>

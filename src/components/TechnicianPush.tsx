@@ -3,7 +3,6 @@ import { Bell, BellSlash, CheckCircle } from '../lib/icons';
 import { enableTechnicianPush, disableTechnicianPush, pushDevice } from '../lib/technicianPush';
 import type { Language } from '../types';
 export function TechnicianPush({ uid, lang }: { uid: string; lang: Language }) {
-  const settingsLabel = lang === 'ta' ? 'பணி அறிவிப்பு அமைப்புகள்' : 'Job alert settings';
   const [enabled, setEnabled] = useState(false); const [busy, setBusy] = useState(false); const [error, setError] = useState('');
   useEffect(() => {
     setEnabled(pushDevice()?.uid === uid && typeof Notification !== 'undefined' && Notification.permission === 'granted');
@@ -15,7 +14,9 @@ export function TechnicianPush({ uid, lang }: { uid: string; lang: Language }) {
     disclosure.open = false;
     disclosure.querySelector('summary')?.focus();
   }}>
-    <summary aria-label={settingsLabel} title={settingsLabel}><Bell size={20} aria-hidden="true" /></summary>
+    <summary><Bell size={20} aria-hidden="true" />{enabled
+      ? (lang === 'ta' ? 'பணி அறிவிப்பு அமைப்புகள்' : 'Job alert settings')
+      : (lang === 'ta' ? 'புதிய பணி அறிவிப்புகளை இயக்கவும்' : 'Enable new job alerts')}</summary>
     <div className="technician-card technician-push-panel">
       <div><strong>{lang === 'ta' ? 'புதிய பணி அறிவிப்புகள்' : 'New job alerts'}</strong><p className="text-xs text-muted">{lang === 'ta' ? 'உங்கள் சேவைப் பகுதிகளில் புதிய பணி வந்ததும் அறியுங்கள்.' : 'Get notified when a request opens in your service areas.'}</p></div>
       <button type="button" className="technician-primary inline-flex items-center gap-2" disabled={busy} onClick={async () => {

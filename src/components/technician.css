@@ -98,10 +98,52 @@
 .service-job-operator-action { display: grid; gap: 8px; max-width: 360px; padding: 12px; border: 1px solid #f1dcad; border-radius: 10px; background: #fff7e6; color: #854d0e; font-size: 13px; }
 .service-job-requeue-note { margin: 0 16px 12px; padding: 10px 12px; border-radius: 9px; background: #fff7e6; color: #854d0e; font-size: 12px; line-height: 1.6; }
 .service-job-queue-time { margin: 0 16px 12px; font-size: 12px; color: var(--color-muted); }
-.technician-page.technician-jobs { padding-block: 16px; }
-.technician-jobs .technician-heading { gap: 10px; margin-bottom: 12px; }
-.technician-jobs .technician-heading-icon { width: 44px; height: 44px; border-radius: 12px; }
-.technician-jobs .technician-heading p { margin: 4px 0 0; font-size: 0.9375rem; line-height: 1.45; }
+.app-main.app-main-technician { max-width: none; padding: 0; background: var(--color-ivory); }
+.technician-dashboard { color: var(--color-ink); }
+.technician-dashboard-header { background: var(--color-brand); color: var(--color-ivory); }
+.technician-dashboard-header-inner { display: flex; align-items: center; justify-content: space-between; gap: 8px; max-width: 760px; min-height: 64px; margin-inline: auto; padding: 8px 16px; }
+.technician-dashboard-brand { display: inline-flex; align-items: center; gap: 8px; min-width: 0; color: inherit; font-size: clamp(1rem, 3vw, 1.25rem); font-weight: 750; line-height: 1.25; overflow-wrap: anywhere; text-decoration: none; }
+.technician-dashboard-brand svg { flex-shrink: 0; }
+.technician-dashboard-header-tools, .technician-dashboard-languages { display: flex; align-items: center; flex-shrink: 0; gap: 4px; }
+.technician-dashboard-languages button, .technician-dashboard-menu > summary { display: grid; place-items: center; min-width: 44px; min-height: 44px; padding: 4px; border-radius: 8px; color: inherit; font-weight: 650; cursor: pointer; }
+.technician-dashboard-languages button[aria-pressed=true] { background: var(--color-ivory); color: var(--color-brand); }
+.technician-dashboard-menu { position: relative; }
+.technician-dashboard-menu > summary { list-style: none; }
+.technician-dashboard-menu > summary::-webkit-details-marker { display: none; }
+.technician-dashboard-menu nav { position: absolute; z-index: 5; inset-inline-end: 0; top: calc(100% + 6px); width: min(240px, calc(100vw - 32px)); padding: 6px; border: 1px solid var(--color-rule); border-radius: 12px; background: var(--color-paper); color: var(--color-brand); box-shadow: 0 8px 24px rgb(0 0 0 / 14%); }
+.technician-dashboard-menu nav :is(button,a) { display: flex; align-items: center; width: 100%; min-height: 44px; padding: 8px 10px; border-radius: 6px; text-align: start; text-decoration: none; }
+.technician-dashboard-menu nav :is(button,a):hover { background: var(--color-accent-soft); }
+.technician-dashboard-header :is(button,summary,a):focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.technician-page.technician-jobs { max-width: 760px; padding-block: 20px calc(100px + env(safe-area-inset-bottom, 0px)); }
+.technician-dashboard-intro { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
+.technician-dashboard-intro h1 { margin: 0; color: var(--color-brand); font-size: clamp(1.5rem, 5vw, 2.125rem); font-weight: 750; line-height: 1.2; overflow-wrap: anywhere; }
+.technician-dashboard-active { display: inline-flex; align-items: center; gap: 6px; margin-top: 5px; color: #166534; font-size: 0.875rem; font-weight: 650; }
+.technician-dashboard-active::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: #21834c; }
+.technician-dashboard-refresh { display: grid; place-items: center; flex-shrink: 0; width: 44px; height: 44px; border: 1px solid var(--color-rule); border-radius: 9px; background: var(--color-paper); color: var(--color-brand); }
+.technician-dashboard-refresh:disabled { opacity: .5; }
+.technician-dashboard-counts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-bottom: 12px; }
+.technician-dashboard-counts button { display: grid; align-content: center; justify-items: center; gap: 3px; min-height: 68px; min-width: 0; padding: 6px 4px; border: 1px solid var(--color-rule); border-radius: 10px; background: var(--color-paper); color: var(--color-brand); font-size: 0.9375rem; line-height: 1.25; text-align: center; overflow-wrap: anywhere; }
+.technician-dashboard-counts button[aria-pressed=true] { border-color: var(--color-brand); background: var(--color-brand); color: var(--color-ivory); }
+.technician-dashboard-counts strong { font-size: 1.375rem; font-variant-numeric: tabular-nums; }
+.technician-dashboard-dock { position: fixed; z-index: 20; inset: auto 0 0; padding: 5px 16px calc(5px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--color-rule); background: var(--color-paper); }
+.technician-dashboard-dock > div { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; max-width: 728px; margin-inline: auto; }
+.technician-dashboard-dock :is(button,a) { display: grid; place-content: center; justify-items: center; gap: 3px; min-height: 52px; padding: 5px 2px; border-radius: 8px; color: var(--color-brand); font-size: 0.875rem; font-weight: 650; line-height: 1.25; text-align: center; text-decoration: none; overflow-wrap: anywhere; }
+.technician-dashboard-dock [aria-current=page] { background: var(--color-accent-soft); }
+.technician-dashboard-content { min-width: 0; }
+@media (min-width: 900px) {
+  .technician-dashboard-header-inner { max-width: 1200px; min-height: 68px; padding-inline: 28px; }
+  .technician-page.technician-jobs { max-width: 1200px; padding: 28px; }
+  .technician-jobs:has(.technician-dashboard-dock) { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 28px; align-items: start; }
+  .technician-dashboard-content { grid-column: 2; grid-row: 1; }
+  .technician-dashboard-intro { margin-bottom: 18px; }
+  .technician-dashboard-counts { gap: 12px; margin-bottom: 16px; }
+  .technician-dashboard-counts button { justify-items: start; min-height: 86px; padding: 12px 16px; text-align: start; }
+  .technician-dashboard-counts strong { font-size: 1.75rem; }
+  .technician-dashboard-dock { position: sticky; top: 20px; inset-inline: auto; bottom: auto; grid-column: 1; grid-row: 1; padding: 6px; border: 1px solid var(--color-rule); border-radius: 12px; }
+  .technician-dashboard-dock > div { grid-template-columns: 1fr; }
+  .technician-dashboard-dock :is(button,a) { display: flex; align-items: center; justify-content: flex-start; gap: 10px; min-height: 46px; padding: 8px 10px; text-align: start; }
+  .technician-jobs .technician-job-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 12px; align-items: start; }
+}
 .technician-jobs .technician-welcome { gap: 8px; padding: 16px; }
 .technician-jobs .technician-welcome p { font-size: 1rem; }
 .technician-job-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,300px),1fr)); gap: 10px; }
@@ -126,18 +168,10 @@
 .technician-job-content .technician-call-customer:hover { background: #14532d; }
 .technician-job-content .technician-job-directions { border: 1px solid var(--color-brand); color: var(--color-brand); }
 .technician-job-content .technician-job-directions:hover { background: var(--color-accent-soft); }
-.technician-jobs-toolbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px; margin-bottom: 8px; }
-.technician-jobs-toolbar > [role="group"] { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); justify-self: start; gap: 5px; padding: 4px; border: 1px solid var(--color-rule); border-radius: 11px; background: var(--color-paper); }
-.technician-jobs-tools { display: flex; align-items: center; flex-shrink: 0; position: relative; }
-.technician-jobs-toolbar > [role="group"] button, .technician-jobs-tools > button, .technician-push > summary { display: grid; place-items: center; min-height: 44px; min-width: 44px; padding: 8px 12px; font-size: 12px; font-weight: 600; border-radius: 8px; color: var(--color-brand); }
-.technician-jobs-toolbar > [role="group"] button { min-width: 0; padding-block: 5px; font-size: 0.9375rem; line-height: 1.35; text-align: center; overflow-wrap: anywhere; }
-@media (max-width: 420px) {
-  .technician-jobs-toolbar { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-  .technician-jobs-tools { justify-self: end; }
-  .technician-jobs-toolbar > [role="group"] { justify-self: stretch; }
-  .technician-jobs-toolbar > [role="group"] button { padding-inline: 5px; }
-}
-.technician-jobs-toolbar button[aria-pressed=true] { background: var(--color-brand); color: var(--color-ivory); }
+.technician-job-details > summary { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; border-top: 1px solid var(--color-rule); color: var(--color-brand); font-weight: 650; cursor: pointer; list-style: none; }
+.technician-job-details > summary::-webkit-details-marker { display: none; }
+.technician-job-details[open] > summary svg { transform: rotate(180deg); }
+.technician-job-details .technician-job-outcomes { margin-top: 8px; }
 .technician-jobs :is(button,a,summary):focus-visible { outline: 2px solid var(--color-brand); outline-offset: 3px; }
 .technician-jobs .technician-primary:disabled { opacity: .5; }
 .service-job-card { min-width: 0; border: 1px solid var(--color-rule); border-radius: 12px; overflow: hidden; background: var(--color-paper); }
@@ -272,7 +306,7 @@
 .technician-verification { display: grid; gap: 10px; padding-top: 18px; margin-top: 18px; border-top: 1px solid var(--color-rule); }
 .technician-verification p { margin: 0; font-size: 12px; color: var(--color-brand); }
 @media(max-width:600px) { .technician-fields { grid-template-columns: minmax(0,1fr); } .technician-card { padding: 18px 16px; } .technician-status-details > div { grid-template-columns: minmax(0,1fr); gap: 3px; } .technician-heading { align-items: flex-start; } }
-.technician-push > summary { cursor: pointer; list-style: none; }
+.technician-push { margin-top: 12px; border: 1px solid var(--color-rule); border-radius: 10px; background: var(--color-paper); }
+.technician-push > summary { display: flex; align-items: center; gap: 9px; min-height: 44px; padding: 8px 12px; color: var(--color-brand); font-weight: 650; cursor: pointer; list-style: none; }
 .technician-push > summary::-webkit-details-marker { display: none; }
-.technician-push[open] > summary { background: var(--color-accent-soft); }
-.technician-push-panel { position: absolute; z-index: 2; inset-inline-end: 0; top: calc(100% + 4px); display: grid; justify-items: start; gap: 12px; width: min(300px, calc(100vw - 40px)); box-shadow: 0 8px 24px rgb(0 0 0 / 14%); }
+.technician-push .technician-push-panel { display: grid; justify-items: start; gap: 10px; padding: 10px 12px; border: 0; border-top: 1px solid var(--color-rule); border-radius: 0 0 10px 10px; }
