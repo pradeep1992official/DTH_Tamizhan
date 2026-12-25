@@ -280,6 +280,38 @@ it('lets the assignee complete a job, records history and blocks other technicia
   expect([...f.records.values()].filter(row => row.event === 'completed')).toHaveLength(1);
   expect(f.records.get('tickets/job').status).toBe('resolved');
 });
+it('keeps travel and rescheduling with the assignee and returns the latest state in My Jobs', async () => {
+  seedJobs();
+  await call('/api/technician/jobs/job/accept', 'applicant', {});
+  const url = '/api/technician/jobs/job/status';
+  const scheduledVisitAt = new Date(Date.now() + 86_400_000).toISOString();
+  expect((await call(url, 'other', { status: 'on_the_way' })).status).toBe(403);
+  expect((await call(url, 'other', { status: 'rescheduled', scheduledVisitAt })).status).toBe(403);
+  expect((await call(url, 'applicant', { status: 'rescheduled', scheduledVisitAt: '2020-01-01T12:00:00Z' })).status).toBe(400);
+  const travel = await call(url, 'applicant', { status: 'on_the_way' });
+  expect(travel.data.job).toMatchObject({ status: 'accepted', onTheWayAt: expect.any(String) });
+  expect((await call(url, 'applicant', { status: 'on_the_way' })).data.job.onTheWayAt).toBe(travel.data.job.onTheWayAt);
+  const newVisit = await call(url, 'applicant', { status: 'rescheduled', scheduledVisitAt });
+  expect(newVisit.data.job).toMatchObject({ status: 'accepted', scheduledVisitAt });
+  expect(newVisit.data.job.onTheWayAt).toBeUndefined();
+  expect((await call(url, 'applicant', { status: 'rescheduled', scheduledVisitAt })).status).toBe(200);
+  expect((await call('/api/technician/jobs?mode=mine', 'applicant')).data.jobs).toMatchObject([{ status: 'accepted', scheduledVisitAt }]);
+  expect((await call('/api/technician/jobs?mode=open', 'other')).data.jobs).toEqual([]);
+  expect(f.records.get('server_service_requests/job')).toMatchObject({ acceptedBy: 'applicant', status: 'accepted' });
+  expect([...f.records.values()].filter(row => row.event === 'rescheduled')).toHaveLength(1);
+});
+
+it('accepts a predefined unsuccessful visit reason and requires details for Other', async () => {
+  seedJobs();
+  await call('/api/technician/jobs/job/accept', 'applicant', {});
+  const url = '/api/technician/jobs/job/status';
+  expect((await call(url, 'applicant', { status: 'cancelled', reason: 'unknown' })).status).toBe(400);
+  expect((await call(url, 'applicant', { status: 'cancelled', reason: 'other' })).status).toBe(400);
+  expect((await call(url, 'applicant', { status: 'cancelled', reason: 'customer_unavailable' })).status).toBe(200);
+  expect(f.records.get('server_service_requests/job').lastCancellation.reason).toBe('Customer unavailable');
+  expect([...f.records.values()].find(row => row.event === 'cancelled')).toMatchObject({ reasonCode: 'customer_unavailable' });
+});
+
 it('requires a cancellation reason and locks the final outcome against concurrent changes', async () => {
   seedJobs();
   expect((await call('/api/technician/jobs/job/status', 'applicant', { status: 'completed' })).status).toBe(403);

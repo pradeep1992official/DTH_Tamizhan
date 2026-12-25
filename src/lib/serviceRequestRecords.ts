@@ -12,6 +12,7 @@ export const serviceRequestRecordSchema = z.object({
   lastCancellation: z.object({ technicianUid: z.string(), name: z.string(), reason: z.string(), at: z.string().datetime() }).optional(),
   completedAt: z.string().datetime().optional(), cancelledAt: z.string().datetime().optional(), outcomeNote: z.string().max(500).optional(), updatedBy: z.string().optional(),
   acceptedBy: z.string().optional(), acceptedAt: z.string().datetime().optional(),
+  onTheWayAt: z.string().datetime().optional(), scheduledVisitAt: z.string().datetime().optional(),
   acceptedTechnician: z.object({ uid: z.string(), name: z.string(), phone: z.string() }).optional(),
   pinCode: pinCodeSchema, issue: z.object({ category: z.string(), description: z.string() }),
   customer: z.object({ uid: z.string().min(1), name: z.string(), phone: phoneSchema, type: z.literal('walk_in').optional() }),

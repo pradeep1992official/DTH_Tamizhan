@@ -5,7 +5,8 @@ import type { UserProfile, Language } from '../types';
 import { technicianApi } from '../lib/technicianApi';
 import { helpProblems } from '../lib/help';
 import { districtTamil } from '../lib/newConnectionBookingCopy';
-import { serviceVisitLabel, type ServiceVisitSlot } from '../lib/serviceVisit';
+import { serviceVisitLabel, serviceVisitToday, type ServiceVisitSlot } from '../lib/serviceVisit';
+import { unsuccessfulVisitReasons, type UnsuccessfulVisitReason } from '../lib/technicianJobReasons';
 import './technician.css';
 import { TechnicianPush } from './TechnicianPush';
 
@@ -21,6 +22,8 @@ type Job = {
   district?: string;
   preferredVisitDate?: string;
   preferredVisitSlot?: ServiceVisitSlot;
+  onTheWayAt?: string;
+  scheduledVisitAt?: string;
   customer?: { name: string; phone: string };
   fullAddress?: string;
   description?: string;
@@ -29,6 +32,7 @@ const jobModes = ['open', 'mine', 'completed'] as const;
 type JobMode = typeof jobModes[number];
 type JobPage = { jobs: Job[]; nextCursor: string | null };
 type JobCount = { count: number; hasMore: boolean };
+type JobAction = 'completed' | 'cancelled' | 'rescheduled';
 const backgroundRefreshMs = 120_000;
 const pushRefreshCooldownMs = 10_000;
 const firstPageReuseMs = 30_000;
@@ -64,8 +68,10 @@ export function TechnicianJobs({ user, lang, onOpenAuth, onLanguageChange, onSig
   const [counts, setCounts] = useState<Partial<Record<JobMode, JobCount>>>({});
   const [countRefresh, setCountRefresh] = useState<{ skipMode?: JobMode }>({});
   const [cursor, setCursor] = useState<string | null>(null); const [busy, setBusy] = useState(!!user); const [error, setError] = useState(''); const [accepting, setAccepting] = useState<string | null>(null);
-  const [outcome, setOutcome] = useState<{ id: string; status: 'completed' | 'cancelled' } | null>(null);
+  const [outcome, setOutcome] = useState<{ id: string; status: JobAction } | null>(null);
   const [outcomeNote, setOutcomeNote] = useState(''); const [outcomeError, setOutcomeError] = useState(''); const [notice, setNotice] = useState('');
+  const [visitReason, setVisitReason] = useState<UnsuccessfulVisitReason | ''>('');
+  const [navigationError, setNavigationError] = useState('');
   const [notifications, setNotifications] = useState<{ id: string; pinCode: string }[]>([]);
   const seenNotifications = useRef(new Set<string>());
   const [selectedJob, setSelectedJob] = useState<Job | null>(null);
@@ -82,6 +88,7 @@ export function TechnicianJobs({ user, lang, onOpenAuth, onLanguageChange, onSig
   const chooseMode = (next: JobMode) => {
     setSelectedJob(null);
     setOutcome(null);
+    setNavigationError('');
     if (next === mode) return;
     setMode(next);
   };
@@ -118,7 +125,7 @@ export function TechnicianJobs({ user, lang, onOpenAuth, onLanguageChange, onSig
     if (!selectedJob) return;
     (focusCall.current ? acceptedCall.current ?? detailHeading.current : detailHeading.current)?.focus();
     focusCall.current = false;
-  }, [selectedJob]);
+  }, [selectedJob?.id]);
   async function load({ more = false, signal, background = false, usePrefetched = false }: {
     more?: boolean;
     signal?: AbortSignal;
@@ -178,17 +185,41 @@ export function TechnicianJobs({ user, lang, onOpenAuth, onLanguageChange, onSig
     window.addEventListener('dth-job-push', push);
     return () => { controller.abort(); clearInterval(timer); window.removeEventListener('focus', scheduled); window.removeEventListener('dth-job-push', push); };
   }, [user?.uid, active]);
+  const saveProgress = (jobId: string, updated: Job) => {
+    const apply = (job: Job) => job.id === jobId ? {
+      ...job, onTheWayAt: updated.onTheWayAt, scheduledVisitAt: updated.scheduledVisitAt,
+    } : job;
+    setJobs(current => current.map(apply));
+    setSelectedJob(current => current && apply(current));
+  };
+  const scheduleLabel = (timestamp: string) => new Intl.DateTimeFormat(locale, {
+    timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short',
+  }).format(new Date(timestamp));
+  const acceptedLabel = (job: Job) => job.onTheWayAt
+    ? say('On the way', 'வழியில் உள்ளார்')
+    : say('Accepted', 'ஏற்கப்பட்டது');
+
   const contactActions = (job: Job, inDetails = false) => {
     if (!job.customer) return null;
     const address = job.fullAddress?.trim();
     const directionsUrl = address && `https://www.google.com/maps/dir/?${new URLSearchParams({ api: '1', destination: address, dir_action: 'navigate' })}`;
     return <div className="technician-job-contact-actions">
       <a ref={inDetails ? acceptedCall : undefined} className="technician-call-customer" href={`tel:+91${job.customer.phone}`} aria-label={say('Call customer', 'வாடிக்கையாளரை அழைக்கவும்')}><Phone size={18} weight="duotone" aria-hidden="true" />{say('Call', 'அழைக்கவும்')}</a>
-      {directionsUrl && <a className="technician-job-directions" href={directionsUrl} target="_blank" rel="noreferrer"><MapPin size={18} aria-hidden="true" />{say('Navigate', 'வழியைப் பார்க்கவும்')}</a>}
+      {directionsUrl && <a className="technician-job-directions" href={directionsUrl} target="_blank" rel="noreferrer" onClick={async () => {
+        if (job.onTheWayAt || accepting) return;
+        setAccepting(job.id);
+        setNavigationError('');
+        try {
+          const result = await technicianApi(`/api/technician/jobs/${encodeURIComponent(job.id)}/status`, { status: 'on_the_way' });
+          saveProgress(job.id, result.job);
+        } catch {
+          setNavigationError(say('Could not update the job to On the way. Tap Navigate again to retry.', 'பணி நிலையைப் புதுப்பிக்க முடியவில்லை. மீண்டும் வழியைப் பார்க்கவும் என்பதை அழுத்தவும்.'));
+        } finally { setAccepting(null); }
+      }}><MapPin size={18} aria-hidden="true" />{say('Navigate', 'வழியைப் பார்க்கவும்')}</a>}
     </div>;
   };
   const card = (job: Job) => {
-    const statusLabel = job.status === 'completed' ? say('Completed', 'முடிந்தது') : job.status === 'cancelled' ? say('Cancelled', 'ரத்து செய்யப்பட்டது') : job.status === 'accepted' ? say('Accepted', 'ஏற்கப்பட்டது') : say('Open request', 'புதிய கோரிக்கை');
+    const statusLabel = job.status === 'completed' ? say('Completed', 'முடிந்தது') : job.status === 'cancelled' ? say('Cancelled', 'ரத்து செய்யப்பட்டது') : acceptedLabel(job);
     const problem = helpProblems[job.issueType as keyof typeof helpProblems];
     const issue = problem ? problem[lang] : job.issueType.replace(/_/g, ' ');
     if (job.status === 'requested') {
@@ -197,7 +228,7 @@ export function TechnicianJobs({ user, lang, onOpenAuth, onLanguageChange, onSig
       const visit = serviceVisitLabel(job.preferredVisitDate, job.preferredVisitSlot, lang);
       return <article className="service-job-card technician-job-card technician-available-job" key={job.id}>
         <header className="service-job-header">
-          <span className="technician-phone-badge is-pending">{say('New job', 'புதிய பணி')}</span>
+          <span className="technician-phone-badge is-pending">{say('Available', 'கிடைக்கிறது')}</span>
           <time dateTime={timestamp}>{jobAge(timestamp, locale)}</time>
         </header>
         <div className="technician-job-content">
@@ -233,15 +264,17 @@ export function TechnicianJobs({ user, lang, onOpenAuth, onLanguageChange, onSig
         <span className="technician-job-pin"><MapPin size={18} aria-hidden="true" />{job.pinCode}</span>
         <time dateTime={job.createdAt}><Calendar size={16} aria-hidden="true" />{new Date(job.createdAt).toLocaleString(locale, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' })}</time>
       </div>
+      {job.scheduledVisitAt && <p className="technician-visit-schedule"><Calendar size={16} aria-hidden="true" /><span>{say('Rescheduled visit', 'மாற்றிய வருகை நேரம்')} · <time dateTime={job.scheduledVisitAt}>{scheduleLabel(job.scheduledVisitAt)}</time></span></p>}
       {job.status === 'accepted' && <button type="button" className="technician-job-details-link" onClick={() => setSelectedJob(job)}>{say('View job details', 'பணி விவரங்களைப் பார்க்கவும்')}<ChevronRight size={16} aria-hidden="true" /></button>}
       </div></article>;
   };
   const jobDetails = (job: Job) => {
     const problem = helpProblems[job.issueType as keyof typeof helpProblems];
-    const startOutcome = (status: 'completed' | 'cancelled') => {
+    const startOutcome = (status: JobAction) => {
       setOutcome({ id: job.id, status });
       setOutcomeNote('');
       setOutcomeError('');
+      setVisitReason('');
     };
     const closeOutcome = () => setOutcome(null);
     return <article className="technician-accepted-details">
@@ -251,7 +284,8 @@ export function TechnicianJobs({ user, lang, onOpenAuth, onLanguageChange, onSig
         <strong>{job.ticketNo}</strong>
       </header>
       <div className="technician-details-body">
-        <span className="technician-phone-badge is-pending">{say('Accepted', 'ஏற்கப்பட்டது')}</span>
+        <span className={`technician-phone-badge ${job.onTheWayAt ? 'is-verified' : 'is-pending'}`}>{acceptedLabel(job)}</span>
+        {job.scheduledVisitAt && <p className="technician-visit-schedule"><Calendar size={18} aria-hidden="true" /><span>{say('Rescheduled visit', 'மாற்றிய வருகை நேரம்')} · <time dateTime={job.scheduledVisitAt}>{scheduleLabel(job.scheduledVisitAt)}</time></span></p>}
         <div className="technician-details-issue">
           <h2>{problem ? problem[lang] : job.issueType.replace(/_/g, ' ')}</h2>
           {job.brandName && <p>{job.brandName}</p>}
@@ -267,6 +301,7 @@ export function TechnicianJobs({ user, lang, onOpenAuth, onLanguageChange, onSig
             </div>
           </div>
           {contactActions(job, true)}
+          {navigationError && <p role="alert" className="technician-postal-warning">{navigationError}</p>}
         </> : <p className="technician-job-private">{say('The original customer request is no longer open.', 'வாடிக்கையாளரின் அசல் கோரிக்கை இப்போது திறந்த நிலையில் இல்லை.')}</p>}
         {job.description && <section className="technician-details-problem">
           <h3>{say('Problem details', 'பிரச்சனை விவரங்கள்')}</h3>
@@ -274,11 +309,30 @@ export function TechnicianJobs({ user, lang, onOpenAuth, onLanguageChange, onSig
         </section>}
         <div className="technician-job-outcomes">{outcome?.id !== job.id ? <div className="technician-details-actions">
           <button type="button" className="technician-primary" disabled={!!accepting} onClick={() => startOutcome('completed')}>{say('Mark as completed', 'முடிந்ததாகக் குறிக்கவும்')}</button>
+          {job.customer && <button type="button" className="technician-reschedule-button" disabled={!!accepting} onClick={() => startOutcome('rescheduled')}>{say('Reschedule', 'வருகை நேரத்தை மாற்றவும்')}</button>}
           <button type="button" className="technician-unable-button" disabled={!!accepting} onClick={() => startOutcome('cancelled')}>{say('Unable to complete?', 'பணியை முடிக்க முடியவில்லையா?')}</button>
         </div> : <form onSubmit={async event => {
-        event.preventDefault(); if (accepting) return; setAccepting(job.id); setOutcomeError('');
+        event.preventDefault(); if (accepting) return;
+        setOutcomeError('');
+        const fields = new FormData(event.currentTarget);
+        const visit = outcome.status === 'rescheduled'
+          ? new Date(`${fields.get('visitDate')}T${fields.get('visitTime')}:00+05:30`)
+          : null;
+        if (visit && (!Number.isFinite(visit.getTime()) || visit.getTime() <= Date.now())) {
+          setOutcomeError(say('Choose a future visit date and time.', 'எதிர்கால வருகை தேதி மற்றும் நேரத்தைத் தேர்ந்தெடுக்கவும்.'));
+          return;
+        }
+        setAccepting(job.id);
         try {
-          const result = await technicianApi(`/api/technician/jobs/${encodeURIComponent(job.id)}/status`, { status: outcome.status, note: outcomeNote });
+          const payload = visit ? { status: 'rescheduled', scheduledVisitAt: visit.toISOString() } : {
+            status: outcome.status, note: outcomeNote, ...(outcome.status === 'cancelled' && visitReason ? { reason: visitReason } : {}),
+          };
+          const result = await technicianApi(`/api/technician/jobs/${encodeURIComponent(job.id)}/status`, payload);
+          if (outcome.status === 'rescheduled') {
+            saveProgress(job.id, result.job);
+            setOutcome(null);
+            return;
+          }
           setNotice(result.job.status === 'operator_pending'
             ? say('Job cancelled. Two technicians have cancelled, so the admin has been alerted to register it with the operator.', 'பணி ரத்து செய்யப்பட்டது. இரண்டு தொழில்நுட்ப நிபுணர்கள் ரத்து செய்ததால், சேவை நிறுவனத்திடம் கோரிக்கையைப் பதிவு செய்ய நிர்வாகிக்குத் தெரிவிக்கப்பட்டது.')
             : outcome.status === 'completed'
@@ -291,15 +345,26 @@ export function TechnicianJobs({ user, lang, onOpenAuth, onLanguageChange, onSig
           setOutcomeError(say(error instanceof Error ? error.message : 'Update failed. Please retry.', 'பணி நிலையைப் புதுப்பிக்க முடியவில்லை. மீண்டும் முயலவும்.'));
         } finally { setAccepting(null); }
       }}>
-        <strong>{outcome.status === 'completed' ? say('Confirm this job is completed', 'இந்தப் பணி முடிந்ததை உறுதிப்படுத்தவும்') : say('Cancel this job', 'இந்தப் பணியை ரத்து செய்யவும்')}</strong>
-        <label>
-          {outcome.status === 'cancelled' ? say('Cancellation reason (required)', 'ரத்துக்கான காரணம் (கட்டாயம்)') : say('Completion note (optional)', 'பணி முடிவுக் குறிப்பு (விருப்பம்)')}
-          <textarea required={outcome.status === 'cancelled'} minLength={outcome.status === 'cancelled' ? 5 : undefined} maxLength={500} rows={3} value={outcomeNote} onChange={event => setOutcomeNote(event.target.value)} disabled={!!accepting} />
-        </label>
+        <strong>{outcome.status === 'completed' ? say('Confirm this job is completed', 'இந்தப் பணி முடிந்ததை உறுதிப்படுத்தவும்') : outcome.status === 'rescheduled' ? say('Reschedule visit', 'வருகை நேரத்தை மாற்றவும்') : say('Why couldn’t you complete this job?', 'இந்தப் பணியை ஏன் முடிக்க முடியவில்லை?')}</strong>
+        {outcome.status === 'rescheduled' ? <div className="technician-reschedule-fields">
+          <label>{say('Visit date', 'வருகை தேதி')}<input name="visitDate" type="date" min={serviceVisitToday()} required disabled={!!accepting} /></label>
+          <label>{say('Visit time (IST)', 'வருகை நேரம் (இந்திய நேரம்)')}<input name="visitTime" type="time" required disabled={!!accepting} /></label>
+        </div> : <>
+          {outcome.status === 'cancelled' && <label>{say('Reason', 'காரணம்')}
+            <select required value={visitReason} onChange={event => setVisitReason(event.target.value as UnsuccessfulVisitReason | '')} disabled={!!accepting}>
+              <option value="">{say('Select a reason', 'காரணத்தைத் தேர்ந்தெடுக்கவும்')}</option>
+              {Object.entries(unsuccessfulVisitReasons).map(([key, reason]) => <option key={key} value={key}>{reason[lang]}</option>)}
+            </select>
+          </label>}
+          <label>
+            {outcome.status === 'completed' ? say('Completion note (optional)', 'பணி முடிவுக் குறிப்பு (விருப்பம்)') : visitReason === 'other' ? say('Describe the reason', 'காரணத்தை விவரிக்கவும்') : say('Additional details (optional)', 'கூடுதல் விவரங்கள் (விருப்பம்)')}
+            <textarea required={outcome.status === 'cancelled' && visitReason === 'other'} minLength={outcome.status === 'cancelled' && visitReason === 'other' ? 5 : undefined} maxLength={outcome.status === 'cancelled' ? 450 : 500} rows={3} value={outcomeNote} onChange={event => setOutcomeNote(event.target.value)} disabled={!!accepting} />
+          </label>
+        </>}
         {outcomeError && <p role="alert" className="technician-postal-warning">{outcomeError}</p>}
         <div className="technician-actions">
           <button className={`technician-primary${outcome.status === 'cancelled' ? ' technician-confirm-cancellation' : ''}`} disabled={!!accepting} type="submit">
-            {accepting ? say('Saving…', 'சேமிக்கப்படுகிறது…') : outcome.status === 'completed' ? say('Confirm completed', 'பணி முடிவை உறுதிப்படுத்தவும்') : say('Confirm cancellation', 'ரத்தை உறுதிப்படுத்தவும்')}
+            {accepting ? say('Saving…', 'சேமிக்கப்படுகிறது…') : outcome.status === 'completed' ? say('Confirm completed', 'பணி முடிவை உறுதிப்படுத்தவும்') : outcome.status === 'rescheduled' ? say('Save new visit', 'புதிய வருகையைச் சேமிக்கவும்') : say('Confirm cancellation', 'ரத்தை உறுதிப்படுத்தவும்')}
           </button>
           <button type="button" disabled={!!accepting} onClick={closeOutcome}>{say('Go back', 'பின்னால் செல்லவும்')}</button>
         </div>
@@ -371,6 +436,7 @@ export function TechnicianJobs({ user, lang, onOpenAuth, onLanguageChange, onSig
       {!!notifications.length && <div className="technician-postal-warning" role="status"><strong>{say(`${notifications.length} new service requests`, `${notifications.length} புதிய சேவைக் கோரிக்கைகள்`)}</strong><button type="button" className="technician-text-button" onClick={() => { notifications.forEach(row => seenNotifications.current.add(row.id)); setNotifications([]); if (mode === 'open') void load(); else chooseMode('open'); }}>{say('View requests', 'கோரிக்கைகளைப் பார்க்கவும்')}</button></div>}
       {notice && <p className="technician-notice" role="status">{notice}<button type="button" onClick={() => setNotice('')}>{say('Dismiss', 'மூடவும்')}</button></p>}
       {error && <p className="technician-postal-warning" role="alert">{error}</p>}
+      {navigationError && <p className="technician-postal-warning" role="alert">{navigationError}</p>}
       {busy && <p role="status">{say('Loading jobs…', 'பணிகள் ஏற்றப்படுகின்றன…')}</p>}
       {!busy && !error && !jobs.length && <div className="technician-card technician-welcome"><MapPin size={28} aria-hidden="true" /><p>{mode === 'open'
         ? say('No open requests in your service areas right now.', 'தற்போது உங்கள் பகுதியில் புதிய கோரிக்கைகள் இல்லை.')

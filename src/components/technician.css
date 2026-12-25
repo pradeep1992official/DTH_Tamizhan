@@ -39,7 +39,8 @@
 .technician-phone-badge.is-cancelled { color: #991b1b; background: #fff1f2; border-color: #fecdd3; }
 .technician-job-outcomes { padding-top: 8px; border-top: 1px solid var(--color-rule); }
 .technician-job-outcomes form, .technician-job-outcomes label { display: grid; gap: 8px; font-size: 1rem; }
-.technician-job-outcomes textarea { width: 100%; min-height: 90px; padding: 10px; border: 1px solid var(--color-rule); border-radius: 8px; background: var(--color-paper); color: var(--color-ink); resize: vertical; }
+.technician-job-outcomes :is(input,select,textarea) { width: 100%; min-width: 0; min-height: 44px; padding: 8px 10px; border: 1px solid var(--color-rule); border-radius: 8px; background: var(--color-paper); color: var(--color-ink); }
+.technician-job-outcomes textarea { min-height: 90px; resize: vertical; }
 .technician-job-outcomes .technician-actions { margin-top: 0; }
 .service-job-outcome { grid-column: 1 / -1; display: grid; gap: 6px; margin-top: 6px; padding-top: 10px; border-top: 1px solid #b8e5c8; color: var(--color-ink); }
 .service-job-outcome time { grid-column: auto; }
@@ -183,6 +184,11 @@
 .technician-details-body .technician-job-contact-actions a:only-child { grid-column: 1 / -1; }
 .technician-details-actions { display: grid; gap: 4px; }
 .technician-details-actions .technician-primary { min-height: 50px; font-size: 1rem; }
+.technician-reschedule-button { min-height: 44px; border: 1px solid var(--color-rule); border-radius: 8px; color: var(--color-brand); font-weight: 650; }
+.technician-reschedule-fields { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,140px),1fr)); gap: 8px; }
+.technician-visit-schedule { display: flex; align-items: flex-start; gap: 7px; border-radius: 8px; padding: 8px; background: var(--color-accent-soft); color: var(--color-brand); font-size: 0.9375rem; }
+.technician-visit-schedule > svg { flex-shrink: 0; }
+.technician-job-content .technician-visit-schedule time { display: inline; font-size: inherit; }
 .technician-unable-button { justify-self: center; min-height: 44px; padding-inline: 10px; color: var(--color-brand); font-weight: 650; text-decoration: underline; text-underline-offset: 3px; }
 .technician-confirm-cancellation { background: var(--color-error); }
 @media (max-width: 899px) {
