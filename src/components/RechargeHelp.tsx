@@ -18,7 +18,7 @@ type Guide = {
 // Illustrations are diagrams, not screenshots of particular devices.
 const guides: Record<DthOperatorId, Guide> = {
   airtel_dth: {
-    name: 'Airtel DTH', id: 'Customer ID', visual: 'remote', example: '••••••••••',
+    name: 'Airtel DTH', id: 'Customer ID', visual: 'remote', example: '••••…',
     steps: [
       ['Press MENU on the TV remote.', 'டிவி ரிமோட்டில் MENU அழுத்துங்கள்.'],
       ['Open My Account. Look for Customer ID.', 'My Account திறந்து Customer ID எண்ணைப் பாருங்கள்.'],
@@ -26,7 +26,7 @@ const guides: Record<DthOperatorId, Guide> = {
     source: 'https://www.airtel.in/new-connection/dth/',
   },
   tata_play: {
-    name: 'Tata Play', id: 'Subscriber ID', visual: 'sms', number: '56677', message: 'SUB', example: '••••••••••',
+    name: 'Tata Play', id: 'Subscriber ID', visual: 'sms', number: '56677', message: 'SUB', example: '••••…',
     steps: [
       ['From your registered phone, send SUB to 56677.', 'பதிவு செய்த மொபைலில் இருந்து 56677 எண்ணுக்கு SUB என SMS அனுப்புங்கள்.'],
       ['Find your Subscriber ID in the reply.', 'வரும் SMS-ல் Subscriber ID எண்ணைப் பாருங்கள்.'],
@@ -34,7 +34,7 @@ const guides: Record<DthOperatorId, Guide> = {
     source: 'https://www.tataplay.com/dth/help/videos/how-to-find-your-subscriber-id',
   },
   sun_direct: {
-    name: 'Sun Direct', id: 'CDSN / Smart Card No.', visual: 'receipt', number: '7601012345', example: '•••••••••••',
+    name: 'Sun Direct', id: 'CDSN / Smart Card No.', visual: 'receipt', number: '7601012345', example: '••••…',
     steps: [
       ['Check your previous Sun Direct recharge receipt or SMS.', 'பழைய சன் டைரக்ட் ரீசார்ஜ் ரசீது அல்லது SMS-ஐ பாருங்கள்.'],
       ['Look for the CDSN / Smart Card number (11 digits).', 'CDSN / Smart Card என்ற 11 இலக்க எண்ணைப் பாருங்கள்.'],
@@ -42,7 +42,7 @@ const guides: Record<DthOperatorId, Guide> = {
     source: 'https://www.sundirect.in/blog/sundirect-dth-issues',
   },
   dish_tv: {
-    name: 'Dish TV', id: 'VC No.', visual: 'receipt', number: '9501795017', example: '•••••••••••',
+    name: 'Dish TV', id: 'VC No.', visual: 'receipt', number: '9501795017', example: '••••…',
     steps: [
       ['Open your last Dish TV recharge receipt or SMS.', 'பழைய டிஷ் டிவி ரீசார்ஜ் ரசீது அல்லது SMS-ஐ பாருங்கள்.'],
       ['Look for the 11-digit VC number (Viewing Card).', 'VC No. என்ற 11 இலக்க எண்ணைப் பாருங்கள்.'],
@@ -50,7 +50,7 @@ const guides: Record<DthOperatorId, Guide> = {
     source: 'https://www.dishtv.in/get-help/technical-troubleshooting.html',
   },
   d2h: {
-    name: 'd2h', id: 'Customer ID', visual: 'call', number: '9781897818', example: '••••••••',
+    name: 'd2h', id: 'Customer ID', visual: 'call', number: '9781897818', example: '••••…',
     steps: [
       ['Call d2h account information from your registered phone.', 'பதிவு செய்த மொபைலில் இருந்து d2h கணக்கு உதவி எண்ணை அழையுங்கள்.'],
       ['Ask for your Customer ID, not the VC number.', 'VC எண் வேண்டாம். Customer ID எண்ணைக் கேளுங்கள்.'],
