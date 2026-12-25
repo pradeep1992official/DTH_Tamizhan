@@ -253,7 +253,7 @@
 .id-guide-send { background: var(--color-brand); color: #fff; padding: 5px 8px; border-radius: 6px; font-weight: 700; }
 .id-guide-dial { font-size: 14px; overflow-wrap: anywhere; }
 .id-guide-highlight { display: block; width: 100%; min-width: 0; padding: 7px 5px; border: 2px solid #966100; border-radius: 6px; background: #fff2c9; color: #573600; font-size: 13px; font-weight: 700; overflow-wrap: anywhere; }
-.id-guide-highlight b { display: block; margin-top: 3px; font-size: 17px; letter-spacing: .03em; }
+.id-guide-highlight b { display: block; margin-top: 3px; font-size: 14px; letter-spacing: 0; white-space: nowrap; }
 .id-guide-steps { list-style: none; display: grid; gap: 8px; margin: 0; padding: 0; }
 .id-guide-steps li { display: flex; align-items: flex-start; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--color-rule); }
 .id-guide-steps li > span:last-child { flex: 1; min-width: 0; }
@@ -270,7 +270,7 @@
   .id-guide-picture { gap: 5px; padding: 10px 5px; }
   .id-guide-phone, .id-guide-tv, .id-guide-reply { padding-inline: 5px; }
   .id-guide-remote { flex-basis: 52px; width: 52px; }
-  .id-guide-highlight b { font-size: 15px; letter-spacing: 0; }
+  .id-guide-highlight b { font-size: 12px; letter-spacing: 0; }
 }
 .business-support h2 { font-size: 18px; margin: 0 0 14px; }
 .business-support dl { line-height: 1.7; font-size: 12px; }
