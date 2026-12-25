@@ -18,6 +18,8 @@ import '../recharge-assistant.css';
 import type { DthConnection, DthOperator, DthOperatorId, DthPlan, Language, PlanCatalogItem } from '../types';
 import { paymentAuthHeaders } from '../lib/paymentAuth';
 import { formatPrice, formatDuration } from '../lib/catalog';
+import { useRewardsSettings } from '../lib/useRewards';
+import { rechargeDiscountPaise } from '../lib/rewards';
 
 interface Reply {
   text?: string;
@@ -46,7 +48,7 @@ export function RechargeAssistant({ currentLang, displayName, isAuthenticated, o
   displayName?: string;
   isAuthenticated: boolean;
   onOpenAuth: () => void;
-  onCheckout: (plan: DthPlan, box: DthConnection, operator: DthOperator) => void;
+  onCheckout: (plan: DthPlan & { pack_type?: PlanCatalogItem['pack_type']; duration_months?: PlanCatalogItem['duration_months'] }, box: DthConnection, operator: DthOperator) => void;
 }) {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
@@ -174,6 +176,12 @@ export function RechargeAssistant({ currentLang, displayName, isAuthenticated, o
   };
   if (replyLanguage === 'tanglish') Object.assign(notices, tanglishRechargeNotices);
   const selectedPlan = reply?.plans?.find(plan => plan.id === selectedPlanId);
+  const { settings: rewardsSettings, ready: rewardsReady } = useRewardsSettings();
+  // Keep the catalog face value for the shared checkout and server-side quote.
+  const selectedPlanPaise = selectedPlan ? Math.round(selectedPlan.amount * 100) : 0;
+  const selectedDiscountPaise = selectedPlan && rewardsReady
+    ? rechargeDiscountPaise(selectedPlan.duration_months, selectedPlanPaise, rewardsSettings) : 0;
+  const selectedPayable = (selectedPlanPaise - selectedDiscountPaise) / 100;
   const previousReplyText = (previous: Reply) => {
     if (previous.text) {
       const notice = previous.action ? actionNotice(previous.action, previous.language || replyLanguage) : '';
@@ -288,15 +296,18 @@ export function RechargeAssistant({ currentLang, displayName, isAuthenticated, o
       {selectedPlan && reply?.box && <div className="space-y-3">
         <p className="font-medium">{reply.box.nickname} · {catalogLanguage === 'ta' ? selectedPlan.tamilName || selectedPlan.plan_name : selectedPlan.plan_name} · {formatDuration(selectedPlan.duration_months, catalogLanguage)} · {paymentPrice(selectedPlan.amount)}. {text('Ready for payment.', 'கட்டணத்திற்குத் தயார்.')}</p>
         <p className="text-sm text-muted">{reply.box.operatorName} · <bdi className="customer-subscriber-id">{reply.box.smartCardNumber}</bdi></p>
+        {selectedDiscountPaise > 0 && <p className="text-sm text-success">{text('DTH Tamizhan Discount', 'DTH Tamizhan தள்ளுபடி')} <strong>−{paymentPrice(selectedDiscountPaise / 100)}</strong></p>}
+        {rewardsReady ? <p className="font-semibold">{text('Total payable', 'செலுத்த வேண்டிய தொகை')}: {paymentPrice(selectedPayable)}</p>
+          : <p className="text-sm text-muted">{text('Final amount will be confirmed at checkout.', 'இறுதித் தொகை கட்டணப் பக்கத்தில் உறுதிப்படுத்தப்படும்.')}</p>}
         <button type="button" className="recharge-chat-pay rounded-lg px-5 py-3 font-semibold" onClick={() => {
           if (!reply.box || !reply.operator) return;
           const plan = selectedPlan;
           panelRef.current?.close();
           setOpen(false);
           onCheckout({ id: plan.id, operatorId: plan.operator, name: plan.plan_name, tamilName: plan.tamilName || plan.plan_name,
-            price: plan.amount, validityDays: plan.duration_months * 30, category: 'tamil_base', channelsCount: plan.channel_count || 0,
+            price: plan.amount, validityDays: plan.duration_months * 30, pack_type: plan.pack_type, duration_months: plan.duration_months, category: 'tamil_base', channelsCount: plan.channel_count || 0,
             hdChannelsCount: plan.hd_channel_count || 0, description: plan.description || '', tamilChannelsHighlight: plan.channel_list }, reply.box, reply.operator);
-        }}>{text('Pay', 'செலுத்தவும்')} {paymentPrice(selectedPlan.amount)}</button>
+        }}>{rewardsReady ? `${text('Pay', 'செலுத்தவும்')} ${paymentPrice(selectedPayable)}` : text('Continue to checkout', 'கட்டணப் பக்கத்திற்குச் செல்லவும்')}</button>
         {(reply.plans?.length || 0) > 1 && <button type="button" className="ml-3 text-sm underline" onClick={() => setSelectedPlanId('')}>{text('Change pack', 'பேக்கை மாற்று')}</button>}
         <p className="text-xs text-muted">{text('After payment is verified, an administrator will process your recharge.', 'கட்டணம் உறுதியான பிறகு நிர்வாகி ரீசார்ஜ் செய்வார்.')}</p>
       </div>}
