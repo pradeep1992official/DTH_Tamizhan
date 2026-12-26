@@ -20,7 +20,7 @@ function lookupGeneration(key: string, replace = false) {
   }
   return generation;
 }
-async function sharedProviderLookup(uid: string, input: DthLookupInput): Promise<DthLookupResponse> {
+export async function sharedProviderLookup(uid: string, input: DthLookupInput): Promise<DthLookupResponse> {
   const key = documentKey(`${uid}:${input.operator}:${input.subscriberId}`);
   const generation = lookupGeneration(key);
   const previous = cache.get(key);
@@ -68,7 +68,7 @@ async function reserveBudget(uid: string) {
   const configured = Number(process.env.DTH_CUSTOMER_LOOKUP_DAILY_LIMIT || 100);
   const appLimit = Number.isSafeInteger(configured) && configured > 0 ? Math.min(configured, 500) : 100;
   const db = getAdminFirestore();
-  const budgets = [[`user:${uid}`, 20], ['app', appLimit]].map(([scope, limit]) => ({
+  const budgets = [[`user:${uid}`, uid.startsWith('checkout-guest:') ? 8 : 20], ['app', appLimit]].map(([scope, limit]) => ({
     ref: db.collection('server_runtime').doc(documentKey(`dth-lookup:${scope}:${day}`)), limit: Number(limit),
   }));
   await db.runTransaction(async tx => {

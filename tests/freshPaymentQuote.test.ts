@@ -8,15 +8,17 @@ vi.mock('../server/models/sharedStore', () => ({ readOperators: f.readOperators 
 vi.mock('../server/razorpay', () => ({ razorpayClient: () => ({ orders: { create: f.create } }), verifyPaymentSignature: vi.fn() }));
 vi.mock('../server/models/paymentLedger', () => ({ recordProviderPayment: vi.fn() }));
 vi.mock('../server/models/rechargeRecovery', () => ({ rememberRechargeOrder: vi.fn(), reconcileRechargePayment: vi.fn() }));
+import { createRechargeVerificationProof } from '../server/models/rechargeVerification';
 import { paymentsRouter } from '../server/routes/payments';
 beforeEach(() => {
-  vi.clearAllMocks(); f.enabled = true; f.guest = false;
+  vi.clearAllMocks(); vi.stubEnv('RECHARGE_ENABLED', 'true'); vi.stubEnv('RAZORPAY_KEY_SECRET', 'test-proof-secret'); f.enabled = true; f.guest = false;
   f.getById.mockResolvedValue({ id: 'hd', operator: 'airtel_dth', pack_type: 'HD', duration_months: 1, plan_name: 'HD', amount: 309, channel_list: [], is_recommended: false, channel_counts_unavailable: true });
   f.readOperators.mockImplementation(async () => [{ id: 'airtel_dth', isEnabled: f.enabled }, { id: 'sun_direct', isEnabled: true }]);
   f.create.mockImplementation(async ({ amount }: { amount: number }) => ({ id: 'order_fixture', amount, currency: 'INR' }));
 });
 afterEach(() => vi.unstubAllEnvs());
-async function request(body: object) {
+async function request(body: any, addProof = true) {
+  if (addProof && body.operator && body.smartCardNumber) body = { ...body, verificationProof: createRechargeVerificationProof(body.operator, body.smartCardNumber) };
   const app = express(); app.use(express.json()); app.use(paymentsRouter);
   const server = app.listen(0, '127.0.0.1'); await new Promise<void>(resolve => server.once('listening', resolve));
   try {
@@ -53,5 +55,13 @@ it('rejects cross-operator packs and avoids catalog reads for direct top-ups', a
 
 it('rejects the legacy generic amount path before provider order creation', async () => {
   expect((await request({ amount: 100, currency: 'INR' })).status).toBe(400);
+  expect(f.create).not.toHaveBeenCalled();
+});
+
+it('rejects missing or altered proof before creating a provider order', async () => {
+  const body = { packId: 'hd', operator: 'airtel_dth', smartCardNumber: '3012345678' };
+  expect((await request(body, false)).status).toBe(422);
+  const proof = createRechargeVerificationProof('tata_play', body.smartCardNumber);
+  expect((await request({ ...body, verificationProof: proof }, false)).status).toBe(422);
   expect(f.create).not.toHaveBeenCalled();
 });

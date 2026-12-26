@@ -8,7 +8,6 @@ import { deduplicateBrowsePlans, catalogItemToBrowsePlan } from '../lib/browsePl
 import { formatMessage, localizeCustomerError } from '../lib/customerMessages';
 import { TOP_UP_LIMITS, parseTopUpAmount, validateTopUpAmount } from '../lib/topUpAmount';
 import { RechargeHelp } from './RechargeHelp';
-import { CustomerDthLookup, type CustomerDthLookupState } from './CustomerDthLookup';
 import { formatPrice, formatDuration, monthlyEquivalent } from '../lib/catalog';
 import { isCustomRecharge, rechargeRecommendations, type PreviousRecharge } from '../lib/rechargeRecommendations';
 import { subscriberError, subscriberRule, subscriberLabel, subscriberPlaceholder, normalizeSubscriberId } from '../lib/subscriberValidation';
@@ -41,7 +40,7 @@ interface RechargeFlowProps {
   user: UserProfile | null;
   savedConnections?: readonly DthConnection[];
   onOpenAuth?: () => void;
-  onInitiatePayment: (plan: DthPlan | { name: string; price: number; validityDays: number; pack_type?: string; duration_months?: number }, subscriber: SubscriberDetails | null, operator: DthOperator, smartCard: string, saveBox: boolean) => void;
+  onInitiatePayment: (plan: DthPlan | { name: string; price: number; validityDays: number; pack_type?: string; duration_months?: number }, subscriber: SubscriberDetails | null, operator: DthOperator, smartCard: string, saveBox: boolean, stillCurrent?: () => boolean) => void | Promise<void>;
   prefillConnection?: Pick<DthConnection, 'operator' | 'smartCardNumber' | 'packName'> | null;
   previousRecharge?: PreviousRecharge;
   initialPlanId?: string | null;
@@ -78,20 +77,11 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
     if (details instanceof HTMLDetailsElement) details.open = true;
     document.getElementById('smart-card-input')?.focus();
   }
-  type LookupGuard = CustomerDthLookupState & { blocked: boolean; mismatch: boolean };
-  const [lookupGuard, setLookupGuard] = useState<LookupGuard | null>(null);
-  const lookupGuardRef = useRef<LookupGuard | null>(null);
-  function updateLookupGuard(state: CustomerDthLookupState) {
-    const previous = lookupGuardRef.current;
-    const unresolvedMismatch = previous?.subscriberId === state.subscriberId && previous.uid === state.uid && previous.mismatch;
-    const mismatch = state.status === 'verified' ? false : state.status === 'mismatch' || !!unresolvedMismatch;
-    const next = { ...state, mismatch, blocked: state.status === 'checking' || mismatch };
-    lookupGuardRef.current = next; setLookupGuard(next);
-  }
-  function isLookupBlocked(guard: LookupGuard | null) {
-    return !!guard?.blocked && guard.subscriberId === smartCardNumber && guard.uid === user?.uid;
-  }
-  const lookupBlocked = isLookupBlocked(lookupGuard);
+  const [reviewPending, setReviewPending] = useState(false);
+  const [reviewError, setReviewError] = useState<{ key: string; message: string } | null>(null);
+  const reviewLocked = useRef(false);
+  const selectionRef = useRef('');
+  useEffect(() => () => { selectionRef.current = ''; }, []);
   const [validationError, setValidationError] = useState<string | null>(null);
 
   // Plan Catalog state with loading & error handling
@@ -332,8 +322,10 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
     style: 'currency', currency: 'INR', minimumFractionDigits: 0, maximumFractionDigits: 2,
   });
 
-  const handlePayClick = () => {
-    if (loadingRecommendations || isLookupBlocked(lookupGuardRef.current)) return;
+  const selectionKey = JSON.stringify([selectedOpId, smartCardNumber, customMode, validCustomAmount, activePlan?.id, activePlan?.amount, saveConnection, user?.uid]);
+  selectionRef.current = selectionKey;
+  const handlePayClick = async () => {
+    if (loadingRecommendations || reviewLocked.current) return;
     if (customMode && amountError) {
       setAmountTouched(true);
       document.getElementById('custom-amount-input')?.focus();
@@ -363,9 +355,13 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
       return;
     }
 
+    reviewLocked.current = true;
+    setReviewPending(true); setReviewError(null);
+    const stillCurrent = () => selectionRef.current === selectionKey;
+    try {
     if (customMode) {
       const amountNum = validCustomAmount!;
-      onInitiatePayment(
+      await onInitiatePayment(
         {
           name: `${provider.name} ${t.customPack} ${formatPrice(amountNum, currentLang)}`,
           price: amountNum,
@@ -374,10 +370,10 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
         null,
         provider,
         cleanCard,
-        !alreadySaved && saveConnection
+        !alreadySaved && saveConnection, stillCurrent
       );
     } else if (activePlan) {
-      onInitiatePayment(
+      await onInitiatePayment(
         {
           id: activePlan.id,
           name: `${provider.name} ${activePlan.plan_name} (${formatDuration(activePlan.duration_months, currentLang)})`,
@@ -396,9 +392,12 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
         null,
         provider,
         cleanCard,
-        !alreadySaved && saveConnection
+        !alreadySaved && saveConnection, stillCurrent
       );
     }
+    } catch (error) {
+      if (stillCurrent()) setReviewError({ key: selectionKey, message: error instanceof Error ? error.message : say('Account verification unavailable. Please try again.', 'எண்ணைச் சரிபார்க்க முடியவில்லை. மீண்டும் முயற்சிக்கவும்.') });
+    } finally { reviewLocked.current = false; setReviewPending(false); }
   };
 
   return (
@@ -545,7 +544,6 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
 
             <div className="space-y-2">
               <div className="relative">
-                <CustomerDthLookup onLookupStateChange={updateLookupGuard} operator={selectedOpId} subscriberId={smartCardNumber} user={user} currentLang={currentLang} onOpenAuth={onOpenAuth} onOperatorChange={changeOperator} input={
                 <input
                   id="smart-card-input"
                   type="text"
@@ -562,7 +560,6 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
                   aria-label={`${currentOp.name} ${subscriberLabel(selectedOpId, false, currentLang)}`}
                   className={`w-full ${currentTheme.inputBg} ${currentTheme.inputBorder} ${currentTheme.inputFocusBorder} ${currentTheme.inputText} ${currentTheme.inputPlaceholder} ${currentTheme.inputStyleClass} font-mono text-base focus:outline-none transition-colors`}
                 />
-                } />
               </div>
 
               {validationError && (
@@ -718,10 +715,9 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
 
           </div>}
 
-          {lookupBlocked && <p role="status" className="text-sm text-error">{lookupGuard?.mismatch
-            ? (currentLang === 'ta' ? '\u0ba4\u0bca\u0b9f\u0bb0\u0bc1\u0bae\u0bcd \u0bae\u0bc1\u0ba9\u0bcd \u0baa\u0bca\u0bb0\u0bc1\u0ba8\u0bcd\u0ba4\u0bc1\u0bae\u0bcd \u0ba8\u0bbf\u0bb1\u0bc1\u0bb5\u0ba9\u0ba4\u0bcd\u0ba4\u0bbf\u0bb1\u0bcd\u0b95\u0bc1 \u0bae\u0bbe\u0bb1\u0bbf \u0b95\u0ba3\u0b95\u0bcd\u0b95\u0bc8\u0b9a\u0bcd \u0b9a\u0bb0\u0bbf\u0baa\u0bbe\u0bb0\u0bcd\u0b95\u0bcd\u0b95\u0bb5\u0bc1\u0bae\u0bcd.' : 'Switch to the matching operator and confirm the account details before continuing.')
-            : (currentLang === 'ta' ? '\u0b95\u0ba3\u0b95\u0bcd\u0b95\u0bc1 \u0bb5\u0bbf\u0bb5\u0bb0\u0b99\u0bcd\u0b95\u0bb3\u0bcd \u0b9a\u0bb0\u0bbf\u0baa\u0bbe\u0bb0\u0bcd\u0b95\u0bcd\u0b95\u0baa\u0bcd\u0baa\u0b9f\u0bc1\u0b95\u0bbf\u0ba9\u0bcd\u0bb1\u0ba9...' : 'Checking account details...')}</p>}
           <div className={`recharge-payment-actions${pinPackCheckout ? ' is-pinned' : ''}`}>
+          {reviewError?.key === selectionKey && <p role="alert" className="recharge-review-feedback text-sm text-error">{reviewError.message}</p>}
+          {reviewPending && <p role="status" className="recharge-review-feedback text-sm">{say('Checking customer ID…', 'வாடிக்கையாளர் எண் சரிபார்க்கப்படுகிறது…')}</p>}
           <div className="recharge-simple-amount-row">
             <span className="text-sm text-muted">{t.totalPayable}</span>
             <span id="total-payable" aria-live="polite" className="text-3xl font-bold tabular-nums tracking-tight" style={{ color: currentTheme.primaryColor }}>
@@ -732,11 +728,12 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
             id="proceed-to-pay-btn"
             type="button"
             onClick={handlePayClick}
-            disabled={!currentOp || currentOp.isEnabled === false || !canProceed || lookupBlocked}
+            aria-busy={reviewPending}
+            disabled={!currentOp || currentOp.isEnabled === false || !canProceed || reviewPending}
             className={`w-full sm:w-auto px-10 py-3.5 font-bold text-sm transition-colors flex items-center justify-center gap-2 ${
               currentOp?.isEnabled === false
                 ? 'bg-error-soft text-error  border border-rule cursor-not-allowed'
-                : !currentOp || !canProceed || lookupBlocked
+                : !currentOp || !canProceed || reviewPending
                   ? 'bg-ink text-muted border border-rule-strong cursor-not-allowed'
                 : ` active:scale-[0.99] ${currentTheme.ctaButtonClass}`
             }`}
@@ -759,6 +756,7 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
               </>
             )}
           </button>
+          <small className="recharge-review-notice text-muted">{say('Review verifies the ID with your DTH provider.', 'ரீசார்ஜைச் சரிபார்க்கும்போது உங்கள் DTH நிறுவனத்திடம் எண்ணை உறுதிப்படுத்துவோம்.')}</small>
           </div>
         </div>
         </>}

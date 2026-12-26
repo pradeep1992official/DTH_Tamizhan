@@ -3,13 +3,21 @@ import { registerYoupiRoutes } from '../youpi';
 import { rememberRechargeOrder, reconcileRechargePayment } from '../models/rechargeRecovery';
 import { forwardAsyncErrors } from '../asyncRoutes';
 import { Router } from 'express';
+import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
+import { getAppCheck } from 'firebase-admin/app-check';
+import firebaseConfig from '../../firebase-applet-config.json';
+import { documentKey } from '../persistence';
+import { lookupOperatorId } from '../../src/lib/dthLookup';
+import { sharedProviderLookup, LookupLimitError } from '../models/customerDthLookup';
+import { dthLookupConfigured } from '../models/dthLookup';
+import { classifyRechargeVerification, createRechargeVerificationProof, validRechargeVerificationProof } from '../models/rechargeVerification';
 import { z } from 'zod';
 import { createPaymentService, paymentMode, isTestPaymentEnvironment, PaymentError } from '../payments';
 import { planModel } from '../models/planModel';
 import { orderCreateLimiter } from '../middleware/rateLimiter';
 import { validateBody } from '../middleware/validation';
 import { calculatePayment } from '../payments';
-import { subscriberError } from '../../src/lib/subscriberValidation';
+import { subscriberError, normalizeSubscriberId } from '../../src/lib/subscriberValidation';
 import { randomUUID } from 'node:crypto';
 import { razorpayClient, verifyPaymentSignature } from '../razorpay';
 import { rechargeCustomer } from '../middleware/rechargeCustomer';
@@ -33,7 +41,7 @@ let sandboxPlans: Awaited<ReturnType<typeof planModel.getAll>> = [];
 let sandboxRewards = defaultRewardsSettings;
 const service = createPaymentService(() => sandboxPlans, paymentMode, Date.now, () => sandboxRewards);
 const sessionOwners = new Map<string, { uid: string; expiresAt: number }>();
-paymentsRouter.use(['/api/payments/youpi', '/api/create-order', '/api/verify-payment', '/api/payments/session', '/api/recharge/create'], rechargeCustomer);
+paymentsRouter.use(['/api/payments/youpi', '/api/recharge/check-subscriber', '/api/create-order', '/api/verify-payment', '/api/payments/session', '/api/recharge/create'], rechargeCustomer);
 const prepareSchema = z.object({
   idempotencyKey: z.string().uuid(),
   packId: z.string().min(1),
@@ -73,7 +81,43 @@ paymentsRouter.post('/api/recharge/create', orderCreateLimiter, validateBody(com
   return service.complete(req.body.sessionId, req.body.outcome);
 }));
 
-const orderSchema = prepareSchema.omit({ idempotencyKey: true }).strict();
+const checkSubscriberSchema = prepareSchema.pick({ operator: true, smartCardNumber: true }).extend({ consent: z.literal(true) }).strict();
+const verificationLimiter = rateLimit({ windowMs: 60_000, limit: 6, standardHeaders: true, legacyHeaders: false,
+  message: { success: false, code: 'UNAVAILABLE', error: 'Too many verification attempts. Please wait a minute.' } });
+paymentsRouter.post('/api/recharge/check-subscriber', verificationLimiter, validateBody(checkSubscriberSchema), async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const { operator, smartCardNumber } = req.body;
+  const subscriberId = normalizeSubscriberId(smartCardNumber);
+  const lookupOperator = lookupOperatorId(operator, subscriberId);
+  if (!lookupOperator || subscriberError(operator, smartCardNumber)) {
+    res.status(400).json({ success: false, code: 'NOT_FOUND' }); return;
+  }
+  // The explicit local simulator must not spend provider credits.
+  if (paymentMode() === 'sandbox') { res.json({ success: true, sandbox: true }); return; }
+  try {
+    const token = req.headers['x-firebase-appcheck'];
+    if (typeof token !== 'string' || (await getAppCheck().verifyToken(token)).appId !== firebaseConfig.appId) {
+      res.status(403).json({ success: false, code: 'UNAVAILABLE' }); return;
+    }
+    if (!dthLookupConfigured() || process.env.DTH_CUSTOMER_LOOKUP_ENABLED === 'false' || !process.env.RAZORPAY_KEY_SECRET) {
+      res.status(503).json({ success: false, code: 'UNAVAILABLE' }); return;
+    }
+    await checkOperator(operator);
+    // The existing global daily paid-attempt budget remains shared across all
+    // lookup flows. Guests also share a bounded daily IP scope, not a resettable cookie.
+    const uid = res.locals.customer.uid as string;
+    const scope = uid.startsWith('guest_') ? 'checkout-guest:' + documentKey(ipKeyGenerator(req.ip || 'unknown')) : uid;
+    const response = await sharedProviderLookup(scope, { operator: lookupOperator, subscriberId, mode: 'live', consent: true });
+    const outcome = classifyRechargeVerification(response, subscriberId);
+    if (outcome !== 'verified') {
+      res.status(outcome === 'not_found' ? 422 : 503).json({ success: false, code: outcome === 'not_found' ? 'NOT_FOUND' : 'UNAVAILABLE' }); return;
+    }
+    res.json({ success: true, proof: createRechargeVerificationProof(operator, subscriberId) });
+  } catch (error) {
+    res.status(error instanceof LookupLimitError ? 429 : 503).json({ success: false, code: 'UNAVAILABLE' });
+  }
+});
+const orderSchema = prepareSchema.omit({ idempotencyKey: true }).extend({ verificationProof: z.string().max(100).optional() }).strict();
 const signatureSchema = z.object({
   razorpay_order_id: z.string().regex(/^order_[a-zA-Z0-9]+$/),
   razorpay_payment_id: z.string().regex(/^pay_[a-zA-Z0-9]+$/),
@@ -96,10 +140,11 @@ paymentsRouter.post('/api/create-order', orderCreateLimiter, validateBody(orderS
     {
       const error = subscriberError(input.operator, input.smartCardNumber);
       if (error) throw new PaymentError(400, error);
+      if (!validRechargeVerificationProof(input.verificationProof, input.operator, input.smartCardNumber)) throw new PaymentError(422, 'Please go back and review your recharge to verify the customer ID.');
       await checkOperator(input.operator);
       const quote = calculatePayment(input, await currentQuotePlans(input.packId), await readRewardsSettings());
       amount = quote.amountPaise;
-      notes = { dth_operator: input.operator, dth_subscriber: input.smartCardNumber,
+      notes = { dth_operator: input.operator, dth_subscriber: normalizeSubscriberId(input.smartCardNumber),
         dth_face_value_paise: String(quote.originalPaise ?? quote.amountPaise), dth_discount_paise: String(quote.discountPaise ?? 0),
         dth_plan: quote.packName.slice(0, 256), dth_pack_id: input.packId.slice(0, 256),
         dth_validity: quote.validity.slice(0, 256), dth_app: 'dth-tamizhan' };

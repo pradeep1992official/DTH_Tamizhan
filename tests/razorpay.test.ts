@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import express from 'express';
 vi.mock('../server/models/rewards', async () => { const { defaultRewardsSettings } = await import('../src/lib/rewards'); return { readRewardsSettings: async () => defaultRewardsSettings }; });
 import { createHmac } from 'node:crypto';
+import { createRechargeVerificationProof } from '../server/models/rechargeVerification';
 import { paymentsRouter } from '../server/routes/payments';
 import { verifyPaymentSignature } from '../server/razorpay';
 
@@ -20,7 +21,8 @@ vi.mock('razorpay', () => ({ default: class {
 afterEach(() => { vi.unstubAllEnvs(); vi.clearAllMocks(); });
 
 async function request(path: string, body: unknown, authenticated = true) {
-  vi.stubEnv('RAZORPAY_KEY_ID', 'test-key'); vi.stubEnv('RAZORPAY_KEY_SECRET', 'test-secret');
+  vi.stubEnv('RECHARGE_ENABLED', 'true'); vi.stubEnv('RAZORPAY_KEY_ID', 'test-key'); vi.stubEnv('RAZORPAY_KEY_SECRET', 'test-secret');
+  if (path === '/api/create-order' && body && typeof body === 'object' && 'operator' in body && 'smartCardNumber' in body) body = { ...body, verificationProof: createRechargeVerificationProof(String(body.operator), String(body.smartCardNumber)) };
   const app = express(); app.use(express.json()); app.use(paymentsRouter);
   const server = app.listen(0, '127.0.0.1');
   await new Promise<void>(resolve => server.once('listening', resolve));
@@ -36,8 +38,8 @@ const notes = { dth_customer_uid: 'customer-1', dth_app: 'dth-tamizhan', dth_ope
 const signature = createHmac('sha256', 'test-secret').update('order_123|pay_123').digest('hex');
 const payment = { razorpay_order_id: 'order_123', razorpay_payment_id: 'pay_123', razorpay_signature: signature };
 describe('Razorpay checkout', () => {
-  it.each(['/api/create-order', '/api/verify-payment', '/api/payments/session', '/api/recharge/create'])('requires authentication for %s', async path => {
-    expect((await request(path, {}, false)).status).toBe(401);
+  it.each(['/api/create-order', '/api/verify-payment', '/api/payments/session', '/api/recharge/create'])('rejects an incomplete guest request for %s before contacting the provider', async path => {
+    expect((await request(path, {}, false)).status).toBe(400);
     expect(provider.create).not.toHaveBeenCalled(); expect(ledger.record).not.toHaveBeenCalled();
   });
   it('checks signatures and rejects malformed or forged values', () => {

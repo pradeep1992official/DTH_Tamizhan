@@ -35,7 +35,7 @@ afterAll(async () => { await new Promise<void>(resolve => server.close(() => res
 beforeEach(() => { vi.clearAllMocks(); vi.stubEnv('RECHARGE_ENABLED', 'false'); vi.stubEnv('RAZORPAY_RECHARGE_WEBHOOK_SECRET', 'fixture-secret'); vi.stubEnv('YOUPI_WEBHOOK_SECRET', 'fixture-secret'); f.ncRazorpay.mockResolvedValue(true); f.ncYoupi.mockResolvedValue(undefined); f.reconcile.mockResolvedValue({ order: { id: 'order_old', amount: 10000, currency: 'INR' }, payment: { id: 'pay_old', status: 'captured' } }); });
 it('fails closed when unset or malformed in every environment', () => { for (const value of [undefined, '', 'FALSE', '1', 'TRUE']) { if (value === undefined) delete process.env.RECHARGE_ENABLED; else vi.stubEnv('RECHARGE_ENABLED', value); expect(rechargeEnabled()).toBe(false); } vi.stubEnv('RECHARGE_ENABLED', 'true'); expect(rechargeEnabled()).toBe(true); });
 it('blocks every NEW recharge endpoint before auth, validation, plan reads or provider calls', async () => {
-  const paths = ['/api/create-order', '/api/payments/session', '/api/payments/youpi', '/api/payments/config', '/api/catalog', '/api/plans', '/api/operators', '/api/dth-lookup', '/api/dth-lookup/config', '/api/verify-subscriber', '/api/ai/recommend-plans', '/api/ai/recharge'];
+  const paths = ['/api/create-order', '/api/payments/session', '/api/payments/youpi', '/api/payments/config', '/api/catalog', '/api/plans', '/api/operators', '/api/dth-lookup', '/api/dth-lookup/config', '/api/recharge/check-subscriber', '/api/verify-subscriber', '/api/ai/recommend-plans', '/api/ai/recharge'];
   expect(new Set(paths)).toEqual(disabledRechargeEndpoints);
   for (const path of paths) for (const method of ['GET', 'POST']) {
     const response = await fetch(base + path, { method, ...(method === 'POST' ? { headers: { 'Content-Type': 'application/json' }, body: '{}' } : {}) });
@@ -46,7 +46,7 @@ it('blocks every NEW recharge endpoint before auth, validation, plan reads or pr
 });
 it('restores the original router behavior with exactly the one server switch', async () => {
   vi.stubEnv('RECHARGE_ENABLED', 'true'); expect((await fetch(base + '/api/operators')).status).toBe(200); expect(f.operators).toHaveBeenCalled(); expect((await fetch(base + '/api/catalog')).status).toBe(200);
-  const checkout = await fetch(base + '/api/create-order', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }); expect(checkout.status).toBe(401);
+  const checkout = await fetch(base + '/api/create-order', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }); expect(checkout.status).toBe(400);
   const page = await fetch(base + '/recharge', { redirect: 'manual' }); expect(page.status).toBe(200); expect(await page.text()).toContain('DTH Recharge');
 });
 it('exposes the effective boolean through config and HTML bootstrap, never a client enforcement claim', async () => {

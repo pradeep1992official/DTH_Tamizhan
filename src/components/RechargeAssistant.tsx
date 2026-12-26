@@ -281,7 +281,7 @@ export function RechargeAssistant({ currentLang, displayName, isAuthenticated, o
             price: reply.topUpAmount, validityDays: 0, category: 'addon', channelsCount: 0, hdChannelsCount: 0,
             description: 'Operator terms apply', tamilChannelsHighlight: [] }, reply.box, reply.operator);
         }}>{text('Pay', 'செலுத்தவும்')} {paymentPrice(reply.topUpAmount)}</button>
-        <p className="text-xs text-muted">{text('After payment is verified, an administrator will process your recharge.', 'கட்டணம் உறுதியான பிறகு நிர்வாகி ரீசார்ஜ் செய்வார்.')}</p>
+        <p className="text-xs text-muted">{text('Continuing verifies the customer ID with the DTH provider. After payment is verified, an administrator processes the recharge.', 'தொடரும்போது DTH நிறுவனத்திடம் எண்ணைச் சரிபார்ப்போம். கட்டணம் உறுதியான பிறகு நிர்வாகி ரீசார்ஜ் செய்வார்.')}</p>
       </div>}
       {reply?.state === 'preferences' && <div className="recharge-chat-choice-grid">{(!reply.intent?.quality ? ['HD', 'SD'] : ['1 month', '3 months', '6 months', '12 months']).map(choice => <button type="button" key={choice} className="recharge-chat-suggestion" disabled={busy || messages.length >= 12} onClick={() => {
         const next = [...messages, choice]; setMessages(next); void send(next);
@@ -309,7 +309,7 @@ export function RechargeAssistant({ currentLang, displayName, isAuthenticated, o
             hdChannelsCount: plan.hd_channel_count || 0, description: plan.description || '', tamilChannelsHighlight: plan.channel_list }, reply.box, reply.operator);
         }}>{rewardsReady ? `${text('Pay', 'செலுத்தவும்')} ${paymentPrice(selectedPayable)}` : text('Continue to checkout', 'கட்டணப் பக்கத்திற்குச் செல்லவும்')}</button>
         {(reply.plans?.length || 0) > 1 && <button type="button" className="ml-3 text-sm underline" onClick={() => setSelectedPlanId('')}>{text('Change pack', 'பேக்கை மாற்று')}</button>}
-        <p className="text-xs text-muted">{text('After payment is verified, an administrator will process your recharge.', 'கட்டணம் உறுதியான பிறகு நிர்வாகி ரீசார்ஜ் செய்வார்.')}</p>
+        <p className="text-xs text-muted">{text('Continuing verifies the customer ID with the DTH provider. After payment is verified, an administrator processes the recharge.', 'தொடரும்போது DTH நிறுவனத்திடம் எண்ணைச் சரிபார்ப்போம். கட்டணம் உறுதியான பிறகு நிர்வாகி ரீசார்ஜ் செய்வார்.')}</p>
       </div>}
       </div>}
       {!messages.length && <div className="recharge-chat-prompts" aria-label={text('Suggested prompts', 'பரிந்துரைக்கப்பட்ட கோரிக்கைகள்')}>

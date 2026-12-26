@@ -21,7 +21,7 @@ it('keeps a private guest identity across requests and isolates other browsers',
     const first = await fetch(url, { method: 'POST' });
     expect(first.status).toBe(200);
     const cookie = first.headers.get('set-cookie')!;
-    expect(cookie).toContain('HttpOnly'); expect(cookie).toContain('SameSite=Lax');
+    expect(cookie).toMatch(/^__session=dth_[a-f0-9]{64}/); expect(cookie).toContain('HttpOnly'); expect(cookie).toContain('SameSite=Lax');
     const guest = await first.json(); expect(guest.uid).toMatch(/^guest_[a-f0-9]{64}$/);
     expect(cookie).not.toContain(guest.uid);
     const repeat = await fetch(url, { method: 'POST', headers: { Cookie: cookie.split(';')[0] } });
@@ -63,5 +63,17 @@ it('accepts the public HTTPS storefront through a rewritten backend Host', async
     expect((await request('https://dthtamizhan.in', 'cross-site')).status).toBe(403);
     expect((await request('null')).status).toBe(403);
     expect((await request('https://untrusted.example')).status).toBe(403);
+  });
+});
+
+it('migrates a legacy guest cookie to the Firebase Hosting session without changing identity', async () => {
+  await withServer(async url => {
+    const token = 'a'.repeat(64);
+    const legacy = await fetch(url, { method: 'POST', headers: { Cookie: 'dth_recharge_guest=' + token } });
+    const cookie = legacy.headers.get('set-cookie')!;
+    expect(cookie).toContain('__session=dth_' + token);
+    const first = await legacy.json();
+    const next = await fetch(url, { method: 'POST', headers: { Cookie: cookie.split(';')[0] } });
+    expect(await next.json()).toEqual(first);
   });
 });

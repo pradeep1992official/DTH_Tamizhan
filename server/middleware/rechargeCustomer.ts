@@ -34,9 +34,14 @@ export const rechargeCustomer: RequestHandler = async (req, res, next) => {
     if (req.headers.authorization) {
       res.status(401).json({ error: 'Your session could not be verified. Please sign in again.' }); return;
     }
-    const existing = req.headers.cookie?.split(';').map(part => part.trim()).find(part => part.startsWith('dth_recharge_guest='))?.slice('dth_recharge_guest='.length);
+    const cookies = req.headers.cookie?.split(';').map(part => part.trim()) || [];
+    // Firebase Hosting forwards only its reserved __session cookie to Cloud Run.
+    // Keep the legacy token if present on direct deployments and migrate it.
+    const session = cookies.find(part => part.startsWith('__session=dth_'))?.slice('__session=dth_'.length);
+    const legacy = cookies.find(part => part.startsWith('dth_recharge_guest='))?.slice('dth_recharge_guest='.length);
+    const existing = session && /^[a-f0-9]{64}$/.test(session) ? session : legacy;
     const token = existing && /^[a-f0-9]{64}$/.test(existing) ? existing : randomBytes(32).toString('hex');
-    if (token !== existing) res.cookie('dth_recharge_guest', token, {
+    if (token !== session) res.cookie('__session', 'dth_' + token, {
       httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax',
       path: '/', maxAge: 30 * 24 * 60 * 60 * 1000,
     });

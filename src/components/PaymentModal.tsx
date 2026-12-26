@@ -23,6 +23,7 @@ interface PaymentModalProps {
   subscriber: SubscriberDetails | null;
   operator: DthOperator;
   smartCard: string;
+  verificationProof?: string;
   saveBox: boolean;
   onPaymentSuccess: (order: RechargeOrder) => void;
 }
@@ -41,7 +42,7 @@ export function PaymentInstrument({ method, mode, session, expired, seconds, cur
   </>;
 }
 
-export const PaymentModal: React.FC<PaymentModalProps> = ({ isOpen, onClose, plan, operator, smartCard, currentLang, user }) => {
+export const PaymentModal: React.FC<PaymentModalProps> = ({ isOpen, onClose, plan, operator, smartCard, currentLang, user, verificationProof }) => {
   const [mode, setMode] = useState<'sandbox' | 'production' | null>(null);
   const { modalRef } = useAccessibleModal({ isOpen: isOpen && mode !== 'production', onClose });
   const [session, setSession] = useState<CheckoutSession | null>(null);
@@ -132,7 +133,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({ isOpen, onClose, pla
   }
 
   if (!isOpen) return null;
-  if (mode === 'production') return <RazorpayCheckout key={`${packId}-${plan.price}-${operator.id}-${smartCard}`} onClose={onClose} plan={plan} operator={operator} smartCard={smartCard} currentLang={currentLang} user={user} />;
+  if (mode === 'production') return <RazorpayCheckout key={`${packId}-${plan.price}-${operator.id}-${smartCard}`} onClose={onClose} plan={plan} operator={operator} smartCard={smartCard} currentLang={currentLang} user={user} verificationProof={verificationProof} />;
   const seconds = session ? Math.max(0, Math.ceil((session.expiresAt - now) / 1000)) : 0;
   const expired = !!session && seconds === 0 && session.status === 'ready';
   const formatAmount = (paise: number) => formatPrice(paise / 100, currentLang);

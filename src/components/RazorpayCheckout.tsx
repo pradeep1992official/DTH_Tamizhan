@@ -43,10 +43,11 @@ async function post(url: string, body: unknown) {
   return data;
 }
 
-export function RazorpayCheckout({ onClose, plan, operator, smartCard, currentLang, user }: {
+export function RazorpayCheckout({ onClose, plan, operator, smartCard, currentLang, user, verificationProof }: {
   onClose: () => void; plan: (DthPlan | { name: string; price: number }) & { pack_type?: string; duration_months?: number }; operator: DthOperator;
   smartCard: string; currentLang: Language;
   user?: UserProfile | null;
+  verificationProof?: string;
 }) {
   const [busy, setBusy] = useState(false);
   const { settings: rewardsSettings } = useRewardsSettings();
@@ -85,7 +86,7 @@ export function RazorpayCheckout({ onClose, plan, operator, smartCard, currentLa
       await loadCheckout();
       const packId = (plan as DthPlan).id || 'custom';
       order.current ||= await post('/api/create-order', { packId, operator: operator.id, smartCardNumber: smartCard,
-        customerName: customerName.trim(), customerPhone: phone,
+        customerName: customerName.trim(), customerPhone: phone, verificationProof,
         ...(packId === 'custom' ? { customAmount: plan.price } : {}) });
       const quote = order.current!;
       let completed = false;

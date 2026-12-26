@@ -15,8 +15,8 @@ async function siteKey() {
     return config.appCheckSiteKey;
   })().catch(error => { configuration = undefined; throw error; });
 }
-export async function ticketAuthHeaders() {
-  const headers = await paymentAuthHeaders();
+export async function ticketAuthHeaders(allowGuest = false) {
+  const headers = await paymentAuthHeaders(allowGuest);
   const key = await siteKey();
   const app = getApps().find(app => app.name === '[DEFAULT]');
   if (!app) throw new Error('Please sign in again and retry.');
