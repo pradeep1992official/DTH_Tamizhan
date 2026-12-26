@@ -38,6 +38,7 @@ export interface PaymentReportItem {
   id: string;
   paymentMethod: string;
   amount: number;
+  amountRefunded?: number;
   status: string;
   operator: string;
   customerName: string;

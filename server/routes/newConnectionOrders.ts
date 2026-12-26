@@ -1,6 +1,6 @@
 import { canSignInToBook } from '../../src/lib/bookingSignIn';
 import { listConnections, connectionBrandOptions, adminConnection, changeConnectionStatus, recordConnectionCollection, requestConnectionCancellation, exportConnections, connectionCounters, validConnectionId } from '../models/newConnectionManagement';
-import { refundConnection } from '../models/newConnectionRefunds';
+import { checkConnectionRefund, refundConnection } from '../models/newConnectionRefunds';
 import { deliverConnectionNotifications } from '../models/newConnectionNotifications';
 import { Router } from 'express';
 import { z } from 'zod';
@@ -83,6 +83,12 @@ newConnectionOrdersRouter.get('/api/admin/new-connection/orders/:id', async (req
 for (const [action, handler] of [['status', changeConnectionStatus], ['collections', recordConnectionCollection], ['refunds', refundConnection]] as const) {
   newConnectionOrdersRouter.post('/api/admin/new-connection/orders/:id/' + action, async (req, res) => { try { res.json({ success: true, order: await handler(req.params.id, res.locals.adminUid, req.body) }); } catch (e) { failure(res, e); } });
 }
+newConnectionOrdersRouter.post('/api/admin/new-connection/orders/:id/check-refund', async (req, res) => {
+  try {
+    const { operationId } = z.object({ operationId: z.string().regex(/^[a-f0-9]{64}$/) }).strict().parse(req.body);
+    res.json({ success: true, order: await checkConnectionRefund(req.params.id, operationId) });
+  } catch (e) { failure(res, e); }
+});
 newConnectionOrdersRouter.post('/api/admin/new-connection/orders/:id/retry-notification', async (req, res) => {
   try { z.object({}).strict().parse(req.body); validConnectionId(req.params.id); await adminConnection(req.params.id); await deliverConnectionNotifications(req.params.id, true); res.json({ success: true }); } catch (e) { failure(res, e); }
 });

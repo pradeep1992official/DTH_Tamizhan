@@ -42,7 +42,7 @@ export const ordersController = {
     try {
       let page;
       try { page = parsePage(req.query); } catch { res.status(400).json({ success: false, error: 'Invalid orders page.' }); return; }
-      const { orders, nextCursor } = await paymentPage(page);
+      const { orders, nextCursor } = await paymentPage(page, undefined, false);
       res.setHeader('Cache-Control', 'no-store');
       res.json({ success: true, count: orders.length, orders, nextCursor });
     } catch { res.status(503).json({ success: false, error: 'Unable to load recorded recharge payments.', orders: [] }); }

@@ -1,4 +1,5 @@
 import type { CustomerRecord, RechargeOrder } from '../types';
+import { estimateCustomerRenewal } from './customerRenewal';
 
 // One row per recharged connection, using its latest successful order.
 export function customersFromSuccessfulRecharges(orders: RechargeOrder[]): CustomerRecord[] {
@@ -29,6 +30,7 @@ export function customersFromPaidRecharges(orders: RechargeOrder[]): CustomerRec
       existing.totalSpent! += order.amount;
       continue;
     }
+    const estimatedRenewal = estimateCustomerRenewal(order);
     customers.set(id, {
       id, customerName: order.customerName || 'Subscriber', registeredMobile: order.registeredMobile || '',
       operator: order.operator, operatorName: order.operatorName, smartCardNumber: order.smartCardNumber,
@@ -36,6 +38,7 @@ export function customersFromPaidRecharges(orders: RechargeOrder[]): CustomerRec
       testMode: order.testMode, latestRechargeStatus: order.rechargeStatus, customerUid: order.user_id,
       boxCount: boxesByAccount.get(JSON.stringify([order.user_id, Boolean(order.testMode)]))?.size || 1,
       lastRechargeAmount: order.amount, lastRechargeDate: order.updatedAt || order.createdAt,
+      ...(estimatedRenewal ? { nextRechargeDate: estimatedRenewal, nextRechargeDateSource: 'estimated' as const } : {}),
       totalRechargesCount: 1, totalSpent: order.amount,
     });
   }

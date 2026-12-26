@@ -2,7 +2,7 @@ import { getAdminFirestore } from '../middleware/auth';
 import { paymentProvider, providerEnabled } from '../newConnectionPaymentProviders';
 import { BookingError } from './newConnectionOrders';
 import { appendPrivateNote, claimConnectionReference, connectionHash, refundInput, validConnectionId } from './newConnectionManagement';
-import { withConnectionLedger, deriveConnectionLedger, moneyUnits, type NewConnectionOrder } from '../../src/lib/newConnectionOrders';
+import { withConnectionLedger, deriveConnectionLedger, moneyUnits, refundableConnectionPayments } from '../../src/lib/newConnectionOrders';
 import { queueConnectionNotification, deliverConnectionNotifications } from './newConnectionNotifications';
 
 export async function refundConnection(id: string, actor: string, input: unknown) {
@@ -14,14 +14,18 @@ export async function refundConnection(id: string, actor: string, input: unknown
     if (!snapshot.exists) throw new BookingError('BOOKING_NOT_FOUND', 404); const order = withConnectionLedger(snapshot.data()); const saved = previous.data();
     if (saved) {
       if (saved.fingerprint !== fingerprint) throw new BookingError('IDEMPOTENCY_CONFLICT');
-      return { order, gateway: saved.gateway as boolean, done: saved.status === 'completed' || saved.status === 'failed', refundId: saved.providerRefundId as string | undefined, leased: (saved.leaseUntil || 0) > Date.now() };
+      const done = saved.status === 'completed' || saved.status === 'failed';
+      const leased = (saved.leaseUntil || 0) > Date.now();
+      if (saved.gateway && !done && !leased) tx.set(opRef, { leaseUntil: Date.now() + 60000 }, { merge: true });
+      return { order, gateway: saved.gateway as boolean, done, refundId: saved.providerRefundId as string | undefined, leased };
     }
     const source = order.ledger.find(e => e.type === 'payment' && e.id === value.paymentEntryId); if (!source) throw new BookingError('PAYMENT_REQUIRED');
     if (source.method === 'wallet') throw new BookingError('Wallet rewards are returned automatically when the booking is cancelled.', 409);
-    const sourceRefunded = order.ledger.filter(e => e.type === 'refund' && e.paymentEntryId === source.id).reduce((n, e) => n + moneyUnits(e.amount), 0);
     const reserved = order.pendingRefunds.filter(r => r.status === 'initiated');
     if (order.ledger.length + reserved.length >= 500) throw new BookingError('LEDGER_LIMIT_REQUIRES_SUPPORT');
-    if (moneyUnits(value.amount) > moneyUnits(source.amount) - sourceRefunded - reserved.filter(r => r.paymentEntryId === source.id).reduce((n, r) => n + moneyUnits(r.amount), 0) || moneyUnits(value.amount) > moneyUnits(order.amountPaid) - reserved.reduce((n, r) => n + moneyUnits(r.amount), 0)) throw new BookingError('REFUND_EXCEEDS_PAID');
+    if (reserved.some(refund => refund.paymentEntryId === source.id && !refund.providerRefundId)) throw new BookingError('REFUND_ALREADY_IN_PROGRESS', 409);
+    const refundable = refundableConnectionPayments(order).find(entry => entry.payment.id === source.id);
+    if (!refundable || moneyUnits(value.amount) > refundable.refundablePaise) throw new BookingError('REFUND_EXCEEDS_PAID');
     const gateway = source.method === 'razorpay'; const provider = paymentProvider(order.provider);
     if (gateway && !providerEnabled('razorpay')) throw new BookingError('PROVIDER_DISABLED');
     if (gateway ? order.provider !== 'razorpay' || !provider.supportsRefund || value.method !== 'razorpay' : value.method === 'razorpay') throw new BookingError('INVALID_REFUND_METHOD', 400);
@@ -37,14 +41,15 @@ export async function refundConnection(id: string, actor: string, input: unknown
     if (!gateway) queueConnectionNotification(tx, updated, 'refund_recorded', operationId);
     return { order: updated, gateway, done: !gateway, leased: false, refundId: undefined as string | undefined };
   });
-  if (!claim.gateway || claim.done || claim.leased) { await deliverConnectionNotifications(id); return claim.order; }
+  if (claim.leased) throw new BookingError('REFUND_VERIFICATION_PENDING', 409);
+  if (!claim.gateway || claim.done) { await deliverConnectionNotifications(id); return claim.order; }
   try {
     // A stable provider key survives ambiguous network failures. Never generate another key automatically.
     const provider = paymentProvider('razorpay');
     const source = claim.order.ledger.find(e => e.id === value.paymentEntryId)!;
     const refund = claim.refundId ? await provider.getRefund!(claim.refundId) : await provider.createRefund!(claim.order, source.reference, value.amount, operationId);
     await reconcileConnectionRefund(refund.id); const snapshot = await db.doc(`newConnectionOrders/${id}`).get(); return withConnectionLedger(snapshot.data());
-  } catch { await opRef.set({ leaseUntil: 0 }, { merge: true }); throw new BookingError('REFUND_VERIFICATION_PENDING', 503); }
+  } catch { throw new BookingError('REFUND_VERIFICATION_PENDING', 503); }
 }
 export async function reconcileConnectionRefund(refundId: string): Promise<boolean> {
   const refund = await paymentProvider('razorpay').getRefund!(refundId);
@@ -70,4 +75,34 @@ export async function reconcileConnectionRefund(refundId: string): Promise<boole
     if (state === 'completed') queueConnectionNotification(tx, updated, 'refund_recorded', operationId);
   });
   await deliverConnectionNotifications(id); return true;
+}
+
+export async function checkConnectionRefund(id: string, operationId: string) {
+  validConnectionId(id);
+  const db = getAdminFirestore();
+  const ref = db.doc(`newConnectionOrders/${id}`);
+  const opRef = db.doc(`server_new_connection_operations/${operationId}`);
+  const claim = await db.runTransaction(async tx => {
+    const [snapshot, operation] = await Promise.all([tx.get(ref), tx.get(opRef)]);
+    if (!snapshot.exists) throw new BookingError('BOOKING_NOT_FOUND', 404);
+    const order = withConnectionLedger(snapshot.data());
+    const op = operation.data();
+    const refund = order.pendingRefunds.find(entry => entry.id === operationId);
+    if (!providerEnabled('razorpay') || !refund || !op?.gateway || op.orderId !== id || op.type !== 'refund') throw new BookingError('REFUND_REFERENCE_UNAVAILABLE', 409);
+    if (refund.status !== 'initiated') return null;
+    if ((op.leaseUntil || 0) > Date.now()) throw new BookingError('REFUND_VERIFICATION_PENDING', 409);
+    tx.set(opRef, { leaseUntil: Date.now() + 60000 }, { merge: true });
+    return { order, refund };
+  });
+  if (claim) {
+    try {
+      const { order, refund } = claim;
+      const provider = paymentProvider('razorpay');
+      const source = order.ledger.find(entry => entry.type === 'payment' && entry.method === 'razorpay' && entry.id === refund.paymentEntryId);
+      if (!source) throw new BookingError('REFUND_MISMATCH');
+      const refundId = refund.providerRefundId || (await provider.createRefund!(order, source.reference, refund.amount, operationId)).id;
+      if (!await reconcileConnectionRefund(refundId)) throw new BookingError('REFUND_MISMATCH');
+    } catch { throw new BookingError('REFUND_VERIFICATION_PENDING', 503); }
+  }
+  return withConnectionLedger((await ref.get()).data());
 }

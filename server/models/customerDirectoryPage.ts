@@ -27,28 +27,28 @@ export async function customerDirectoryPage(page: ReturnType<typeof parsePage>) 
   const result = await query.sort(field('createdAt').descending(), field('id').descending()).limit(page.limit + 1).execute();
   const rows = result.results.map(row => row.data() as PaymentLedgerEntry & { totalSpent: number; totalRechargesCount: number });
   const payments = rows.slice(0, page.limit);
-  const orders = await ordersForPayments(payments);
+  const orders = await ordersForPayments(payments, false);
   const customers = customersFromPaidRecharges(orders);
   const counts = new Map<string, number>();
-  const connectionDates = new Map<string, string>();
+  const connectionDates = new Map<string, { date: string; source: 'estimated' | 'operator' }>();
   await Promise.all(customers.map(async customer => {
-    if (!customer.customerUid || customer.customerUid === 'legacy-unassigned') return;
+    if (customer.testMode || !customer.customerUid || customer.customerUid === 'legacy-unassigned') return;
     const snapshot = await db.collection('dth_connections').where('user_id', '==', customer.customerUid).get();
     snapshot.docs.forEach(doc => {
       const connection = doc.data() as { operator?: string; smartCardNumber?: string; nextRechargeDate?: string; expiryDate?: string };
       if (connection.operator === customer.operator && connection.smartCardNumber === customer.smartCardNumber) {
         const date = connection.nextRechargeDate || connection.expiryDate;
-        if (date) connectionDates.set(`${customer.operator}:${customer.smartCardNumber}:${Boolean(customer.testMode)}`, date);
+        if (date && /^\d{4}-\d{2}-\d{2}$/.test(date)) connectionDates.set(`${customer.operator}:${customer.smartCardNumber}:${customer.customerUid}`, { date, source: connection.nextRechargeDate ? 'operator' : 'estimated' });
       }
     });
   }));
   for (const customer of customers) {
     const payment = payments.find(payment => payment.operator === customer.operator && payment.smartCardNumber === customer.smartCardNumber && payment.testMode === customer.testMode)!;
     customer.totalSpent = payment.totalSpent; customer.totalRechargesCount = payment.totalRechargesCount;
-    const lookupDate = connectionDates.get(`${customer.operator}:${customer.smartCardNumber}:${Boolean(customer.testMode)}`);
-    if (lookupDate) {
-      customer.nextRechargeDate = lookupDate;
-      customer.expiryDate = lookupDate;
+    const lookup = connectionDates.get(`${customer.operator}:${customer.smartCardNumber}:${customer.customerUid}`);
+    if (lookup && (lookup.source === 'operator' || !customer.nextRechargeDate)) {
+      customer.nextRechargeDate = lookup.date;
+      customer.nextRechargeDateSource = lookup.source;
     }
     const key = `${customer.customerUid}:${Boolean(customer.testMode)}`;
     if (!counts.has(key) && customer.customerUid && customer.customerUid !== 'legacy-unassigned') {

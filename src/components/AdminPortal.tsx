@@ -1,3 +1,4 @@
+import { AdminOverview } from './Admin/AdminOverview';
 import { adminNavigationGroups } from '../lib/adminNavigationGroups';
 import { clientRechargeEnabled } from '../lib/rechargeFeature';
 import { NewConnectionsTab } from './Admin/tabs/NewConnectionsTab';
@@ -50,6 +51,7 @@ interface AdminPortalProps {
   onUpdateUserRole?: (updated: UserProfile) => void;
   onBackToCustomerFlow?: () => void;
   initialTab?: AdminTabId;
+  initialSearch?: string;
   currentTheme: OperatorTheme;
   onPathChange?: (tab: AdminTabId) => void;
 }
@@ -62,6 +64,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
   onUpdateUserRole,
   onBackToCustomerFlow,
   initialTab = 'pending',
+  initialSearch = '',
   currentTheme,
   onPathChange,
 }) => {
@@ -229,6 +232,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
   const pendingCount = orders.filter((o) => o.rechargeStatus === 'pending' || o.rechargeStatus === 'processing').length;
 
   const NAV_ITEMS: { id: AdminTabId; label: string; icon: React.ReactNode; badge?: number }[] = [
+    { id: 'overview', label: 'Operations overview', icon: <BarChart3 className="w-4 h-4" /> },
     { id: 'new-connections', label: currentLang === 'ta' ? 'புதிய இணைப்புகள்' : 'New Connections', icon: <Layers className="w-4 h-4" /> },
     { id: 'catalog', label: currentLang === 'ta' ? 'பட்டியல்' : 'Connection Catalog', icon: <Layers className="w-4 h-4" /> },
     { id: 'tickets', label: 'Tickets', icon: <Ticket className="w-4 h-4" /> },
@@ -276,6 +280,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
           <span className="admin-authorized"><ShieldCheck className="w-3.5 h-3.5" />{t.authorizedBadge}</span>
         </div>
         <nav aria-label="Admin sections" className="admin-nav admin-nav-grouped">
+          <button type="button" aria-current={activeTab === 'overview' ? 'page' : undefined} className={`admin-nav-item ${activeTab === 'overview' ? 'is-active' : ''}`} onClick={() => handleTabChange('overview')}>Operations overview</button>
           {adminNavigationGroups.map(group => <details className="admin-nav-group" key={group.id} open={group.tabs.includes(activeTab)} data-active={group.tabs.includes(activeTab)}>
             <summary>{group.id === 'orders' ? <Ticket className="w-4 h-4" aria-hidden="true" /> : group.id === 'people' ? <Users className="w-4 h-4" aria-hidden="true" /> : group.id === 'catalog' ? <Layers className="w-4 h-4" aria-hidden="true" /> : <BarChart3 className="w-4 h-4" aria-hidden="true" />}<span>{currentLang === 'ta' ? group.ta : group.en}</span>{group.id === 'orders' && pendingCount > 0 && <span className="admin-count">{pendingCount}</span>}</summary>
             <div className="admin-nav-group-items">
@@ -305,7 +310,8 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
       <div className="admin-workspace">
         {!clientRechargeEnabled() && ['pending', 'recharges', 'packs', 'operators'].includes(activeTab) && <p role="status">{translations[currentLang].launchHistoryNotice}</p>}
         <div className="admin-workspace-heading"><h2>{NAV_ITEMS.find((item) => item.id === activeTab)?.label}</h2></div>
-        {activeTab === 'tickets' && <TicketsPanel key={user.uid} getAuthHeaders={getAuthHeaders} />}
+        {activeTab === 'overview' && <AdminOverview getAuthHeaders={getAuthHeaders} />}
+        {activeTab === 'tickets' && <TicketsPanel key={user.uid + initialSearch} initialSearch={initialSearch} getAuthHeaders={getAuthHeaders} />}
         {activeTab === 'rewards' && <RewardsPanel key={user.uid} getAuthHeaders={getAuthHeaders} />}
         {activeTab === 'technicians' && <TechniciansPanel key={user.uid} getAuthHeaders={getAuthHeaders} />}
         {activeTab === 'api-test' && <DthLookupTestPanel key={user.uid} getAuthHeaders={getAuthHeaders} />}

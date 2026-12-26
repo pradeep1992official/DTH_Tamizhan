@@ -19,6 +19,7 @@ export interface PaymentLedgerEntry {
   customerEmail?: string;
   rechargeFaceValue?: number;
   instantDiscount?: number;
+  amountRefunded?: number;
 }
 const ledgerFile = () => path.join(process.cwd(), 'data', 'razorpay_payments.json');
 let localWrites: Promise<void> = Promise.resolve();
@@ -57,6 +58,8 @@ export async function recordProviderPayment(payment: Payments.RazorpayPayment, o
     return {
       id: payment.id, orderId: payment.order_id || previous?.orderId || '', paymentMethod: payment.method || previous?.paymentMethod || 'unknown',
       amount: Number(payment.amount) / 100, currency: payment.currency,
+      amountRefunded: payment.status === 'refunded' ? Number(payment.amount) / 100 :
+        Math.max(previous?.amountRefunded || 0, Math.min(Number(payment.amount), Math.max(0, Number(payment.amount_refunded) || 0)) / 100),
       rechargeFaceValue: Number(notes.dth_face_value_paise || Math.round((previous?.rechargeFaceValue ?? Number(payment.amount) / 100) * 100)) / 100,
       instantDiscount: Number(notes.dth_discount_paise || Math.round((previous?.instantDiscount ?? 0) * 100)) / 100,
       status: payment.status === 'captured' ? 'paid' : payment.status === 'failed' ? 'failed' : payment.status === 'refunded' ? 'refunded' : 'initiated',
