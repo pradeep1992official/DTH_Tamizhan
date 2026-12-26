@@ -10,7 +10,7 @@ const fields = ['customer_id', 'name', 'registered_mobile', 'balance', 'monthly_
 const providerSchema = z.object({
   success: z.boolean(), status: z.string().optional(), charged: z.boolean().optional(),
   message_code: z.string().optional(), message: z.string().optional(), order_id: z.string().max(200).optional(),
-  data: z.object({ order_id: z.string().max(200).optional(), result: z.object({ ...Object.fromEntries(fields.map(field => [field, value])), dth_number: value, operator: value }).optional().nullable() }).nullable().optional(),
+  data: z.object({ order_id: z.string().max(200).optional(), result: z.object(Object.fromEntries([...fields, 'dth_number', 'operator'].map(field => [field, value]))).optional().nullable() }).nullable().optional(),
 });
 export function dthLookupProviders(): LookupProviderStatus[] {
   const configured = !!process.env.WAY2API_API_KEY?.trim();
