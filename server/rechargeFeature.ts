@@ -5,7 +5,7 @@ export function rechargeEnabled() { return process.env.RECHARGE_ENABLED === 'tru
 export const disabledRechargeEndpoints = new Set([
   '/api/create-order', '/api/payments/session', '/api/payments/youpi', '/api/payments/config',
   '/api/catalog', '/api/plans', '/api/operators', '/api/dth-lookup', '/api/dth-lookup/config',
-  '/api/verify-subscriber', '/api/ai/recommend-plans', '/api/ai/recharge',
+  '/api/recharge/check-subscriber', '/api/verify-subscriber', '/api/ai/recommend-plans', '/api/ai/recharge',
 ]);
 export const rechargeGuard: RequestHandler = (req, res, next) => {
   let path = req.path;

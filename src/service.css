@@ -1612,6 +1612,9 @@ html[lang="ta"] :is(.task-language,.tabular-nums) { unicode-bidi: isolate; }
     background: var(--color-paper, #fff9f0);
     box-shadow: 0 -4px 18px #29232314;
   }
+  .recharge-payment-actions.is-pinned :is(.recharge-review-feedback, .recharge-review-notice) { grid-column: 1 / -1; min-width: 0; overflow-wrap: anywhere; }
+  .has-customer-mobile-nav .recharge-page:has(.recharge-payment-actions.is-pinned) { padding-bottom: 110px; }
+  .has-customer-mobile-nav .recharge-page:has(.recharge-payment-actions.is-pinned .recharge-review-feedback) { padding-bottom: 170px; }
   .recharge-payment-actions.is-pinned .recharge-simple-amount-row { align-items: flex-start; flex-direction: column; gap: 0; }
   .recharge-payment-actions.is-pinned #total-payable { font-size: 20px; }
   .recharge-payment-actions.is-pinned .recharge-payment-full-label { display: none; }

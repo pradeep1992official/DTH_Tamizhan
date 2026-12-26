@@ -1,3 +1,4 @@
+import { verifyRechargeSubscriber } from './lib/rechargeVerification';
 const FaqPage = React.lazy(() => import('./components/FaqPage').then(module => ({ default: module.FaqPage })));
 const TechnicianJobs = React.lazy(() => import('./components/TechnicianJobs').then(module => ({ default: module.TechnicianJobs })));
 import { LaunchHome } from './components/NewConnection/LaunchHome';
@@ -228,6 +229,10 @@ export function MainApp() {
   const [activeSubscriber, setActiveSubscriber] = useState<SubscriberDetails | null>(null);
   const [activeOperator, setActiveOperator] = useState<DthOperator | null>(null);
   const [activeSmartCard, setActiveSmartCard] = useState<string>('');
+  const [activeVerificationProof, setActiveVerificationProof] = useState<string>();
+  const reviewRequest = useRef<AbortController | null>(null);
+  const reviewContext = useRef('');
+  reviewContext.current = JSON.stringify([location.key, user?.uid || 'guest']);
   const [activeSaveBox, setActiveSaveBox] = useState<boolean>(true);
 
   const [lastCompletedOrder, setLastCompletedOrder] = useState<RechargeOrder | null>(null);
@@ -340,12 +345,13 @@ export function MainApp() {
     } finally { signingOut.current = false; }
   };
 
-  const handleInitiatePayment = (
+  const handleInitiatePayment = async (
     plan: DthPlan | { name: string; price: number; validityDays: number; pack_type?: string; duration_months?: number },
     subscriber: SubscriberDetails | null,
     operator: DthOperator,
     smartCard: string,
-    saveBox: boolean
+    saveBox: boolean,
+    stillCurrent: () => boolean = () => true
   ) => {
     if (user && (!auth?.currentUser || auth.currentUser.uid !== user.uid)) {
       setIsAuthOpen(true);
@@ -357,6 +363,20 @@ export function MainApp() {
       } } });
       return;
     }
+    if (reviewRequest.current) throw new Error(currentLang === 'ta' ? 'சரிபார்ப்பு நடைபெறுகிறது. காத்திருக்கவும்.' : 'Verification is in progress. Please wait.');
+    const controller = new AbortController();
+    reviewRequest.current = controller;
+    const context = reviewContext.current;
+    const timeout = setTimeout(() => controller.abort(), 35_000);
+    let proof: string | undefined;
+    try { proof = await verifyRechargeSubscriber(operator.id, smartCard, operator.name, currentLang, controller.signal); }
+    catch (error) {
+      if (context !== reviewContext.current || !stillCurrent()) return;
+      if (controller.signal.aborted) throw new Error(currentLang === 'ta' ? 'சரிபார்க்க முடியவில்லை. மீண்டும் முயற்சிக்கவும்.' : 'Verification timed out. Please try again.');
+      throw error;
+    } finally { clearTimeout(timeout); if (reviewRequest.current === controller) reviewRequest.current = null; }
+    if (context !== reviewContext.current || !stillCurrent() || controller.signal.aborted) return;
+    setActiveVerificationProof(proof);
     setActivePaymentPlan(plan);
     setActiveSubscriber(subscriber);
     setActiveOperator(operator);
@@ -545,7 +565,7 @@ export function MainApp() {
         {sessionError && <p role="alert" className="border border-rule rounded-lg p-3 my-3 text-error">{sessionError}</p>}
         {recharge && showCustomerNavigation && <React.Suspense fallback={null}><RechargeAssistant key={user?.uid || 'guest'} currentLang={currentLang} displayName={user?.displayName}
           isAuthenticated={!!user} onOpenAuth={() => setIsAuthOpen(true)}
-          onCheckout={(plan, box, operator) => handleInitiatePayment(plan, null, operator, box.smartCardNumber, false)} /></React.Suspense>}
+          onCheckout={(plan, box, operator) => { setSessionError(''); void handleInitiatePayment(plan, null, operator, box.smartCardNumber, false).catch(error => setSessionError(error instanceof Error ? error.message : 'Account verification unavailable.')); }} /></React.Suspense>}
         <React.Suspense fallback={<section><h1>{pageMetadata(location.pathname, currentLang, recharge).title.split(' | ')[0]}</h1><p role="status">{translations[currentLang].loadingCatalog}</p></section>}>
         <Routes>
           <Route path="/faq" element={<FaqPage path={location.pathname} currentLang={currentLang} />} />
@@ -728,6 +748,7 @@ export function MainApp() {
           subscriber={activeSubscriber}
           operator={activeOperator}
           smartCard={activeSmartCard}
+          verificationProof={activeVerificationProof}
           saveBox={activeSaveBox}
           onPaymentSuccess={handlePaymentSuccess}
         />

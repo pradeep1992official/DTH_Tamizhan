@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import express from 'express';
 vi.mock('../server/models/rewards', async () => { const { defaultRewardsSettings } = await import('../src/lib/rewards'); return { readRewardsSettings: async () => defaultRewardsSettings }; });
 import { createHmac } from 'node:crypto';
+import { createRechargeVerificationProof } from '../server/models/rechargeVerification';
 import { paymentsRouter } from '../server/routes/payments';
 import { verifyPaymentSignature } from '../server/razorpay';
 
@@ -20,7 +21,8 @@ vi.mock('razorpay', () => ({ default: class {
 afterEach(() => { vi.unstubAllEnvs(); vi.clearAllMocks(); });
 
 async function request(path: string, body: unknown, authenticated = true) {
-  vi.stubEnv('RAZORPAY_KEY_ID', 'test-key'); vi.stubEnv('RAZORPAY_KEY_SECRET', 'test-secret');
+  vi.stubEnv('RECHARGE_ENABLED', 'true'); vi.stubEnv('RAZORPAY_KEY_ID', 'test-key'); vi.stubEnv('RAZORPAY_KEY_SECRET', 'test-secret');
+  if (path === '/api/create-order' && body && typeof body === 'object' && 'operator' in body && 'smartCardNumber' in body) body = { ...body, verificationProof: createRechargeVerificationProof(String(body.operator), String(body.smartCardNumber)) };
   const app = express(); app.use(express.json()); app.use(paymentsRouter);
   const server = app.listen(0, '127.0.0.1');
   await new Promise<void>(resolve => server.once('listening', resolve));
