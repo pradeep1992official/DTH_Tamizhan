@@ -1810,3 +1810,27 @@ html[lang="ta"] .home-welcome-hero .home-hero-heading h1{max-width:800px;font-si
 .connection-card .connection-actions{display:flex;align-items:center;gap:10px;margin-top:auto;padding-top:14px}
 .connection-card .connection-actions>button{min-height:44px}
 @media(max-width:360px){.connection-card .connection-detail-row{grid-template-columns:96px minmax(0,1fr);gap:8px}.connection-card .connection-expiry-row{column-gap:4px}}
+
+/* Homepage share is secondary to the service actions, with full-size mobile controls. */
+.home-referral-card { display:grid; gap:12px; width:calc(100% - 32px); max-width:52rem; box-sizing:border-box; margin:20px auto; padding:16px; border:1px solid var(--color-rule); border-radius:14px; background:var(--color-paper); color:var(--color-ink); }
+.home-referral-heading { display:flex; align-items:flex-start; gap:10px; min-width:0; }
+.home-referral-heading > svg { flex:none; color:var(--color-brand); margin-top:2px; }
+.home-referral-heading > div { min-width:0; overflow-wrap:anywhere; }
+.home-referral-heading h2 { font-size:18px; font-weight:750; line-height:1.35; color:var(--color-brand); }
+.home-referral-card p, .home-referral-manual, .home-referral-status { color:var(--color-muted); font-size:14px; line-height:1.55; overflow-wrap:anywhere; }
+.home-referral-actions { display:grid; grid-template-columns:minmax(0,1.25fr) minmax(0,1fr); gap:8px; }
+.home-referral-actions > *, .home-referral-signin, .home-referral-status button { min-width:0; min-height:44px; padding:9px 10px; border-radius:8px; font-size:15px; font-weight:650; line-height:1.4; text-align:center; overflow-wrap:anywhere; }
+.home-referral-actions > * { display:flex; align-items:center; justify-content:center; gap:6px; }
+.home-referral-actions svg { flex:none; }
+.home-referral-whatsapp { background:var(--color-success); color:var(--color-accent-ink); }
+.home-referral-copy, .home-referral-status button { color:var(--color-brand); border:1px solid var(--color-rule); }
+.home-referral-signin { justify-self:start; color:var(--color-brand); text-decoration:underline; }
+.home-referral-actions > :focus-visible, .home-referral-signin:focus-visible, .home-referral-status button:focus-visible { outline:2px solid var(--color-brand); outline-offset:3px; }
+.home-referral-manual { display:grid; gap:6px; }
+.home-referral-manual input { width:100%; min-width:0; padding:10px; border:1px solid var(--color-rule); border-radius:8px; color:var(--color-brand); }
+.home-referral-status button { margin-inline-start:8px; }
+@media(max-width:800px) {
+  .home-mobile { padding-bottom:0; }
+  .home-referral-card { max-width:34rem; margin:16px auto 64px; }
+}
+@media(max-width:520px) { .home-referral-actions { grid-template-columns:minmax(0,1fr); } }

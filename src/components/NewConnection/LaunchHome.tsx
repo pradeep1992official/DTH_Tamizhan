@@ -3,6 +3,8 @@ import React, { useEffect, useState } from 'react';
 import { clientRechargeEnabled } from '../../lib/rechargeFeature';
 import { auth } from '../../lib/firebase';
 import { paymentAuthHeaders } from '../../lib/paymentAuth';
+import { useRewardsSettings } from '../../lib/useRewards';
+import { referralCodePattern } from '../../lib/rewards';
 import { ticketApi } from '../../lib/ticketApi';
 import { loadPublicCatalog } from '../../lib/newConnectionPublicCatalog';
 import { subscribeCatalogRefresh } from '../../lib/catalogRefresh';
@@ -85,5 +87,37 @@ export function LaunchHome({ currentLang, user, isSignedIn = !!user, recharge = 
     })();
     return () => controller.abort();
   }, [user?.uid, recharge, isSignedIn]);
-  return <LaunchHomeContent currentLang={currentLang} catalog={catalog} user={user} isSignedIn={isSignedIn} recharge={recharge} connections={connections} onOpenAuth={onOpenAuth} onRechargeConnection={onRechargeConnection} openBooking={ownedUpdates?.booking} openService={ownedUpdates?.service} lastCompletedRecharge={lastRecharge?.user_id === user?.uid ? lastRecharge : null} />;
+  const { settings: rewardSettings, ready: rewardsReady, failed: rewardsFailed } = useRewardsSettings();
+  const referralUid = isSignedIn ? user?.uid : undefined;
+  const [referralResult, setReferralResult] = useState<{ uid: string; code?: string } | null>(null);
+  const [referralAttempt, setReferralAttempt] = useState(0);
+  const personalReferralEnabled = rewardsReady && rewardSettings.enabled;
+  useEffect(() => {
+    setReferralResult(null);
+    if (!referralUid || !personalReferralEnabled) return;
+    const controller = new AbortController();
+    void (async () => {
+      try {
+        const headers = await paymentAuthHeaders();
+        if (controller.signal.aborted || auth?.currentUser?.uid !== referralUid) return;
+        const response = await fetch('/api/referrals', { headers, cache: 'no-store', signal: controller.signal });
+        const result = await response.json();
+        if (!response.ok || !result.success || typeof result.code !== 'string' || !referralCodePattern.test(result.code)) throw new Error('Referral unavailable');
+        if (!controller.signal.aborted && auth?.currentUser?.uid === referralUid) setReferralResult({ uid: referralUid, code: result.code });
+      } catch {
+        if (!controller.signal.aborted && auth?.currentUser?.uid === referralUid) setReferralResult({ uid: referralUid });
+      }
+    })();
+    return () => controller.abort();
+  }, [referralUid, personalReferralEnabled, referralAttempt]);
+  const ownReferral = referralResult?.uid === referralUid ? referralResult : null;
+  const referral = {
+    rewardsEnabled: personalReferralEnabled,
+    code: ownReferral?.code,
+    pending: !!referralUid && ((!rewardsReady && !rewardsFailed) || (personalReferralEnabled && !ownReferral)),
+    unavailable: !!referralUid && (rewardsFailed || (personalReferralEnabled && !!ownReferral && !ownReferral.code)),
+    retry: personalReferralEnabled ? () => { setReferralResult(null); setReferralAttempt(value => value + 1); } : undefined,
+  };
+
+  return <LaunchHomeContent currentLang={currentLang} catalog={catalog} user={user} isSignedIn={isSignedIn} recharge={recharge} connections={connections} onOpenAuth={onOpenAuth} onRechargeConnection={onRechargeConnection} openBooking={ownedUpdates?.booking} openService={ownedUpdates?.service} lastCompletedRecharge={lastRecharge?.user_id === user?.uid ? lastRecharge : null} referral={referral} />;
 }
