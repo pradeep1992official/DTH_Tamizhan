@@ -18,7 +18,7 @@ const db = {
     }); f.tail = run.then(() => {}, () => {}); return run;
   },
   pipeline: () => { let collection = ''; let tests: any[] = []; let limit = Infinity; let sorts: any[] = [];
-    const q: any = { collection: (name: string) => { collection = name; return q; }, where: (test: any) => { tests.push(test); return q; }, sort: (...values: any[]) => { sorts = values; return q; }, limit: (n: number) => { limit = n; f.queryLimits.push(n); return q; }, execute: async () => ({ results: [...f.records].filter(([key]) => key.startsWith(collection + '/')).map(([, v]) => structuredClone(v)).filter(v => tests.every(t => t(v))).sort((a, b) => { for (const sort of sorts) { const result = sort(b).localeCompare(sort(a)); if (result) return result; } return 0; }).slice(0, limit).map(v => ({ data: () => v })) }) }; return q;
+    const q: any = { collection: (name: string) => { collection = name; return q; }, where: (test: any) => { tests.push(test); return q; }, sort: (...values: any[]) => { sorts = values; return q; }, limit: (n: number) => { limit = n; f.queryLimits.push(n); return q; }, execute: async () => ({ results: [...f.records].filter(([key]) => key.startsWith(collection + '/')).map(([key, v]) => ({ ...structuredClone(v), mockDocumentId: key.split('/').at(-1) })).filter(v => tests.every(t => t(v))).sort((a, b) => { for (const sort of sorts) { const result = sort(b).localeCompare(sort(a)); if (result) return result; } return 0; }).slice(0, limit).map(({ mockDocumentId, ...v }) => ({ id: mockDocumentId, data: () => v })) }) }; return q;
   },
 };
 vi.mock('@google-cloud/firestore/pipelines', () => {
@@ -32,8 +32,8 @@ vi.mock('../server/models/newConnectionCatalog', () => ({ readNewConnectionCatal
 vi.mock('../server/queries', () => ({ queryRecords: async (collection: string, filters: any[] = [], page?: any) => [...f.records].filter(([key]) => key.startsWith(collection + '/')).map(([, v]) => structuredClone(v)).filter(v => filters.every(test => { const value = test.field.split('.').reduce((x: any, k: string) => x?.[k], v); return test.op === 'eq' ? value === test.value : test.op === 'in' ? test.value.includes(value) : test.op === 'lte' ? value <= test.value : true; })).slice(0, page?.limit || 100) }));
 vi.mock('../server/newConnectionPaymentProviders', async original => { const actual = await original<typeof import('../server/newConnectionPaymentProviders')>(); return { ...actual, providerEnabled: () => f.enabled, paymentProvider: (id: string) => id === 'razorpay' ? { supportsRefund: true, createRefund: f.refund, getRefund: f.fetchRefund } : { supportsRefund: false } }; });
 import { newConnectionOrdersRouter } from '../server/routes/newConnectionOrders';
-import { recordConnectionCollection, changeConnectionStatus, requestConnectionCancellation, adminConnection, connectionCsv, listConnections } from '../server/models/newConnectionManagement';
-import { refundConnection, reconcileConnectionRefund } from '../server/models/newConnectionRefunds';
+import { recordConnectionCollection, changeConnectionStatus, requestConnectionCancellation, adminConnection, connectionCsv, listConnections, connectionBrandOptions } from '../server/models/newConnectionManagement';
+import { refundConnection, reconcileConnectionRefund, checkConnectionRefund } from '../server/models/newConnectionRefunds';
 import { connectionEmail, connectionNotificationErrorCode, deliverConnectionNotifications, processConnectionNotifications, queueConnectionNotification } from '../server/models/newConnectionNotifications';
 import { ownedBooking } from '../server/models/newConnectionOrders';
 
@@ -218,15 +218,31 @@ it('retains an ambiguous refund reservation and safely retries with exactly the 
   await expect(refundConnection(id, 'approved-admin', value)).rejects.toMatchObject({ code: 'REFUND_VERIFICATION_PENDING' }); expect((await ownedBooking('buyer', id)).amountRefunded).toBe(0);
   const operationId = f.refund.mock.calls[0][3]; const truth = { id: 'rfnd_recovered', payment_id: 'pay_test', amount: 100000, currency: 'INR', status: 'processed', notes: { purpose: 'new_connection', newConnectionOrderId: id, operationId } };
   f.refund.mockResolvedValue(truth); f.fetchRefund.mockResolvedValue(truth);
-  const result = await refundConnection(id, 'approved-admin', value); expect(result.paymentStatus).toBe('refunded'); expect(f.refund.mock.calls[1][3]).toBe(operationId); expect(result.ledger.filter(e => e.type === 'refund')).toHaveLength(1);
+  await expect(checkConnectionRefund(id, operationId)).rejects.toMatchObject({ code: 'REFUND_VERIFICATION_PENDING' });
+  await expect(refundConnection(id, 'approved-admin', refund(order, { amount: 1, method: 'razorpay' }))).rejects.toMatchObject({ code: 'REFUND_ALREADY_IN_PROGRESS' });
+  const now = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 61_000);
+  const result = await checkConnectionRefund(id, operationId).finally(() => now.mockRestore()); expect(result.paymentStatus).toBe('refunded'); expect(f.refund.mock.calls[1][3]).toBe(operationId); expect(result.ledger.filter(e => e.type === 'refund')).toHaveLength(1);
 });
 
-it('excludes cancelled bookings from payment review while retaining their payment records', async () => {
-  fixture(id, { provider: 'razorpay', amountDueNow: 100, paymentStatus: 'pending', status: 'received' });
-  fixture(otherId, { provider: 'razorpay', amountDueNow: 100, paymentStatus: 'pending', status: 'cancelled' });
-  expect((await listConnections({ awaiting: 'true' })).orders.map(order => order.id)).toEqual([id]);
-  expect((await listConnections({})).orders).toHaveLength(2);
-  expect(f.records.get(`newConnectionOrders/${otherId}`).paymentStatus).toBe('pending');
+it('reviews only observed or authorized payments, excluding unpaid and cancelled bookings', async () => {
+  const cancelledId = 'nc_' + 'c'.repeat(48);
+  const authorizedId = 'nc_' + 'd'.repeat(48);
+  fixture(id, { provider: 'razorpay', amountDueNow: 100, paymentStatus: 'pending', providerOrderId: 'order_created', status: 'received' });
+  fixture(otherId, { provider: 'youpi', amountDueNow: 100, paymentStatus: 'awaiting_admin_confirmation', status: 'received' });
+  fixture(cancelledId, { provider: 'youpi', amountDueNow: 100, paymentStatus: 'awaiting_admin_confirmation', status: 'cancelled' });
+  fixture(authorizedId, { provider: 'razorpay', amountDueNow: 100, paymentStatus: 'pending', providerRaw: { status: 'authorized' } });
+  expect((await listConnections({ awaiting: 'true' })).orders.map(order => order.id).sort()).toEqual([otherId, authorizedId]);
+  expect((await listConnections({})).orders).toHaveLength(4);
+});
+
+it('uses document IDs for brand filters even when older records lack a stored id', async () => {
+  f.records.set('dthBrands/airtel', { name: 'Airtel' });
+  f.records.set('dthBrands/d2h', { name: 'D2H', id: 'undefined' });
+  const expected = [{ id: 'airtel', name: 'Airtel' }, { id: 'd2h', name: 'D2H' }];
+  expect((await connectionBrandOptions()).brands).toEqual(expected);
+  fixture(id, { brandId: 'airtel' });
+  expect((await listConnections({ brandId: 'airtel' })).orders.map(order => order.id)).toEqual([id]);
+  expect((await connectionBrandOptions()).brands).toEqual(expected);
 });
 
 it('saves provider references for the owner without changing payment or booking status', async () => {

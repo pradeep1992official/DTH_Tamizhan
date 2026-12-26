@@ -1,3 +1,4 @@
+import { customerRenewalDate, customerRenewalStatus } from '../../../lib/customerRenewal';
 import { AdminRefreshButton } from '../AdminRefreshButton';
 import React, { useRef, useState } from 'react';
 import { Search, Phone, RefreshCw, Eye } from '../../../lib/icons';
@@ -55,6 +56,7 @@ export const CustomersTab: React.FC<CustomersTabProps> = ({
   };
   const [searchParams, setSearchParams] = useSearchParams();
   const customerId = searchParams.get('customer');
+  const renewalFilter = searchParams.get('renewal') || 'all';
   const [custOpFilter, setCustOpFilter] = useState<string>('all');
   type CustomerSortKey = 'customerName' | 'operator' | 'smartCardNumber' | 'activePackName' | 'nextRechargeDate';
   const [sort, setSort] = useState<{ key: CustomerSortKey; direction: 'asc' | 'desc' }>({ key: 'customerName', direction: 'asc' });
@@ -66,13 +68,21 @@ export const CustomersTab: React.FC<CustomersTabProps> = ({
       c.smartCardNumber.includes(custSearch) ||
       c.registeredMobile.includes(custSearch);
     const matchOp = custOpFilter === 'all' || isSameDthOperatorGroup(c.operator, custOpFilter as DthOperatorId);
-    return matchSearch && matchOp && !removedIds.has(c.id);
+    return matchSearch && matchOp && !removedIds.has(c.id) && (renewalFilter === 'all' || customerRenewalStatus(c) === renewalFilter);
   }).sort((a, b) => {
     const key = sort.key;
-    const value = (c: CustomerRecord) => key === 'operator' ? operatorNames[c.operator] || c.operator : String(c[key] ?? '');
+    const value = (c: CustomerRecord) => key === 'operator' ? operatorNames[c.operator] || c.operator : key === 'nextRechargeDate' ? customerRenewalDate(c) : String(c[key] ?? '');
     const comparison = value(a).localeCompare(value(b), undefined, { numeric: true, sensitivity: 'base' });
     return sort.direction === 'asc' ? comparison : -comparison;
   });
+
+  function renewalLabel(customer: CustomerRecord) {
+    const date = customerRenewalDate(customer);
+    if (!date) return 'Not available';
+    const formatted = new Date(`${date}T00:00:00+05:30`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
+    const source = customer.nextRechargeDateSource;
+    return `${formatted}${source === 'estimated' ? ' · Estimated' : source === 'operator' ? ' · Operator confirmed' : ''}`;
+  }
 
   if (customerId) return <CustomerDetailsPage customerId={customerId} getAuthHeaders={getAuthHeaders} currentLang={currentLang} onBack={() => { const next = new URLSearchParams(searchParams); next.delete('customer'); setSearchParams(next); }} />;
 
@@ -107,6 +117,11 @@ export const CustomersTab: React.FC<CustomersTabProps> = ({
             <option value="airtel_dth">Airtel DTH</option>
             <option value="dish_tv">Dish TV</option><option value="d2h">D2H</option>
           </select>
+          <label className="text-sm">Renewal <select className="min-h-11 rounded-xl border border-rule px-2" value={renewalFilter} onChange={event => {
+            const next = new URLSearchParams(searchParams);
+            if (event.target.value === 'all') next.delete('renewal'); else next.set('renewal', event.target.value);
+            setSearchParams(next);
+          }}><option value="all">All dates</option><option value="upcoming">Upcoming (30 days)</option><option value="overdue">Overdue</option></select></label>
         </div>
 
         <div className="flex items-center gap-2">
@@ -171,9 +186,7 @@ export const CustomersTab: React.FC<CustomersTabProps> = ({
                         {cust.operatorName} · {cust.smartCardNumber}
                       </div>
                       <div className="md:hidden text-xs text-muted mt-1">{cust.activePackName}{cust.latestRechargeStatus !== 'completed' && ` · ${cust.latestRechargeStatus === 'failed' ? 'Failed' : 'Pending'}`}</div>
-                      {(cust.nextRechargeDate || cust.expiryDate) && <div className="md:hidden text-xs text-muted mt-1">
-                        Next recharge: {new Date(`${cust.nextRechargeDate || cust.expiryDate}T00:00:00+05:30`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' })}
-                      </div>}
+                      {customerRenewalDate(cust) && <div className="md:hidden text-xs text-muted mt-1">Next recharge: {renewalLabel(cust)}</div>}
                     </td>
                     <td data-label="Operator" className="hidden md:table-cell p-3.5"><span className="compact-plan-pill compact-plan-operator" data-operator={cust.operator}>{operatorNames[cust.operator] || cust.operatorName}</span></td>
                     <td data-label="Subscriber ID" className="p-3.5 font-mono font-bold text-xs">{cust.smartCardNumber}</td>
@@ -183,9 +196,7 @@ export const CustomersTab: React.FC<CustomersTabProps> = ({
 
                     </td>
                     <td data-label="Next recharge date" className="hidden md:table-cell p-3.5">
-                      <div className="font-medium text-ink">{cust.nextRechargeDate
-                        ? new Date(`${cust.nextRechargeDate}T00:00:00+05:30`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' })
-                        : 'Not available'}</div>
+                      <div className="font-medium text-ink">{renewalLabel(cust)}</div>
                     </td>
                     <td data-label="Actions" className="customer-actions-cell p-3.5"><div className="flex flex-wrap gap-2"><button type="button" className="history-view-action inline-flex items-center gap-2 rounded-lg px-3 py-2 border border-rule" aria-label={`View details for ${cust.customerName}, ${cust.smartCardNumber}`} onClick={() => { const next = new URLSearchParams(searchParams); next.set('customer', cust.id); setSearchParams(next); }}><Eye size={16} />View</button><button type="button" className="rounded-lg border border-red-300 px-3 py-2 text-red-700 hover:bg-red-50" aria-label={`Delete customer ${cust.customerName}, ${cust.smartCardNumber}`} onClick={() => { setDeleteError(''); setDeleteTarget(cust); }}>Delete</button></div></td>
                   </tr>

@@ -1,5 +1,10 @@
 import { planModel } from '../models/planModel';
 import { rechargeReport } from '../../src/lib/rechargeReport';
+import { inAdminDateRange, recordedPaymentTotals } from '../../src/lib/adminTable';
+import { adminBookingReport } from '../models/adminBookingReport';
+import { adminOverviewCounts } from '../models/adminOverview';
+import { adminDirectoryCoverage } from '../models/adminDirectoryCoverage';
+import { z } from 'zod';
 import { readReportOrders } from '../models/reportReads';
 import { readLookupCustomers, saveLookupCustomer, readOperators, saveOperator, readAdminRequests, saveAdminRequest } from '../models/sharedStore';
 import { usesFirestore } from '../persistence';
@@ -61,7 +66,7 @@ export const adminController = {
       const ledger = usesFirestore() ? await queryRecords<Awaited<ReturnType<typeof readPaymentLedger>>[number]>('server_payments', [
         { field: 'operator', op: 'eq', value: parts[1] }, { field: 'smartCardNumber', op: 'eq', value: parts[2] }, { field: 'testMode', op: 'eq', value: Boolean(parts[3]) },
       ]) : await readPaymentLedger();
-      const details = customerDetails(id, await ordersForPayments(ledger), ledger);
+      const details = customerDetails(id, await ordersForPayments(ledger, false), ledger);
       if (!details || !(await visibleCustomers([details.customer])).length) { res.status(404).json({ success: false, error: 'Customer not found.' }); return; }
       if (usesFirestore() && details.customer.customerUid) {
         const snapshot = await getAdminFirestore().collection('dth_connections').where('user_id', '==', details.customer.customerUid).get();
@@ -203,13 +208,29 @@ export const adminController = {
     res.json({ success: true, count: (await readLookupCustomers()).length });
   },
 
+  async overview(req: Request, res: Response): Promise<void> {
+    res.setHeader('Cache-Control', 'no-store');
+    const auth = await isCallerAdminAuthorized(req, APPROVED_ADMIN_EMAILS);
+    if (!auth.authorized) return forbidden(res);
+    res.json({ success: true, counts: await adminOverviewCounts() });
+  },
+
   async reports(req: Request, res: Response): Promise<void> {
     const auth = await isCallerAdminAuthorized(req, APPROVED_ADMIN_EMAILS);
     if (!auth.authorized) return forbidden(res);
+    const dates = z.object({ from: z.iso.date().default(''), to: z.iso.date().default('') }).strict().safeParse(req.query);
+    if (!dates.success || (dates.data.from && dates.data.to && dates.data.from > dates.data.to)) {
+      res.status(400).json({ success: false, error: 'Choose a valid report date range.' }); return;
+    }
     try {
-    const orders = await readReportOrders();
-    res.json({ success: true, summary: rechargeReport(orders),
-      orders: orders.filter(order => !order.testMode).slice(0, 50) });
+      const { from, to } = dates.data;
+      const [allOrders, bookings, ledger] = await Promise.all([readReportOrders(), adminBookingReport(from, to).catch(() => null), readPaymentLedger()]);
+      const orders = allOrders.filter(order => inAdminDateRange(order.createdAt, from, to));
+      const payments = ledger.filter(payment => inAdminDateRange(payment.createdAt, from, to));
+      const finance = { live: recordedPaymentTotals(payments.filter(payment => !payment.testMode)), test: recordedPaymentTotals(payments.filter(payment => payment.testMode)) };
+      const directory = await adminDirectoryCoverage(orders, ledger).catch(() => null);
+      res.json({ success: true, summary: { ...rechargeReport(orders), bookings, finance, directory },
+        orders: orders.filter(order => !order.testMode).slice(0, 50) });
     } catch { res.status(503).json({ success: false, error: 'Unable to load reports from recorded payments.' }); }
   },
 
@@ -219,7 +240,7 @@ export const adminController = {
     try {
       let page;
       try { page = parsePage(req.query); } catch { res.status(400).json({ success: false, error: 'Invalid payments page.' }); return; }
-      const { payments: ledger, orders: savedOrders, nextCursor } = await paymentPage(page);
+      const { payments: ledger, orders: savedOrders, nextCursor } = await paymentPage(page, undefined, false);
       const resolvedLedger = ledger.map(entry => {
         const saved = savedOrders.find(order => order.orderId === entry.orderId || order.paymentId === entry.id);
         return { ...entry, customerName: missingCustomerName(entry.customerName) && saved?.customerName ? saved.customerName : entry.customerName,

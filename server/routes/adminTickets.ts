@@ -1,10 +1,10 @@
+import { ticketQueueFilters, operatorEscalationFilters } from '../models/adminQueueFilters';
 import { Router } from 'express';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { verifyAuthToken, isCallerAdminAuthorized, getAdminFirestore } from '../middleware/auth';
 import { queryRecords, type Filter } from '../queries';
 import { parsePage } from '../models/paymentPages';
-import { analyticsBounds } from '../models/adminAnalytics';
 import { updateAdminTicket } from '../models/ticketAdmin';
 import { replySchema } from './tickets';
 import { stripTicketHtml, type Ticket } from '../../src/lib/tickets';
@@ -40,7 +40,7 @@ adminTicketsRouter.get('/api/admin/tickets/service-records/:id/technicians', adm
 adminTicketsRouter.get('/api/admin/tickets/service-records', adminLimiter, async (req, res) => {
   try {
     const page = parsePage(req.query as Record<string, unknown>);
-    const records = await queryRecords<ServiceRequestRecord>('server_service_requests', req.query.queue === 'operator' ? [{ field: 'status', op: 'eq', value: 'operator_pending' }] : [], { ...page, limit: page.limit + 1 });
+    const records = await queryRecords<ServiceRequestRecord>('server_service_requests', req.query.queue === 'operator' ? operatorEscalationFilters : [], { ...page, limit: page.limit + 1 });
     const rows = records.slice(0, page.limit); const last = rows.at(-1);
     const enriched = await Promise.all(rows.map(async record => ({ ...record, acceptedTechnician: await acceptedTechnicianDetails(record) })));
     res.json({ success: true, records: enriched, nextCursor: records.length > page.limit && last ? Buffer.from(JSON.stringify({ time: last.createdAt, id: last.id })).toString('base64url') : null });
@@ -107,15 +107,16 @@ adminTicketsRouter.post('/api/admin/tickets/:id/upgrade', async (req, res) => {
     res.json({ success: true, ticket }); // Never mark paid or charge on an administrator's assertion.
   } catch { res.status(409).json({ success: false, error: 'Upgrade requires an open ticket and valid subscriber details.' }); }
 });
-const listSchema = z.object({ type: z.enum(['support', 'service_request']), status: z.string().max(30).optional(), brand: z.string().max(50).optional(), from: z.string().optional(), to: z.string().optional(), searchBy: z.enum(['ticketNo', 'phone', 'subscriberId']).optional(), search: z.string().trim().max(128).optional(), cursor: z.string().optional(), limit: z.string().optional() }).strict();
+const listSchema = z.object({ type: z.enum(['support', 'service_request']), status: z.string().max(30).optional(), queue: z.enum(['open', 'overdue', 'refunding']).optional(), brand: z.string().max(50).optional(), from: z.iso.date().optional(), to: z.iso.date().optional(), searchBy: z.enum(['ticketNo', 'phone', 'subscriberId']).optional(), search: z.string().trim().max(128).optional(), cursor: z.string().optional(), limit: z.string().optional() }).strict();
 adminTicketsRouter.get('/api/admin/tickets', async (req, res) => {
   try {
     const value = listSchema.parse(req.query); const page = parsePage({ limit: value.limit || '25', cursor: value.cursor });
-    const filters: Filter[] = [{ field: 'type', op: value.type === 'support' ? 'in' : 'eq', value: value.type === 'support' ? ['support', 'dth_service'] : value.type }];
-    if (value.status) filters.push({ field: 'status', op: 'eq', value: value.status });
+    const filters = ticketQueueFilters(value);
     if (value.brand) filters.push({ field: 'brand', op: 'eq', value: value.brand });
     if (value.search && value.searchBy) filters.push({ field: value.searchBy, op: 'eq', value: value.search });
-    if (value.from || value.to) { const range = analyticsBounds({ from: value.from || null, to: value.to! }); if (range.after) filters.push({ field: 'createdAt', op: 'gt', value: range.after }); filters.push({ field: 'createdAt', op: 'lte', value: range.through }); }
+    if (value.from && value.to && value.from > value.to) throw new Error('Invalid date range.');
+    if (value.from) filters.push({ field: 'createdAt', op: 'gt', value: new Date(Date.parse(value.from + 'T00:00:00+05:30') - 1).toISOString() });
+    if (value.to) filters.push({ field: 'createdAt', op: 'lte', value: new Date(Date.parse(value.to + 'T00:00:00+05:30') + 86_399_999).toISOString() });
     const rows = await queryRecords<Ticket>('tickets', filters, { ...page, limit: page.limit + 1 }); const tickets = rows.slice(0, page.limit); const last = tickets.at(-1);
     res.json({ success: true, tickets, nextCursor: rows.length > page.limit && last ? Buffer.from(JSON.stringify({ time: last.createdAt, id: last.id })).toString('base64url') : null });
   } catch { res.status(400).json({ success: false, error: 'Tickets could not be loaded. Check the filters and retry.' }); }
@@ -131,7 +132,7 @@ adminTicketsRouter.get('/api/admin/tickets/:id', async (req, res) => {
     if (!snapshot.exists) { res.sendStatus(404); return; }
     const privateSnapshot = await db.collection('server_ticket_private').doc(req.params.id).get();
     const messages = await queryRecords(`tickets/${req.params.id}/messages`, [], { limit: 100 });
-    res.json({ success: true, ticket: { ...snapshot.data(), adminNotes: privateSnapshot.data()?.adminNotes || '' }, messages: messages.reverse(), refundNeedsAttention: privateSnapshot.data()?.refundNeedsAttention === true });
+    res.json({ success: true, ticket: { ...snapshot.data(), adminNotes: privateSnapshot.data()?.adminNotes || '' }, messages: messages.reverse(), refundNeedsAttention: privateSnapshot.data()?.refundNeedsAttention === true, refundProviderStatus: privateSnapshot.data()?.refundProviderStatus || null });
   } catch { res.status(503).json({ success: false, error: 'Ticket details could not be loaded.' }); }
 });
 adminTicketsRouter.post('/api/admin/tickets/:id', async (req, res) => {

@@ -31,7 +31,7 @@ export async function applyServiceRefund(ticketId: string, refund: Refunds.Razor
   });
 }
 export async function refundServiceRequest(ticketId: string, reason: string, by: string, automatic = false, now = Date.now()) {
-  const client = servicePaymentConfig(); const db = getAdminFirestore(); const ref = db.collection('tickets').doc(ticketId); const privateRef = db.collection('server_ticket_private').doc(ticketId);
+  const db = getAdminFirestore(); const ref = db.collection('tickets').doc(ticketId); const privateRef = db.collection('server_ticket_private').doc(ticketId);
   const claimed = await db.runTransaction(async tx => {
     const [snapshot, internalSnapshot] = await Promise.all([tx.get(ref), tx.get(privateRef)]); const ticket = ticketSchema.parse(snapshot.data()); const internal = internalSnapshot.data() || {};
     if (ticket.status === 'auto_refunded') return null;
@@ -46,13 +46,20 @@ export async function refundServiceRequest(ticketId: string, reason: string, by:
   });
   if (!claimed) return;
   try {
+    const client = servicePaymentConfig();
     const ticket = claimed.ticket; let refund: Refunds.RazorpayRefund | undefined;
+    if (ticket.payment.testMode !== undefined && ticket.payment.testMode !== (process.env.RAZORPAY_KEY_ID?.startsWith('rzp_test_') === true)) {
+      throw new Error('Payment mode does not match the configured gateway.');
+    }
     if (ticket.payment.refundId) refund = await client.refunds.fetch(ticket.payment.refundId);
     else {
       // Reconcile first, including dashboard refunds and a response lost after creation.
       const refunds = await client.payments.fetchMultipleRefund(ticket.payment.paymentId!, { count: 100 });
-      refund = refunds.items.find(item => Number(item.amount) === 5000 && item.payment_id === ticket.payment.paymentId && ['pending', 'processed'].includes(item.status));
+      const matching = refunds.items.filter(item => item.payment_id === ticket.payment.paymentId);
+      const full = matching.filter(item => Number(item.amount) === 5000 && item.currency === 'INR');
+      refund = full.find(item => ['pending', 'processed'].includes(item.status)) || full.find(item => item.status === 'failed');
       if (!refund) {
+        if (matching.length || refunds.items.length >= 100) throw new Error('Existing refund requires review.');
         // The installed SDK filters out X-Refund-Idempotency; native fetch preserves
         // Razorpay's documented refund idempotency header without a second library.
         refund = await createIdempotentRazorpayRefund(ticket.payment.paymentId!, documentKey('service-refund:' + ticket.id + ':' + ticket.payment.paymentId), { amount: 5000, speed: 'normal', receipt: ticket.ticketNo!, notes: { ticketId: ticket.id, ticketNo: ticket.ticketNo!, reason: claimed.reason } }) as Refunds.RazorpayRefund;
@@ -61,7 +68,7 @@ export async function refundServiceRequest(ticketId: string, reason: string, by:
     await applyServiceRefund(ticketId, refund);
   } catch {
     await db.runTransaction(async tx => { const snapshot = await tx.get(privateRef); const internal = snapshot.data() || {};
-      tx.set(privateRef, { refundLeaseUntil: 0, refundNeedsAttention: (internal.refundAttempts || 0) >= 3 }, { merge: true });
+      tx.set(privateRef, { refundLeaseUntil: 0, refundNeedsAttention: internal.refundNeedsAttention === true || (internal.refundAttempts || 0) >= 3 }, { merge: true });
     });
     throw new Error('Refund is unconfirmed. It will be checked again; do not initiate another refund.');
   }

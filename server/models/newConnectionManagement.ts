@@ -107,15 +107,19 @@ export async function requestConnectionCancellation(uid: string, id: string, inp
     tx.set(ref, updated); tx.set(fence, { updatedAt: at }); return updated;
   });
 }
-export const connectionListSchema = z.object({ status: bookingStatusSchema.optional(), paymentStatus: paymentStatusSchema.optional(), provider: z.enum(paymentProviders).optional(), brandId: z.string().max(128).optional(), district: z.enum(TN_DISTRICTS).optional(), from: z.iso.date().optional(), to: z.iso.date().optional(), search: z.string().trim().max(100).optional(), cancellation: z.enum(['true']).optional(), awaiting: z.enum(['true']).optional(), cursor: z.string().max(500).optional() }).strict();
+export const connectionListSchema = z.object({ status: bookingStatusSchema.optional(), paymentStatus: paymentStatusSchema.optional(), provider: z.enum(paymentProviders).optional(), brandId: z.string().max(128).optional(), district: z.enum(TN_DISTRICTS).optional(), from: z.iso.date().optional(), to: z.iso.date().optional(), search: z.string().trim().max(100).optional(), stage: z.literal('scheduling').optional(), cancellation: z.enum(['true']).optional(), awaiting: z.enum(['true']).optional(), cursor: z.string().max(500).optional() }).strict();
 export type ConnectionListInput = z.infer<typeof connectionListSchema>;
 export async function connectionBrandOptions() {
   const result = await getAdminFirestore().pipeline().collection('dthBrands').limit(201).execute();
-  const brands = result.results.slice(0, 200).map(r => ({ id: String(r.data().id), name: String(r.data().name) })).sort((a, b) => a.name.localeCompare(b.name));
+  const brands = result.results.slice(0, 200).flatMap(r => {
+    if (!r.id) return [];
+    const { name } = r.data();
+    return [{ id: r.id, name: typeof name === 'string' && name.trim() ? name : r.id }];
+  }).sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
   return { brands, limited: result.results.length > 200 };
 }
 function paymentReviewFilter() {
-  return and(field('status').equalAny(bookingStatusSchema.options.filter(status => status !== 'cancelled')), field('provider').equalAny(['razorpay', 'youpi']), field('paymentStatus').equalAny(['pending', 'awaiting_admin_confirmation']), field('providerPaymentId').equal(''), field('amountDueNow').greaterThan(0));
+  return and(field('status').equalAny(bookingStatusSchema.options.filter(status => status !== 'cancelled')), field('provider').equalAny(['razorpay', 'youpi']), or(field('paymentStatus').equal('awaiting_admin_confirmation'), and(field('paymentStatus').equal('pending'), field('providerRaw.status').equal('authorized'))), field('providerPaymentId').equal(''), field('amountDueNow').greaterThan(0));
 }
 function filteredConnectionQuery(input: ConnectionListInput, uid?: string) {
   let q = getAdminFirestore().pipeline().collection('newConnectionOrders');
@@ -123,11 +127,23 @@ function filteredConnectionQuery(input: ConnectionListInput, uid?: string) {
   for (const key of ['status', 'paymentStatus', 'provider', 'brandId'] as const) if (input[key]) q = q.where(field(key).equal(input[key]));
   if (input.district) q = q.where(field('customer.district').equal(input.district));
   if (input.cancellation) q = q.where(field('cancellationRequest.status').equal('open'));
+  if (input.stage === 'scheduling') q = q.where(field('status').equalAny(['contacted', 'booked']));
   if (input.awaiting) q = q.where(paymentReviewFilter());
   if (input.from) q = q.where(field('createdAt').greaterThanOrEqual(new Date(input.from + 'T00:00:00+05:30').toISOString()));
   if (input.to) q = q.where(field('createdAt').lessThan(new Date(Date.parse(input.to + 'T00:00:00+05:30') + 86400000).toISOString()));
   if (input.search) { const search = input.search.toLowerCase(); q = q.where(or(field('customer.name').toLower().startsWith(search), field('customer.phone').startsWith(search), field('bookingId').toLower().startsWith(search))); }
   return q;
+}
+export async function countConnectionQueue(input: ConnectionListInput) {
+  const result = await filteredConnectionQuery(input).aggregate({
+    groups: ['testMode'], accumulators: [countAll().as('count')],
+  }).execute();
+  const counts = { live: 0, test: 0, unknown: 0 };
+  for (const row of result.results) {
+    const { testMode, count } = row.data();
+    counts[testMode === true ? 'test' : testMode === false ? 'live' : 'unknown'] += Number(count);
+  }
+  return counts;
 }
 export async function listConnections(input: unknown, uid?: string, limit = 50) {
   const value = connectionListSchema.parse(input); let q = filteredConnectionQuery(value, uid);

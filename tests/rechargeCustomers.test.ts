@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { customersFromPaidRecharges, customersFromSuccessfulRecharges } from '../src/lib/rechargeCustomers';
+import { customerRenewalStatus } from '../src/lib/customerRenewal';
 import type { RechargeOrder } from '../src/types';
 const order = (overrides: Partial<RechargeOrder> = {}): RechargeOrder => ({
   orderId: 'order-1', user_id: 'user-1', operator: 'sun_direct', operatorName: 'Sun Direct',
@@ -8,6 +9,15 @@ const order = (overrides: Partial<RechargeOrder> = {}): RechargeOrder => ({
   createdAt: '2026-01-01', updatedAt: '2026-01-01', ...overrides,
 });
 describe('successful recharge customer directory', () => {
+  it('estimates a 1-month renewal from the India completion date and filters overdue cases', () => {
+    const [customer] = customersFromPaidRecharges([order({ packValidity: '1 Month', completedAt: '2026-01-01T19:00:00Z', updatedAt: '2026-01-04T19:00:00Z' })]);
+    expect(customer).toMatchObject({ nextRechargeDate: '2026-02-01', nextRechargeDateSource: 'estimated' });
+    expect(customerRenewalStatus(customer, new Date('2026-01-31T19:00:00Z'))).toBe('upcoming');
+    expect(customerRenewalStatus(customer, new Date('2026-02-01T19:00:00Z'))).toBe('overdue');
+    for (const patch of [{ testMode: true }, { rechargeStatus: 'pending' as const }, { packValidity: 'Not recorded' }]) {
+      expect(customersFromPaidRecharges([order(patch)])[0].nextRechargeDate).toBeUndefined();
+    }
+  });
   it('counts distinct boxes per account without counting repeat recharges or other account/mode boxes', () => {
     const rows = customersFromPaidRecharges([
       order(), order({ orderId: 'repeat' }), order({ orderId: 'box-2', smartCardNumber: '40000000002' }),

@@ -41,6 +41,7 @@ export const ticketSchema = z.object({
   status: ticketStatusSchema, statusHistory: z.array(z.object({ status: ticketStatusSchema, timestamp: z.string().datetime(), by: z.string(), type: z.enum(['support', 'dth_service', 'service_request']).optional(), event: z.string().max(100).optional() }).strict()),
   companyRefNo: z.string().max(120), adminNotes: z.string().max(3000),
   payment: z.object({ required: z.boolean(), amount: z.number(), status: z.enum(['not_required', 'pending', 'paid', 'refunding', 'refunded', 'failed']),
+    testMode: z.boolean().optional(),
     gatewayOrderId: z.string().nullable(), paymentId: z.string().nullable(), paidAt: z.string().datetime().nullable(),
     refundId: z.string().nullable(), refundedAt: z.string().datetime().nullable() }).strict(),
   receipt: z.object({ number: z.string().nullable(), path: z.string().nullable(), generatedAt: z.string().datetime().nullable(), subscriberIdFormat: z.literal('full').optional() }).strict(),

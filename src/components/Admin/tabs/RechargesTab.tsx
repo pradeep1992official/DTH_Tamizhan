@@ -1,4 +1,6 @@
 import { normalizeRechargeOrder } from '../../../lib/pendingRechargeOrders';
+import { AdminDateRange } from '../AdminDateRange';
+import { downloadAdminCsv, inAdminDateRange } from '../../../lib/adminTable';
 import { WhatsAppShare } from '../WhatsAppShare';
 import { rechargeWhatsAppLink } from '../../../lib/whatsappNotifications';
 import { AdminRefreshButton } from '../AdminRefreshButton';
@@ -40,6 +42,8 @@ export const RechargesTab: React.FC<RechargesTabProps> = ({
   const t = translations[currentLang];
   const isLight = currentTheme.isLightMode;
   const [orderSearch, setOrderSearch] = useState('');
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [opFilter, setOpFilter] = useState<string>('all');
   const [sort, setSort] = useState<{ key: OrderSortKey; direction: 'asc' | 'desc' }>({ key: 'createdAt', direction: 'desc' });
@@ -67,7 +71,7 @@ export const RechargesTab: React.FC<RechargesTabProps> = ({
       (o.customerName && o.customerName.toLowerCase().includes(orderSearch.toLowerCase()));
     const matchStatus = statusFilter === 'all' || o.rechargeStatus === statusFilter;
     const matchOp = opFilter === 'all' || isSameDthOperatorGroup(o.operator, opFilter as DthOperatorId);
-    return matchSearch && matchStatus && matchOp;
+    return matchSearch && matchStatus && matchOp && inAdminDateRange(o.createdAt, from, to);
   }).sort((a, b) => {
     const comparison = sort.key === 'amount' ? a.amount - b.amount : sort.key === 'createdAt' ? (Date.parse(a.createdAt) || 0) - (Date.parse(b.createdAt) || 0) : String(a[sort.key] || '').localeCompare(String(b[sort.key] || ''), undefined, { numeric: true, sensitivity: 'base' });
     return (sort.direction === 'asc' ? comparison : -comparison) || a.orderId.localeCompare(b.orderId);
@@ -105,6 +109,7 @@ export const RechargesTab: React.FC<RechargesTabProps> = ({
             <option value="all">{t.allStatuses}</option>
             <option value="completed">{t.completed}</option>
             <option value="pending">{t.pending}</option>
+            <option value="processing">Processing</option>
             <option value="failed">{t.failed}</option>
           </select>
 
@@ -124,8 +129,14 @@ export const RechargesTab: React.FC<RechargesTabProps> = ({
           </select>
         </div>
 
+        <AdminDateRange from={from} to={to} onFrom={setFrom} onTo={setTo} />
+        <button type="button" className="admin-quiet" disabled={!filteredOrders.length || ordersLoading} onClick={() => downloadAdminCsv('admin-recharges-loaded', [
+          ['Order', 'Created', 'Mode', 'Operator', 'Pack', 'Amount INR', 'Payment status', 'Recharge status'],
+          ...filteredOrders.map(o => [o.orderId, o.createdAt, o.testMode ? 'test' : 'live', o.operator, o.packName, o.amount, o.paymentStatus, o.rechargeStatus]),
+        ])}>Export loaded CSV</button>
         <AdminRefreshButton onRefresh={onRefresh} loading={ordersLoading} label={t.refresh} />
       </div>
+      <p role="status" className="text-sm text-muted">{ordersLoading ? 'Loading recharges…' : `${filteredOrders.length} matching loaded recharges`}</p>
 
       {/* Orders Table */}
       <div className={`border rounded-lg overflow-hidden shadow-none ${

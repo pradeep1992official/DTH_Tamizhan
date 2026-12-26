@@ -99,6 +99,7 @@ function AdminRouteWrapper({
     if (param === 'ai') return 'ai';
     if (param === 'customer' || param === 'customers') return 'customers';
     if (param === 'pending' || param === 'worker' || param === 'dealer') return 'pending';
+    if (param === 'overview') return 'overview';
     if (param === 'recharge' || param === 'recharges' || param === 'orders') return 'recharges';
     if (param === 'pack' || param === 'packs' || param === 'plan' || param === 'plans') return 'packs';
     if (param === 'payment' || param === 'payments') return 'payments';
@@ -120,6 +121,7 @@ function AdminRouteWrapper({
       onUpdateUserRole={onUpdateUserRole}
       onBackToCustomerFlow={() => navigate('/')}
       initialTab={currentTab}
+      initialSearch={routeLocation.search}
       currentTheme={currentTheme}
       onPathChange={(newTab) => {
         navigate(`/admin/${newTab}`);
@@ -166,7 +168,7 @@ export function MainApp() {
 
   // User Authentication State
   const [user, setUser] = useState<UserProfile | null>(null);
-  useSignupReferral(user?.uid);
+  useSignupReferral(/^\/admin(?:\/|$)/.test(location.pathname) ? undefined : user?.uid);
   const [authInitializing, setAuthInitializing] = useState(!!auth);
   const [sessionError, setSessionError] = useState('');
   const [pastOrders, setPastOrders] = useState<{ uid: string; has: boolean } | null>(null);
@@ -505,7 +507,7 @@ export function MainApp() {
     else if (tab === 'connections') navigate('/connections');
     else if (tab === 'account') navigate('/account');
     else if (tab === 'history') navigate('/history');
-    else if (tab === 'admin-portal') navigate('/admin/pending');
+    else if (tab === 'admin-portal') navigate('/admin/overview');
     else if (tab === 'new-dish') setIsNewDishOpen(true);
   };
 
@@ -646,7 +648,7 @@ export function MainApp() {
           <Route
             path="/admin"
             element={
-              <Navigate to="/admin/pending" replace />
+              <Navigate to="/admin/overview" replace />
             }
           />
           <Route

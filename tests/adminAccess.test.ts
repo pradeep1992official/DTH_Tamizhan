@@ -30,7 +30,7 @@ import { plansController } from '../server/controllers/plansController';
 
 const request = (token?: string) => ({ headers: token ? { authorization: `Bearer ${token}` } : {}, query: {}, body: {} } as any);
 const response = () => { const res = { status: vi.fn(), json: vi.fn(), setHeader: vi.fn() }; res.status.mockReturnValue(res); return res; };
-const readers = [ordersController.listAdmin, adminController.listCustomers, adminController.payments, adminController.reports,
+const readers = [ordersController.listAdmin, adminController.listCustomers, adminController.payments, adminController.reports, adminController.overview,
   adminController.operators, adminController.accessList, adminController.auditLogs, plansController.listAdmin, plansController.listDeleted];
 
 beforeEach(() => {

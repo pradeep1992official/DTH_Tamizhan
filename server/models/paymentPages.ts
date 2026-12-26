@@ -26,19 +26,19 @@ export function parsePage(query: Record<string, unknown>) {
   }
   return { limit, cursor };
 }
-export async function paymentPage(page: ReturnType<typeof parsePage>, uid?: string) {
+export async function paymentPage(page: ReturnType<typeof parsePage>, uid?: string, refreshHosted = true) {
   const filters: Filter[] = uid ? [{ field: 'customerUid', op: 'eq', value: uid }] : [];
   const rows = usesFirestore() ? await queryRecords<PaymentLedgerEntry>(collections.payments, filters, { ...page, limit: page.limit + 1 }) :
     (await readPaymentLedger()).filter(item => !uid || item.customerUid === uid).sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id))
       .filter(item => !page.cursor || item.createdAt < page.cursor.time || (item.createdAt === page.cursor.time && item.id < page.cursor.id)).slice(0, page.limit + 1);
   const payments = rows.slice(0, page.limit); const last = payments.at(-1);
   const nextCursor = rows.length > page.limit && last ? Buffer.from(JSON.stringify({ time: last.createdAt, id: last.id })).toString('base64url') : null;
-  return { payments, orders: await ordersForPayments(payments), nextCursor };
+  return { payments, orders: await ordersForPayments(payments, refreshHosted), nextCursor };
 }
-export async function ordersForPayments(payments: PaymentLedgerEntry[]) {
+export async function ordersForPayments(payments: PaymentLedgerEntry[], refreshHosted = true) {
   // Refresh hosted-checkout contacts on admin/history reads, including already-paid sessions.
   // Preserve the durable record when the temporary gateway is offline.
-  await Promise.all(payments.filter(payment => payment.provider === 'YouPI' && payment.orderId).map(async payment => {
+  if (refreshHosted) await Promise.all(payments.filter(payment => payment.provider === 'YouPI' && payment.orderId).map(async payment => {
     try {
       const { refreshYoupiPayment } = await import('../youpi');
       Object.assign(payment, await refreshYoupiPayment(payment));

@@ -1,15 +1,24 @@
-import { field, and, or } from '@google-cloud/firestore/pipelines';
+import { field, and, or, countAll } from '@google-cloud/firestore/pipelines';
 import { getAdminFirestore } from './middleware/auth';
 
 export type Filter = { field: string; op: 'eq' | 'lte' | 'gt' | 'in'; value: unknown };
 export interface PageOptions { limit: number; cursor?: { time: string; id: string }; idField?: string }
+function filterExpression(filter: Filter) {
+  const expression = field(filter.field);
+  return filter.op === 'eq' ? expression.equal(filter.value) : filter.op === 'lte' ? expression.lessThanOrEqual(filter.value) :
+    filter.op === 'gt' ? expression.greaterThan(filter.value) : expression.equalAny(filter.value as unknown[]);
+}
+export async function countRecords(collection: string, filters: Filter[]) {
+  let query = getAdminFirestore().pipeline().collection(collection);
+  for (const filter of filters) query = query.where(filterExpression(filter));
+  const result = await query.aggregate(countAll().as('count')).execute();
+  return Number(result.results[0]?.data().count ?? 0);
+}
 // Enterprise-native pipelines apply filters and limits before returning records.
 export async function queryRecords<T>(collection: string, filters: Filter[] = [], page?: PageOptions): Promise<T[]> {
   let query = getAdminFirestore().pipeline().collection(collection);
   for (const filter of filters) {
-    const expression = field(filter.field);
-    query = query.where(filter.op === 'eq' ? expression.equal(filter.value) : filter.op === 'lte' ? expression.lessThanOrEqual(filter.value) :
-      filter.op === 'gt' ? expression.greaterThan(filter.value) : expression.equalAny(filter.value as unknown[]));
+    query = query.where(filterExpression(filter));
   }
   if (page) {
     const id = page.idField || 'id';

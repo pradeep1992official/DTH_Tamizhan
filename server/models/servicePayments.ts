@@ -54,10 +54,10 @@ export async function confirmServicePayment(ticketId: string, paymentId: string,
     const lockRef = db.collection('server_ticket_locks').doc(documentKey(`${current.uid}:${current.brand}:${current.subscriberId}`));
     const held = await tx.get(lockRef);
     const now = new Date().toISOString();
-    const paidTicket = { ...current, status: 'paid' as const, payment: { ...current.payment, status: 'paid' as const, paymentId, paidAt: now }, updatedAt: now };
+    const paidTicket = { ...current, status: 'paid' as const, payment: { ...current.payment, status: 'paid' as const, paymentId, paidAt: now, testMode: process.env.RAZORPAY_KEY_ID?.startsWith('rzp_test_') === true }, updatedAt: now };
     const saveDispatch = !current.cancelledAt && !(held.data()?.active && held.data()?.ticketId !== ticketId) ? await preparePaidServiceDispatch(tx, paidTicket, Date.parse(now)) : () => {};
     saveDispatch();
-    tx.update(ref, { status: 'paid', payment: { ...current.payment, status: 'paid', paymentId, paidAt: now }, updatedAt: now,
+    tx.update(ref, { status: 'paid', payment: paidTicket.payment, updatedAt: now,
       statusHistory: [...current.statusHistory, { status: 'paid', timestamp: now, by: 'payment_verification' }] });
     tx.create(processedRef, { ticketId, paymentId, createdAt: now });
     // Durable event is consumed by receipt/email workers; no external side effect in transaction.

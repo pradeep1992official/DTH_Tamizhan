@@ -27,6 +27,23 @@ it('reconciles existing provider refunds instead of creating another', async () 
   f.list.mockResolvedValue({ items: [refund] }); await refundServiceRequest('one', 'not placed within 24h', 'scheduler', true, now);
   expect(f.fetch).not.toHaveBeenCalled(); expect(f.records.get('tickets/one').status).toBe('auto_refunded');
 });
+it('links a failed provider refund for attention and never opens a second refund', async () => {
+  const failed = { ...refund, status: 'failed' };
+  f.list.mockResolvedValue({ items: [failed] });
+  f.refund.mockResolvedValue(failed);
+  await refundServiceRequest('one', 'deadline passed', 'scheduler', true, now);
+  await refundServiceRequest('one', 'deadline passed', 'scheduler', true, now + 300_000);
+  expect(f.list).toHaveBeenCalledTimes(1);
+  expect(f.refund).toHaveBeenCalledWith('rfnd_1');
+  expect(f.fetch).not.toHaveBeenCalled();
+  expect(f.records.get('tickets/one').payment).toMatchObject({ status: 'refunding', refundId: 'rfnd_1' });
+  expect(f.records.get('server_ticket_private/one')).toMatchObject({ refundNeedsAttention: true, refundProviderStatus: 'failed' });
+});
+it('does not attempt a full refund over a separately recorded partial refund', async () => {
+  f.list.mockResolvedValue({ items: [{ ...refund, amount: 1000 }] });
+  await expect(refundServiceRequest('one', 'deadline passed', 'scheduler', true, now)).rejects.toThrow('unconfirmed');
+  expect(f.fetch).not.toHaveBeenCalled();
+});
 it('uses the same idempotency key/body after ambiguous failures and flags the third failure', async () => {
   f.fetch.mockRejectedValue(new Error('network timeout'));
   for (let i = 0; i < 3; i++) await expect(refundServiceRequest('one', `reason ${i}`, 'admin', false, now + i * 3_600_000)).rejects.toThrow('unconfirmed');

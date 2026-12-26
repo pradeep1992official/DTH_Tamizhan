@@ -231,7 +231,7 @@ export function isUserAdmin(user: UserProfile | null, approvedAdminEmails?: stri
   return false;
 }
 
-export type AdminTabId = 'technicians' | 'rewards' | 'new-connections' | 'catalog' | 'tickets' | 'ai' | 'customers' | 'reports' | 'pending' | 'recharges' | 'packs' | 'payments' | 'operators' | 'approvals' | 'api-test';
+export type AdminTabId = 'overview' | 'technicians' | 'rewards' | 'new-connections' | 'catalog' | 'tickets' | 'ai' | 'customers' | 'reports' | 'pending' | 'recharges' | 'packs' | 'payments' | 'operators' | 'approvals' | 'api-test';
 
 export interface AdminAccount {
   uid: string;
@@ -281,6 +281,7 @@ export interface CustomerRecord {
   registeredPincode?: string;
   lastRechargeAmount?: number;
   nextRechargeDate?: string;
+  nextRechargeDateSource?: 'estimated' | 'operator';
   totalRechargesCount?: number;
   totalSpent?: number;
   lastRechargeDate?: string;

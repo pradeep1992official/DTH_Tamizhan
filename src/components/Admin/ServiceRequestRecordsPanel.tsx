@@ -6,8 +6,8 @@ import { helpProblems } from '../../lib/help';
 import type { ServiceBrand } from '../../lib/serviceBrands';
 import '../technician.css';
 
-export function ServiceRequestRecordsPanel({ getAuthHeaders, brands, onOpenTicket }: { getAuthHeaders: () => Promise<Record<string, string>>; brands: ServiceBrand[]; onOpenTicket?: (id: string) => void }) {
-  const [operatorOnly, setOperatorOnly] = useState(false);
+export function ServiceRequestRecordsPanel({ getAuthHeaders, brands, onOpenTicket, initialOperatorOnly = false }: { getAuthHeaders: () => Promise<Record<string, string>>; brands: ServiceBrand[]; onOpenTicket?: (id: string) => void; initialOperatorOnly?: boolean }) {
+  const [operatorOnly, setOperatorOnly] = useState(initialOperatorOnly);
   const [operatorAlerts, setOperatorAlerts] = useState<{ id: string; ticketNo: string }[]>([]);
   const [records, setRecords] = useState<ServiceRequestRecord[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);

@@ -1,4 +1,6 @@
 import { AdminRefreshButton } from '../AdminRefreshButton';
+import { AdminDateRange } from '../AdminDateRange';
+import { downloadAdminCsv, inAdminDateRange, recordedPaymentTotals } from '../../../lib/adminTable';
 import { EmailDeliveryPanel } from '../EmailDeliveryPanel';
 import { WhatsAppShare } from '../WhatsAppShare';
 import { paymentWhatsAppLink } from '../../../lib/whatsappNotifications';
@@ -37,6 +39,9 @@ export const PaymentsTab: React.FC<PaymentsTabProps> = ({
   const [syncing, setSyncing] = useState(false);
   const [syncMessage, setSyncMessage] = useState('');
   const [modeFilter, setModeFilter] = useState('live');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
   async function syncRazorpay() {
     if (!getAuthHeaders || syncing) return;
     setSyncing(true); setSyncMessage('');
@@ -73,7 +78,9 @@ export const PaymentsTab: React.FC<PaymentsTabProps> = ({
       (p.orderId || '').toLowerCase().includes(paySearch.toLowerCase()) ||
       (p.smartCardNumber || '').toLowerCase().includes(paySearch.toLowerCase());
     const matchMethod = methodFilter === 'all' || p.paymentMethod === methodFilter;
-    return matchSearch && matchMethod && (modeFilter === 'all' || (modeFilter === 'test' ? p.testMode === true : p.testMode !== true));
+    return matchSearch && matchMethod && inAdminDateRange(p.createdAt, from, to)
+      && (statusFilter === 'all' || p.status === statusFilter)
+      && (modeFilter === 'all' || (modeFilter === 'test' ? p.testMode === true : p.testMode !== true));
   }).sort((a, b) => {
     const { key, direction } = sort;
     const value = (item: PaymentReportItem) => key === 'operator' ? operators[item.operator] || item.operator : key === 'paymentMethod' ? methods[item.paymentMethod] || item.paymentMethod : String(item[key] ?? '');
@@ -81,23 +88,19 @@ export const PaymentsTab: React.FC<PaymentsTabProps> = ({
     return (direction === 'asc' ? comparison : -comparison) || a.id.localeCompare(b.id);
   });
 
-  const settledPayments = filteredPayments.filter((payment) => payment.status === 'paid' && !payment.testMode);
-  const totalVolume = settledPayments.reduce((acc, payment) => acc + payment.amount, 0);
+  const financeMode = modeFilter === 'test' ? 'test' : 'live';
+  const totals = recordedPaymentTotals(filteredPayments.filter(payment => Boolean(payment.testMode) === (financeMode === 'test')));
 
   return (
     <div className="admin-tab payments-tab space-y-4">
       {/* Metrics Banner */}
       <section aria-label="Payment summary" className="payments-summary">
       <div className="admin-summary">
-        <div className="admin-summary-item">
-          <div className={`text-sm font-medium ${isLight ? 'text-ink' : 'text-muted'}`}>Total paid (live)</div>
-          <div className="text-2xl font-bold mt-1 text-success">Rs. {totalVolume.toLocaleString('en-IN')}</div>
-        </div>
-        <div className="admin-summary-item">
-          <div className={`text-sm font-medium ${isLight ? 'text-ink' : 'text-muted'}`}>Paid transactions (live)</div>
-          <div className="text-2xl font-mono font-bold mt-1">{settledPayments.length}</div>
-        </div>
+        {([['Gross captured', totals.gross], ['Recorded refunds', totals.refunds], ['Net receipts', totals.net]] as const).map(([label, amount]) =>
+          <div key={label} className="admin-summary-item"><div className="text-sm">{label} ({financeMode}, loaded)</div>
+          <div className="text-2xl font-bold">Rs. {amount.toLocaleString('en-IN')}</div></div>)}
       </div>
+      <p className="text-sm text-muted">{filteredPayments.length} matching loaded payments{financeMode === 'test' ? ' · Test records, no real money' : ''}</p>
 
       </section>
 
@@ -137,7 +140,15 @@ export const PaymentsTab: React.FC<PaymentsTabProps> = ({
           </select>
         </div>
 
-        <select aria-label="Payment environment" value={modeFilter} onChange={event => setModeFilter(event.target.value)} className="border border-rule rounded-lg p-2 bg-paper"><option value="all">All payments</option><option value="live">Live payments</option><option value="test">Test payments</option></select>
+        <AdminDateRange from={from} to={to} onFrom={setFrom} onTo={setTo} />
+        <label className="text-sm">Status <select className="min-h-11 rounded border border-rule px-2" value={statusFilter} onChange={event => setStatusFilter(event.target.value)}>
+          <option value="all">All statuses</option><option value="paid">Paid</option><option value="initiated">Initiated</option><option value="failed">Failed</option><option value="refunded">Refunded</option>
+        </select></label>
+        <button type="button" className="admin-quiet" disabled={!filteredPayments.length || paymentsLoading} onClick={() => downloadAdminCsv('admin-payments-loaded', [
+          ['Payment', 'Order', 'Created', 'Mode', 'Status', 'Provider status', 'Amount INR', 'Refund INR'],
+          ...filteredPayments.map(p => [p.id, p.orderId, p.createdAt, p.testMode ? 'test' : 'live', p.status, p.providerStatus, p.amount, p.status === 'refunded' ? p.amount : p.amountRefunded]),
+        ])}>Export loaded CSV</button>
+        <select aria-label="Payment environment" value={modeFilter} onChange={event => setModeFilter(event.target.value)} className="min-h-11 border border-rule rounded-lg p-2 bg-paper"><option value="all">All payments</option><option value="live">Live payments</option><option value="test">Test payments</option></select>
         {getAuthHeaders && <button type="button" disabled={syncing} onClick={() => void syncRazorpay()} className="border border-rule rounded-lg px-3 py-2">{syncing ? 'Syncing…' : 'Sync Razorpay'}</button>}
         <AdminRefreshButton onRefresh={onRefresh} loading={paymentsLoading || syncing} label={t.refresh} />
       </div>
@@ -172,7 +183,7 @@ export const PaymentsTab: React.FC<PaymentsTabProps> = ({
                 </tr>
               ) : (
                 filteredPayments.map((p) => (
-                  <tr key={p.id} className="hover:bg-paper-2 transition-colors">
+                  <tr key={`${p.testMode ? 'test' : 'live'}:${p.id}`} className="hover:bg-paper-2 transition-colors">
                     <td data-label="Transaction" className="payment-transaction p-3.5 font-mono font-bold">{p.id}{p.testMode && <span className="block text-warning font-semibold">TEST PAYMENT - No real money</span>}</td>
                     <td data-label="Date (IST)" className="p-3.5 text-xs"><div>{dateLabel(p.createdAt)}</div><div className="text-muted mt-1">{dateLabel(p.createdAt, true)}</div></td>
                     <td data-label="Customer" className="payment-customer p-3.5 font-medium">{p.customerName}</td>

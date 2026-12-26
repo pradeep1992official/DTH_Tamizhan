@@ -1,4 +1,4 @@
-import { bookingQuoteSchema } from './newConnectionPricing';
+import { bookingQuoteSchema, moneyUnits } from './newConnectionPricing';
 export { calculateNewConnectionPrice, advanceQuote, sameBookingQuote, moneyUnits } from './newConnectionPricing';
 export type { BookingQuote } from './newConnectionPricing';
 import { z } from 'zod';
@@ -41,6 +41,18 @@ export function deriveConnectionLedger(order: NewConnectionOrder): NewConnection
   return { ...order, amountPaid: net / 100, amountRefunded: refunded / 100, balance: (total - net) / 100, paymentStatus: refunded ? (net === 0 ? 'refunded' : 'partially_refunded') : net === total ? 'paid' : order.paymentStatus === 'awaiting_admin_confirmation' && !order.providerPaymentId ? 'awaiting_admin_confirmation' : 'pending' };
 }
 export function gatewayPaymentRecorded(order: NewConnectionOrder) { return order.ledger.some(e => e.type === 'payment' && e.method === order.provider && e.reference === order.providerPaymentId); }
+export function refundableConnectionPayments(order: NewConnectionOrder) {
+  const pending = order.pendingRefunds.filter(refund => refund.status === 'initiated');
+  const available = moneyUnits(order.amountPaid) - pending.reduce((total, refund) => total + moneyUnits(refund.amount), 0);
+  return order.ledger.flatMap(payment => {
+    if (payment.type !== 'payment' || payment.method === 'wallet' ||
+      pending.some(refund => refund.paymentEntryId === payment.id && !refund.providerRefundId)) return [];
+    const refunded = order.ledger.reduce((total, entry) => entry.type === 'refund' && entry.paymentEntryId === payment.id ? total + moneyUnits(entry.amount) : total, 0);
+    const reserved = pending.reduce((total, refund) => refund.paymentEntryId === payment.id ? total + moneyUnits(refund.amount) : total, 0);
+    const balance = Math.min(available, moneyUnits(payment.amount) - refunded - reserved);
+    return balance > 0 ? [{ payment, refundablePaise: balance }] : [];
+  });
+}
 export function installationDateBounds(now = Date.now()) {
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(now));
   const parts = today.split('-').map(Number); const day = Date.UTC(parts[0], parts[1] - 1, parts[2]);
