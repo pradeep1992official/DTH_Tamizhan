@@ -12,5 +12,7 @@ export function health(_req: Request, res: Response): void {
 }
 
 export async function listOperators(_req: Request, res: Response): Promise<void> {
-  res.json({ success: true, operators: await readOperators() });
+  const operators = await readOperators();
+  res.setHeader('Cache-Control', 'public, max-age=30, s-maxage=30');
+  res.json({ success: true, operators });
 }

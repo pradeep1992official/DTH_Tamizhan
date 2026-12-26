@@ -6,7 +6,7 @@ import { rewardsSettingsSchema, referralMonth, referralCodePattern } from '../..
 import { prepareWalletMovement } from './wallet';
 import { ReadCache } from '../utils/readCache';
 
-const displaySettings = new ReadCache<Awaited<ReturnType<typeof readRewardsSettings>>>(30_000, 1, 5000);
+const displaySettings = new ReadCache<Awaited<ReturnType<typeof readRewardsSettings>>>(30_000, 1, 60_000);
 export function clearPublicRewardsSettings() { displaySettings.clear(); }
 export function readPublicRewardsSettings() { return displaySettings.get('settings', readRewardsSettings); }
 

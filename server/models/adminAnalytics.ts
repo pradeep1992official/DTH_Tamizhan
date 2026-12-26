@@ -9,7 +9,7 @@ import { openSupportTickets } from './adminAiData';
 import { ReadCache } from '../utils/readCache';
 interface AnalyticsSnapshot { payments: Map<string, PaymentLedgerEntry>; orders: RechargeOrder[]; asOf: string }
 // Report data only. Existing admin/tool authorization still runs per request.
-const snapshots = new ReadCache<AnalyticsSnapshot>(30_000, 4, 5000);
+const snapshots = new ReadCache<AnalyticsSnapshot>(30_000, 4, 60_000);
 export function clearAnalyticsSnapshots() { snapshots.clear(); }
 export function indiaToday(now = Date.now()) {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);

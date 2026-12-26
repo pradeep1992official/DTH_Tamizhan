@@ -4,7 +4,7 @@ import type { Orders } from 'razorpay/dist/types/orders';
 import type { Payments } from 'razorpay/dist/types/payments';
 import { field, and } from '@google-cloud/firestore/pipelines';
 import { getAdminFirestore } from '../middleware/auth';
-import { cleanData, paymentKey, usesFirestore } from '../persistence';
+import { acquireStorageLease, cleanData, paymentKey, usesFirestore } from '../persistence';
 import { razorpayClient } from '../razorpay';
 import { PaymentError } from '../payments';
 import { subscriberError } from '../../src/lib/subscriberValidation';
@@ -76,26 +76,46 @@ export async function recoverRechargeOrder(orderId: string, expected?: RechargeP
 }
 export async function reconcilePendingRecharges(now = Date.now(), limit = 50) {
   const max = Math.max(1, Math.min(limit, 100));
-  const due = usesFirestore()
-    ? (await getAdminFirestore().pipeline().collection(collection)
-      .where(and(field('status').equal('pending'), field('testMode').equal(testMode()), field('nextCheckAt').lessThanOrEqual(now)))
-      .sort(field('nextCheckAt').ascending()).limit(max).execute()).results.map(row => row.data() as RechargePaymentIntent)
-    : localIntents().filter(row => row.status === 'pending' && row.testMode === testMode() && row.nextCheckAt <= now)
-      .sort((a, b) => a.nextCheckAt - b.nextCheckAt).slice(0, max);
-  let recovered = 0; let failed = 0;
-  for (const intent of due) {
-    try { if (await recoverRechargeOrder(intent.id, intent)) recovered++; }
-    catch { failed++; }
-    finally {
-      await updateIntent(intent.id, intent.testMode, previous => previous?.status === 'pending' ? {
-        ...previous, attempts: previous.attempts + 1,
-        nextCheckAt: now + Math.min(60 * 60_000, 60_000 * 2 ** Math.min(previous.attempts, 6)),
-      } : previous);
+  const firestore = usesFirestore();
+  const lease = firestore ? await acquireStorageLease('recharge_reconciliation') : null;
+  if (firestore && !lease) return { checked: 0, recovered: 0, failed: 0, busy: true };
+
+  let renewalFailure: unknown;
+  let renewing: Promise<void> | undefined;
+  const renew = async () => {
+    if (renewalFailure) throw renewalFailure;
+    if (lease && !renewing) renewing = lease.renew().catch(error => { renewalFailure = error; throw error; }).finally(() => { renewing = undefined; });
+    if (renewing) await renewing;
+  };
+  const heartbeat = lease ? setInterval(() => { void renew().catch(() => {}); }, 30_000) : undefined;
+  heartbeat?.unref();
+  try {
+    const due = firestore
+      ? (await getAdminFirestore().pipeline().collection(collection)
+        .where(and(field('status').equal('pending'), field('testMode').equal(testMode()), field('nextCheckAt').lessThanOrEqual(now)))
+        .sort(field('nextCheckAt').ascending()).limit(max).execute()).results.map(row => row.data() as RechargePaymentIntent)
+      : localIntents().filter(row => row.status === 'pending' && row.testMode === testMode() && row.nextCheckAt <= now)
+        .sort((a, b) => a.nextCheckAt - b.nextCheckAt).slice(0, max);
+    let recovered = 0; let failed = 0;
+    for (const intent of due) {
+      await renew();
+      try { if (await recoverRechargeOrder(intent.id, intent)) recovered++; }
+      catch { failed++; }
+      finally {
+        await renew();
+        await updateIntent(intent.id, intent.testMode, previous => previous?.status === 'pending' ? {
+          ...previous, attempts: previous.attempts + 1,
+          nextCheckAt: now + Math.min(60 * 60_000, 60_000 * 2 ** Math.min(previous.attempts, 6)),
+        } : previous);
+      }
     }
+    return { checked: due.length, recovered, failed };
+  } finally {
+    if (heartbeat) clearInterval(heartbeat);
+    try { await renewing; } finally { await lease?.release(); }
   }
-  return { checked: due.length, recovered, failed };
 }
 export function startRechargeRecoveryWorker() {
   if (process.env.RECHARGE_RECONCILIATION_ENABLED === 'false' || !process.env.RAZORPAY_KEY_ID || !process.env.RAZORPAY_KEY_SECRET) return () => {};
-  return startBackgroundWorker('recharge-recovery', reconcilePendingRecharges);
+  return startBackgroundWorker('recharge-recovery', reconcilePendingRecharges, 5 * 60_000);
 }

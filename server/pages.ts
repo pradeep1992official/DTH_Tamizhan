@@ -16,6 +16,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { createElement } from 'react';
 import { SignalLostPage } from '../src/components/SignalLostPage';
 import { ServerSignalPage } from '../src/components/ServerSignalPage';
+import { isResourceExhausted, logServerError } from './errorDiagnostics';
 
 const escapeHtml = (value: string) => value.replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]!));
 export function requestLanguage(req: Request): Language {
@@ -97,10 +98,18 @@ export function pageHandler(readTemplate: (req: Request) => string | Promise<str
     } catch (error) { next(error); }
   };
 }
-export const globalErrorHandler: ErrorRequestHandler = (_error, req, res, next) => {
-  if (res.headersSent) { next(_error); return; }
+export const globalErrorHandler: ErrorRequestHandler = (error, req, res, next) => {
+  if (res.headersSent) { next(error); return; }
+  const route = typeof req.route?.path === 'string' ? req.route.path : req.path.startsWith('/api/') ? '/api/*' : 'page';
+  logServerError(`${req.method} ${route}`, error);
   res.setHeader('Cache-Control', 'no-store'); res.setHeader('X-Robots-Tag', 'noindex, nofollow');
-  if (req.path.startsWith('/api/')) { res.status(500).json({ success: false, error: 'Internal server error.' }); return; }
+  if (req.path.startsWith('/api/')) {
+    if (isResourceExhausted(error)) {
+      res.setHeader('Retry-After', '60');
+      res.status(503).json({ success: false, error: 'Service temporarily unavailable.' });
+    } else res.status(500).json({ success: false, error: 'Internal server error.' });
+    return;
+  }
   const html = injectPageMetadata(`<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1" /></head><body style="margin:0;background:#080f20">${statusPageBody(500, requestLanguage(req), req.path)}</body></html>`, '/500', requestLanguage(req), originForRequest(req));
   res.status(500).type('html').send(html);
 };

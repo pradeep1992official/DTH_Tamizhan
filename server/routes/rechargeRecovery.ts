@@ -2,6 +2,7 @@ import express, { Router } from 'express';
 import { timingSafeEqual } from 'node:crypto';
 import { razorpayClient, verifyRazorpayWebhookSignature } from '../razorpay';
 import { reconcileRechargePayment, recoverRechargeOrder, reconcilePendingRecharges } from '../models/rechargeRecovery';
+import { logServerError, setRetryAfterForResourceExhaustion } from '../errorDiagnostics';
 
 export function validRechargeWebhook(body: Buffer, signature: unknown, secret = process.env.RAZORPAY_RECHARGE_WEBHOOK_SECRET): boolean {
   return verifyRazorpayWebhookSignature(body, signature, secret);
@@ -40,7 +41,7 @@ rechargeWebhookRouter.post('/api/webhooks/recharges', express.raw({ type: 'appli
       await reconcileRechargePayment(payment.id, orderId);
     } else await recoverRechargeOrder(orderId);
     res.json({ success: true });
-  } catch { res.status(503).json({ success: false, error: 'Recharge payment confirmation is pending. Retry webhook delivery.' }); }
+  } catch (error) { logServerError('POST /api/webhooks/recharges', error); setRetryAfterForResourceExhaustion(error, res); res.status(503).json({ success: false, error: 'Recharge payment confirmation is pending. Retry webhook delivery.' }); }
 });
 export const rechargeScheduleRouter = Router();
 rechargeScheduleRouter.post('/api/internal/recharges/reconcile', async (req, res) => {
@@ -48,5 +49,5 @@ rechargeScheduleRouter.post('/api/internal/recharges/reconcile', async (req, res
   const supplied = req.headers.authorization?.replace(/^Bearer /, '') || '';
   if (!secret || Buffer.byteLength(secret) !== Buffer.byteLength(supplied) || !timingSafeEqual(Buffer.from(secret), Buffer.from(supplied))) { res.sendStatus(401); return; }
   try { res.json({ success: true, ...await reconcilePendingRecharges() }); }
-  catch { res.status(503).json({ success: false, error: 'Recharge reconciliation remains pending. Retry the scheduled job.' }); }
+  catch (error) { logServerError('POST /api/internal/recharges/reconcile', error); setRetryAfterForResourceExhaustion(error, res); res.status(503).json({ success: false, error: 'Recharge reconciliation remains pending. Retry the scheduled job.' }); }
 });

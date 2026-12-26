@@ -10,12 +10,13 @@ import { bookingStatus, BookingError, confirmYoupiByAdmin, createBooking, paymen
 import { providerEnabled } from '../newConnectionPaymentProviders';
 import { readPublicConnectionSettings } from '../models/publicConnectionSettings';
 import { readPublicConnectionCatalog } from '../models/publicConnectionCatalog';
+import { logServerError, setRetryAfterForResourceExhaustion } from '../errorDiagnostics';
 
 export const newConnectionOrdersRouter = Router();
 newConnectionOrdersRouter.get('/api/new-connection/catalog', async (_req, res) => {
-  res.setHeader('Cache-Control', 'public, max-age=30');
+  res.setHeader('Cache-Control', 'public, max-age=30, s-maxage=30');
   try { res.json({ success: true, catalog: await readPublicConnectionCatalog() }); }
-  catch { res.setHeader('Cache-Control', 'no-store'); res.status(503).json({ success: false, error: 'Catalog is temporarily unavailable.' }); }
+  catch (error) { logServerError('GET /api/new-connection/catalog', error); setRetryAfterForResourceExhaustion(error, res); res.setHeader('Cache-Control', 'no-store'); res.status(503).json({ success: false, error: 'Catalog is temporarily unavailable.' }); }
 });
 function failure(res: import('express').Response, error: unknown) {
   res.status(error instanceof BookingError ? error.status : error instanceof z.ZodError ? 400 : 503).json({ success: false, code: error instanceof BookingError ? error.code : error instanceof z.ZodError ? 'INVALID_DETAILS' : 'VERIFICATION_PENDING', ...(error instanceof BookingError && error.details ? { quote: error.details } : {}) });

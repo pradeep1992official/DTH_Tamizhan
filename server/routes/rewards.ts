@@ -9,11 +9,15 @@ import { queryRecords } from '../queries';
 import { collections, paymentKey } from '../persistence';
 import { getAuth } from 'firebase-admin/auth';
 import { getWallet, prepareWalletMovement } from '../models/wallet';
+import { logServerError, setRetryAfterForResourceExhaustion } from '../errorDiagnostics';
 
 export const rewardsRouter = Router();
 rewardsRouter.get('/api/rewards/settings', async (_req, res) => {
-  res.setHeader('Cache-Control', 'no-store');
-  try { res.json({ success: true, settings: await readPublicRewardsSettings() }); } catch { res.status(503).json({ success: false, error: 'Rewards are temporarily unavailable.' }); }
+  try {
+    const settings = await readPublicRewardsSettings();
+    res.setHeader('Cache-Control', 'public, max-age=30, s-maxage=30');
+    res.json({ success: true, settings });
+  } catch (error) { logServerError('GET /api/rewards/settings', error); setRetryAfterForResourceExhaustion(error, res); res.setHeader('Cache-Control', 'no-store'); res.status(503).json({ success: false, error: 'Rewards are temporarily unavailable.' }); }
 });
 rewardsRouter.use('/api/referrals', orderCreateLimiter, async (req, res, next) => {
   res.setHeader('Cache-Control', 'no-store'); const caller = await verifyAuthToken(req);

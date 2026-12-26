@@ -12,6 +12,7 @@ beforeAll(async () => {
   vi.stubEnv('APP_URL', 'https://example.test');
   const app = express();
   app.get('/test-synchronous-error', () => { throw new Error('PRIVATE ERROR MUST NOT BE RENDERED'); });
+  app.get('/api/test-quota-error', (_req, _res, next) => { next(Object.assign(new Error('PRIVATE FIRESTORE DETAILS'), { code: 8 })); });
   app.use(pageHandler(async req => {
     if (req.path === '/test-template-error') throw new Error('PRIVATE TEMPLATE FAILURE');
     return template;
@@ -47,6 +48,19 @@ describe('real HTTP page responses and metadata (QA-18 / QA-20)', () => {
     expect(html).toContain('We could not load this page'); expect(html).toContain('href="/"');
     expect(html).not.toContain('PRIVATE'); expect(html).not.toContain('/src/main.tsx');
     expect(html).toContain('rel="icon"'); expect(html).toContain('rel="manifest"');
+  });
+  it('reports Firestore quota errors as retryable 503s without exposing error details', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const response = await fetch(origin + '/api/test-quota-error');
+      const body = await response.text();
+      expect(response.status).toBe(503);
+      expect(response.headers.get('retry-after')).toBe('60');
+      expect(response.headers.get('cache-control')).toBe('no-store');
+      expect(body).not.toContain('PRIVATE');
+      expect(log).toHaveBeenCalledWith('[GET /api/test-quota-error] Request failed', { name: 'Error', code: 8 });
+      expect(JSON.stringify(log.mock.calls)).not.toContain('PRIVATE');
+    } finally { log.mockRestore(); }
   });
   it.each([['/qa-nonexistent-page', 404], ['/500', 500]] as const)('%s sends UTF-8 Tamil error content for the selected language', async (path, status) => {
     const response = await fetch(origin + path, { headers: { cookie: 'dth_lang=ta' } });

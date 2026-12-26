@@ -5,7 +5,7 @@ import { queryRecords } from '../queries';
 import { ReadCache } from '../utils/readCache';
 import { readPublicConnectionSettings } from './publicConnectionSettings';
 
-const cache = new ReadCache<CatalogData>(30_000, 1, 5000);
+const cache = new ReadCache<CatalogData>(30_000, 1, 60_000);
 export function clearPublicConnectionCatalog() { cache.clear(); }
 function wire(value: any): any {
   if (value instanceof Timestamp) return value.toDate().toISOString();

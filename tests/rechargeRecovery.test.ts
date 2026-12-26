@@ -1,20 +1,23 @@
 import { createHmac } from 'node:crypto';
 import { beforeEach, afterEach, expect, it, vi } from 'vitest';
-const f = vi.hoisted(() => ({ disk: '[]', order: vi.fn(), payments: vi.fn(), payment: vi.fn(), record: vi.fn() }));
+const f = vi.hoisted(() => ({ disk: '[]', order: vi.fn(), payments: vi.fn(), payment: vi.fn(), record: vi.fn(), firestore: false, acquire: vi.fn(), execute: vi.fn(), startWorker: vi.fn() }));
 vi.mock('node:fs', () => ({ default: { existsSync: () => true, mkdirSync: vi.fn(),
   readFileSync: () => f.disk, writeFileSync: (_path: string, body: string) => { f.disk = body; }, renameSync: vi.fn() } }));
-vi.mock('../server/persistence', () => ({ usesFirestore: () => false, cleanData: (data: unknown) => data, paymentKey: (id: string, test: boolean) => `${test}:${id}` }));
-vi.mock('../server/middleware/auth', () => ({ getSuperAdminEmail: () => 'root@example.com', getAdminFirestore: () => { throw new Error('No live database in this test'); } }));
+vi.mock('../server/persistence', () => ({ usesFirestore: () => f.firestore, acquireStorageLease: f.acquire, cleanData: (data: unknown) => data, paymentKey: (id: string, test: boolean) => `${test}:${id}` }));
+vi.mock('../server/backgroundWorker', () => ({ startBackgroundWorker: f.startWorker }));
+vi.mock('../server/middleware/auth', () => ({ getSuperAdminEmail: () => 'root@example.com', getAdminFirestore: () => ({ pipeline: () => ({ collection: () => ({ where: () => ({ sort: () => ({ limit: () => ({ execute: f.execute }) }) }) }) }) }) }));
 vi.mock('../server/razorpay', async original => ({ ...await original<typeof import('../server/razorpay')>(), razorpayClient: () => ({ orders: { fetch: f.order, fetchPayments: f.payments }, payments: { fetch: f.payment } }) }));
 vi.mock('../server/models/paymentLedger', () => ({ recordProviderPayment: f.record }));
-import { assertRechargePayment, rememberRechargeOrder, reconcilePendingRecharges } from '../server/models/rechargeRecovery';
+import { assertRechargePayment, rememberRechargeOrder, reconcilePendingRecharges, startRechargeRecoveryWorker } from '../server/models/rechargeRecovery';
 import { validRechargeWebhook } from '../server/routes/rechargeRecovery';
 const notes = { dth_app: 'dth-tamizhan', dth_customer_uid: 'owner', dth_operator: 'airtel_dth', dth_subscriber: '3012345678', dth_plan: 'Monthly', dth_pack_id: 'pack' };
 const order = { id: 'order_fixture', amount: 30900, currency: 'INR', status: 'paid', notes } as any;
 const payment = { id: 'pay_fixture', order_id: order.id, amount: 30900, currency: 'INR', status: 'captured' } as any;
 beforeEach(() => {
-  vi.clearAllMocks(); vi.stubEnv('RAZORPAY_KEY_ID', 'rzp_test_fixture'); f.disk = '[]';
+  vi.clearAllMocks(); f.firestore = false; vi.stubEnv('RAZORPAY_KEY_ID', 'rzp_test_fixture'); f.disk = '[]';
   f.order.mockResolvedValue(order); f.payments.mockResolvedValue({ items: [payment] }); f.payment.mockResolvedValue(payment);
+  f.acquire.mockResolvedValue({ renew: vi.fn().mockResolvedValue(undefined), release: vi.fn().mockResolvedValue(undefined) });
+  f.execute.mockResolvedValue({ results: [] });
 });
 afterEach(() => vi.unstubAllEnvs());
 it('validates the exact webhook bytes and rejects missing/wrong signatures', () => {
@@ -63,4 +66,21 @@ it('drains a previously created recharge after new checkout is disabled', async 
   await rememberRechargeOrder(order); vi.stubEnv('RECHARGE_ENABLED', 'false');
   expect(await reconcilePendingRecharges(Date.now() + 1000)).toEqual({ checked: 1, recovered: 1, failed: 0 });
   expect(f.record).toHaveBeenCalledWith(payment, order);
+});
+it('does not scan pending payments when another instance owns the shared lease', async () => {
+  f.firestore = true; f.acquire.mockResolvedValue(null);
+  expect(await reconcilePendingRecharges()).toEqual({ checked: 0, recovered: 0, failed: 0, busy: true });
+  expect(f.execute).not.toHaveBeenCalled();
+});
+it('releases the shared lease after a Firestore scan completes', async () => {
+  f.firestore = true;
+  const lease = { renew: vi.fn().mockResolvedValue(undefined), release: vi.fn().mockResolvedValue(undefined) };
+  f.acquire.mockResolvedValue(lease);
+  expect(await reconcilePendingRecharges()).toEqual({ checked: 0, recovered: 0, failed: 0 });
+  expect(f.execute).toHaveBeenCalledOnce(); expect(lease.release).toHaveBeenCalledOnce();
+});
+it('polls the fallback recharge recovery worker every five minutes', () => {
+  vi.stubEnv('RAZORPAY_KEY_SECRET', 'fixture-secret');
+  startRechargeRecoveryWorker();
+  expect(f.startWorker).toHaveBeenCalledWith('recharge-recovery', reconcilePendingRecharges, 5 * 60_000);
 });

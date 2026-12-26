@@ -4,6 +4,7 @@ import { APPROVED_ADMIN_EMAILS } from '../models/store';
 import { filterAndSortPlans, catalogItemToBrowsePlan } from '../../src/lib/browsePlansData';
 import { PlanCatalogItem } from '../../src/types';
 import { planModel } from '../models/planModel';
+import { isResourceExhausted, logServerError, setRetryAfterForResourceExhaustion } from '../errorDiagnostics';
 
 export const plansController = {
   async list(req: Request, res: Response): Promise<void> {
@@ -18,6 +19,7 @@ export const plansController = {
         let legacyPlans = (await planModel.getAll()).map(plan => ({ ...catalogItemToBrowsePlan(plan), operatorId: plan.operator, category: 'tamil_base' }));
         if (operatorId) legacyPlans = legacyPlans.filter((plan) => plan.operatorId === operatorId);
         if (category && category !== 'all') legacyPlans = legacyPlans.filter((plan) => plan.category === category);
+        res.setHeader('Cache-Control', 'public, max-age=30, s-maxage=30');
         res.json({ success: true, count: legacyPlans.length, plans: legacyPlans });
         return;
       }
@@ -59,14 +61,22 @@ export const plansController = {
         searchQuery: typeof q === 'string' ? q.slice(0, 100) : '',
       });
 
+      res.setHeader('Cache-Control', 'public, max-age=30, s-maxage=30');
       res.json({ success: true, count: results.length, plans: results });
     } catch (error) {
-      console.error('[API Error] /api/plans failed:', error);
-      res.status(500).json({ success: false, error: 'Internal error processing plan query' });
+      logServerError('GET /api/plans', error);
+      const unavailable = isResourceExhausted(error);
+      if (unavailable) setRetryAfterForResourceExhaustion(error, res);
+      res.setHeader('Cache-Control', 'no-store');
+      res.status(unavailable ? 503 : 500).json({ success: false, error: unavailable ? 'Service temporarily unavailable.' : 'Internal error processing plan query' });
     }
   },
 
-  async listCatalog(_req: Request, res: Response): Promise<void> { res.json({ success: true, plans: await planModel.getAll() }); },
+  async listCatalog(_req: Request, res: Response): Promise<void> {
+    const plans = await planModel.getAll();
+    res.setHeader('Cache-Control', 'public, max-age=30, s-maxage=30');
+    res.json({ success: true, plans });
+  },
   async listAdmin(req: Request, res: Response): Promise<void> {
     if (!(await isCallerAdminAuthorized(req, APPROVED_ADMIN_EMAILS)).authorized) { res.status(403).json({ success: false, error: 'Forbidden' }); return; }
     const plans = await planModel.getAll();

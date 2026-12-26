@@ -20,13 +20,15 @@ it('deduplicates public display reads while financial readers stay fresh and adm
   expect((await readRewardsSettings()).enabled).toBe(false); expect(f.reads).toBe(2);
   expect((await readPublicRewardsSettings()).enabled).toBe(true);
   expect((await request('/api/admin/rewards/settings', 'admin', updated)).status).toBe(200);
-  expect((await request('/api/rewards/settings')).body.settings.enabled).toBe(false);
+  const response = await request('/api/rewards/settings');
+  expect(response.body.settings.enabled).toBe(false);
+  expect(response.cacheControl).toBe('public, max-age=30, s-maxage=30');
   expect(f.reads).toBe(3);
 });
 async function request(path: string, token?: string, body?: unknown) {
   const app = express(); app.use(express.json()); app.use(rewardsRouter); const server = app.listen(0, '127.0.0.1');
   await new Promise<void>(resolve => server.once('listening', resolve));
-  try { const response = await fetch(`http://127.0.0.1:${(server.address() as any).port}${path}`, { method: body === undefined ? 'GET' : 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: token } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) }); return { status: response.status, body: await response.json() }; }
+  try { const response = await fetch(`http://127.0.0.1:${(server.address() as any).port}${path}`, { method: body === undefined ? 'GET' : 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: token } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) }); return { status: response.status, cacheControl: response.headers.get('cache-control'), body: await response.json() }; }
   finally { await new Promise<void>(resolve => server.close(() => resolve())); }
 }
 it('exposes only public policy defaults without authentication', async () => {
