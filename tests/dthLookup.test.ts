@@ -82,3 +82,23 @@ it('exposes only credential availability and rejects demo mode without provider 
   expect((await route('test', { ...live, consent: false })).status).toBe(400);
   vi.stubEnv('WAY2API_API_KEY', ''); expect((await route('test', live)).status).toBe(503);
 });
+
+it('maps documented provider negatives and format errors, without treating generic vendor failures as wrong IDs', async () => {
+  const provider = vi.fn()
+    .mockResolvedValueOnce(new Response(JSON.stringify({ success: false, charged: true, message_code: 'VERIFICATION_FAILED' }), { status: 422 }))
+    .mockResolvedValueOnce(new Response(JSON.stringify({ success: false, charged: false, message_code: 'REQUEST_FAILED', message: 'Customer Id Starts with 0 and is 11 digits long' }), { status: 400 }))
+    .mockResolvedValueOnce(new Response(JSON.stringify({ success: false, charged: false, message_code: 'REQUEST_FAILED', message: 'Invalid vendor response' }), { status: 400 }));
+  vi.stubGlobal('fetch', provider);
+  expect(await lookupDth(live)).toMatchObject({ errorCode: 'account_not_found', fallbackSafe: false });
+  expect(await lookupDth(live)).toMatchObject({ errorCode: 'invalid_input', fallbackSafe: false });
+  expect(await lookupDth(live)).toMatchObject({ errorCode: 'provider_unavailable', fallbackSafe: true });
+});
+it('validates the provider-echoed request while preserving a distinct account number', async () => {
+  const dish = { ...live, operator: 'dish_tv' as const, subscriberId: '02589412356' };
+  const body = { success: true, charged: true, data: { result: { dth_number: dish.subscriberId, operator: 'dish_tv', customer_id: '9700000123', name: 'Fixture' } } };
+  const provider = vi.fn().mockResolvedValueOnce(new Response(JSON.stringify(body)))
+    .mockResolvedValueOnce(new Response(JSON.stringify({ ...body, data: { result: { ...body.data.result, operator: 'tata_play' } } })));
+  vi.stubGlobal('fetch', provider);
+  expect(await lookupDth(dish)).toMatchObject({ success: true, verifiedSubscriberId: dish.subscriberId, details: { customer_id: '9700000123' } });
+  expect(await lookupDth(dish)).toMatchObject({ success: false, errorCode: 'provider_unavailable', details: null });
+});

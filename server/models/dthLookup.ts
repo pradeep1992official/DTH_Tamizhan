@@ -2,13 +2,15 @@ import { z } from 'zod';
 import type { DthLookupInput, DthLookupResponse } from '../../src/lib/dthLookup';
 import { fallbackProviderStatus, lookupFallbackProvider } from './dthLookupFallbacks';
 import type { DthLookupProvider, LookupProviderStatus } from '../../src/lib/dthLookup';
+import { lookupOperatorId } from '../../src/lib/dthLookup';
+import { normalizeSubscriberId } from '../../src/lib/subscriberValidation';
 
 const value = z.union([z.string(), z.number()]).nullable().optional();
 const fields = ['customer_id', 'name', 'registered_mobile', 'balance', 'monthly_amount', 'status', 'plan', 'next_recharge_date', 'last_recharge_date', 'last_recharge_amount', 'switch_off_date', 'address', 'city', 'district', 'state', 'pin_code'] as const;
 const providerSchema = z.object({
   success: z.boolean(), status: z.string().optional(), charged: z.boolean().optional(),
-  message_code: z.string().optional(), order_id: z.string().max(200).optional(),
-  data: z.object({ order_id: z.string().max(200).optional(), result: z.object(Object.fromEntries(fields.map(field => [field, value]))) .optional().nullable() }).nullable().optional(),
+  message_code: z.string().optional(), message: z.string().optional(), order_id: z.string().max(200).optional(),
+  data: z.object({ order_id: z.string().max(200).optional(), result: z.object({ ...Object.fromEntries(fields.map(field => [field, value])), dth_number: value, operator: value }).optional().nullable() }).nullable().optional(),
 });
 export function dthLookupProviders(): LookupProviderStatus[] {
   const configured = !!process.env.WAY2API_API_KEY?.trim();
@@ -43,25 +45,41 @@ async function lookupWay2Dth(input: DthLookupInput): Promise<DthLookupResponse> 
   if (response.status === 202 || data.status === 'PENDING') return { ...base, success: false, outcome: 'pending', details: null,
     error: 'Lookup pending with Way2API. Check the provider dashboard using the reference below; do not immediately retry.' };
   if (!response.ok || !data.success || !data.data?.result) {
-    const errorCode = data.message_code === 'NO_RECORD_FOUND' ? 'account_not_found' : data.message_code === 'INVALID_INPUT' ? 'invalid_input' : 'provider_unavailable';
+    // REQUEST_FAILED is also used for vendor failures. Only a specific
+    // documented format rejection is a definitive input problem.
+    const formatRejected = data.message_code === 'REQUEST_FAILED' && data.charged === false &&
+      /^customer id starts with 0 and is 11 digits long[.!]?$/i.test(data.message?.trim() || '');
+    const errorCode = ['NO_RECORD_FOUND', 'VERIFICATION_FAILED'].includes(data.message_code || '') ? 'account_not_found'
+      : data.message_code === 'INVALID_INPUT' || formatRejected ? 'invalid_input' : 'provider_unavailable';
     // Log only a bounded, known category; never credentials or subscriber details.
-    const knownCodes = ['INVALID_API_KEY', 'MISSING_API_KEY', 'INSUFFICIENT_BALANCE', 'NO_API_ACCESS', 'NO_RECORD_FOUND', 'INVALID_INPUT', 'RATE_LIMITED', 'SOURCE_UNAVAILABLE'];
+    const knownCodes = ['INVALID_API_KEY', 'MISSING_API_KEY', 'INSUFFICIENT_BALANCE', 'NO_API_ACCESS', 'NO_RECORD_FOUND', 'INVALID_INPUT', 'RATE_LIMITED', 'SOURCE_UNAVAILABLE', 'REQUEST_FAILED', 'VERIFICATION_FAILED', 'ACCEPTED', 'PROVIDER_NO_RESPONSE', 'NOT_FOUND', 'INTERNAL_ERROR', 'PROVIDER_UNAVAILABLE'];
     console.warn('[dth-lookup] Way2API lookup failed', { httpStatus: response.status, code: knownCodes.includes(data.message_code || '') ? data.message_code : 'UNKNOWN_PROVIDER_ERROR' });
     const errors: Record<string, string> = {
       INVALID_API_KEY: 'Way2API rejected the API key or server IP.', MISSING_API_KEY: 'The provider did not accept the API key.',
       INSUFFICIENT_BALANCE: 'Way2API trial credits or wallet balance are insufficient.', NO_API_ACCESS: 'Enable DTH lookup access in your Way2API account.',
-      NO_RECORD_FOUND: 'No DTH account was found for these details.', INVALID_INPUT: 'Check the operator and subscriber ID.',
+      NO_RECORD_FOUND: 'No DTH account was found for these details.', VERIFICATION_FAILED: 'The DTH account details did not match.', INVALID_INPUT: 'Check the operator and subscriber ID.',
       RATE_LIMITED: 'Way2API request limit reached. Please wait.', SOURCE_UNAVAILABLE: 'The operator data source is unavailable.',
     };
-    const fallbackSafe = data.charged === false && ['MISSING_API_KEY', 'INVALID_API_KEY', 'INSUFFICIENT_BALANCE', 'NO_API_ACCESS', 'RATE_LIMITED', 'REQUEST_FAILED', 'NOT_FOUND', 'INTERNAL_ERROR', 'PROVIDER_UNAVAILABLE'].includes(data.message_code || '');
-    return { ...base, errorCode, fallbackSafe, success: false, outcome: 'failed', details: null, error: errors[data.message_code || ''] || 'The provider could not verify this DTH account. Check the provider dashboard for details.' };
+    const fallbackSafe = errorCode === 'provider_unavailable' && data.charged === false && ['MISSING_API_KEY', 'INVALID_API_KEY', 'INSUFFICIENT_BALANCE', 'NO_API_ACCESS', 'RATE_LIMITED', 'REQUEST_FAILED', 'NOT_FOUND', 'INTERNAL_ERROR', 'PROVIDER_UNAVAILABLE'].includes(data.message_code || '');
+    return { ...base, errorCode, fallbackSafe, success: false, outcome: 'failed', details: null, error: formatRejected ? 'Check the selected operator and subscriber ID.' : errors[data.message_code || ''] || 'The provider could not verify this DTH account. Check the provider dashboard for details.' };
+  }
+  // The documented response can echo a smart-card/VC number in dth_number
+  // and a different account number in customer_id. Verify the echoed request
+  // when supplied, without confusing those two identifiers.
+  const rawNumber = data.data.result.dth_number;
+  const rawOperator = data.data.result.operator;
+  const echoedNumber = rawNumber == null || !String(rawNumber).trim() ? undefined : normalizeSubscriberId(String(rawNumber));
+  const echoedOperator = rawOperator == null || !String(rawOperator).trim() ? undefined : String(rawOperator).trim().toLowerCase();
+  const canonicalOperator = echoedOperator === 'tata_sky' ? 'tata_play' : lookupOperatorId(echoedOperator || '', input.subscriberId);
+  if ((echoedNumber && echoedNumber !== normalizeSubscriberId(input.subscriberId)) || (echoedOperator && canonicalOperator !== input.operator)) {
+    return { ...base, success: false, outcome: 'failed', details: null, errorCode: 'provider_unavailable', error: 'The provider returned inconsistent verification details.' };
   }
   const details: Record<string, string> = {};
   for (const field of fields) {
     const entry = data.data.result[field];
     if (entry !== null && entry !== undefined && String(entry).trim() && !/^(N\/A|NA)$/i.test(String(entry).trim())) details[field] = String(entry).slice(0, 1000);
   }
-  return { ...base, success: true, outcome: 'found', details };
+  return { ...base, success: true, outcome: 'found', details, ...(echoedNumber ? { verifiedSubscriberId: echoedNumber } : {}) };
 }
 
 export async function lookupDth(input: DthLookupInput, selected: 'auto' | DthLookupProvider = 'auto', beforeAttempt?: () => Promise<void>): Promise<DthLookupResponse> {
