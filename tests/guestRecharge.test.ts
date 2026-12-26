@@ -4,7 +4,7 @@ const fixtures = vi.hoisted(() => ({ verify: vi.fn(async () => null as any) }));
 vi.mock('../server/middleware/auth', () => ({ verifyAuthToken: fixtures.verify }));
 import { rechargeCustomer } from '../server/middleware/rechargeCustomer';
 
-afterEach(() => { fixtures.verify.mockReset(); fixtures.verify.mockResolvedValue(null); });
+afterEach(() => { fixtures.verify.mockReset(); fixtures.verify.mockResolvedValue(null); vi.unstubAllEnvs(); });
 
 async function withServer(check: (url: string) => Promise<void>) {
   const app = express();
@@ -46,5 +46,22 @@ it('rejects cross-site checkout requests', async () => {
   await withServer(async url => {
     expect((await fetch(url, { method: 'POST', headers: { Origin: 'https://other.example' } })).status).toBe(403);
     expect((await fetch(url, { method: 'POST', headers: { 'Sec-Fetch-Site': 'cross-site' } })).status).toBe(403);
+  });
+});
+
+it('accepts the public HTTPS storefront through a rewritten backend Host', async () => {
+  vi.stubEnv('NODE_ENV', 'production');
+  vi.stubEnv('APP_URL', 'https://backend.run.app');
+  await withServer(async url => {
+    const request = (origin: string, site = 'same-origin') => fetch(url, { method: 'POST', headers: {
+      Origin: origin, 'Sec-Fetch-Site': site, 'X-Forwarded-Host': 'dthtamizhan.in',
+    } });
+    expect((await request('https://dthtamizhan.in')).status).toBe(200);
+    expect((await request('https://backend.run.app')).status).toBe(200);
+    expect((await request('https://dthtamizhan.in.evil.example')).status).toBe(403);
+    expect((await request('http://dthtamizhan.in')).status).toBe(403);
+    expect((await request('https://dthtamizhan.in', 'cross-site')).status).toBe(403);
+    expect((await request('null')).status).toBe(403);
+    expect((await request('https://untrusted.example')).status).toBe(403);
   });
 });
