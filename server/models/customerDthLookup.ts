@@ -113,7 +113,7 @@ export async function customerDthLookup(uid: string, input: Pick<DthLookupInput,
         const otherInput = { ...providerInput, operator };
         const otherGeneration = lookupGeneration(documentKey(`${uid}:${operator}:${input.subscriberId}`));
         const other = await sharedProviderLookup(uid, otherInput);
-        const returnedId = other.details?.customer_id?.replace(/[\s-]/g, '');
+        const returnedId = (other.verifiedSubscriberId ?? other.details?.customer_id)?.replace(/[\s-]/g, '');
         const found = other.success && !!other.details && (!returnedId || returnedId === input.subscriberId);
         if (found) rememberVerifiedCustomerLookup(uid, otherInput, other, otherGeneration);
         return { operator, found, complete: found || (other.outcome === 'failed' && ['account_not_found', 'invalid_input'].includes(other.errorCode || '')) };

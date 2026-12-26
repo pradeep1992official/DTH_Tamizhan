@@ -12,6 +12,11 @@ describe('background recharge verification', () => {
     expect(classifyRechargeVerification(response({ success: false, outcome: 'failed', errorCode: 'provider_unavailable', details: null }), '3012345678')).toBe('unavailable');
     expect(classifyRechargeVerification(response({ success: false, outcome: 'pending', details: null }), '3012345678')).toBe('unavailable');
   });
+  it('accepts an exact provider-echoed smart card number even when the account ID differs', () => {
+    const verified = response({ verifiedSubscriberId: '02589412356', details: { customer_id: '9700000123', name: 'Fixture' } });
+    expect(classifyRechargeVerification(verified, '02589412356')).toBe('verified');
+    expect(classifyRechargeVerification(verified, '02589412357')).toBe('unavailable');
+  });
   it('binds an opaque proof to the exact operator and ID, and expires it', () => {
     vi.stubEnv('RAZORPAY_KEY_SECRET', 'test-secret'); const now = 1800000000000;
     const proof = createRechargeVerificationProof('airtel_dth', '3012345678', now);

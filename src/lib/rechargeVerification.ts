@@ -2,7 +2,7 @@ import type { Language } from '../types';
 import { ticketAuthHeaders } from './ticketAppCheck';
 
 export async function verifyRechargeSubscriber(operator: string, smartCardNumber: string, operatorName: string, lang: Language, signal?: AbortSignal): Promise<string | undefined> {
-  const unavailable = lang === 'ta' ? 'இப்போது எண்ணைச் சரிபார்க்க முடியவில்லை. சிறிது நேரம் கழித்து முயற்சிக்கவும்.' : 'Unable to verify the customer ID right now. Please try again shortly.';
+  const unavailable = lang === 'ta' ? `${operatorName} நிறுவனத்தில் இந்த எண்ணை உறுதிப்படுத்த முடியவில்லை. எண்ணையும் நிறுவனத்தையும் சரிபார்க்கவும் அல்லது மீண்டும் முயற்சிக்கவும்.` : `Could not verify this customer ID with ${operatorName}. Check the ID and operator, or try again shortly.`;
   const notFound = lang === 'ta' ? `${operatorName} நிறுவனத்தில் இந்த எண் கிடைக்கவில்லை. எண்ணையும் நிறுவனத்தையும் சரிபார்க்கவும்.` : `This customer ID was not found with ${operatorName}. Check the ID and operator.`;
   try {
     const config = await fetch('/api/payments/config', { signal, cache: 'no-store' });

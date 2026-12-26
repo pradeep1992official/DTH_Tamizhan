@@ -7,7 +7,7 @@ import { PaymentError } from '../payments';
 export function classifyRechargeVerification(response: DthLookupResponse, subscriberId: string): 'verified' | 'not_found' | 'unavailable' {
   if (response.mode !== 'live') return 'unavailable';
   if (response.success && response.outcome === 'found' && response.details && Object.keys(response.details).length) {
-    const returnedId = response.details.customer_id;
+    const returnedId = response.verifiedSubscriberId ?? response.details.customer_id;
     if (returnedId && normalizeSubscriberId(returnedId) !== normalizeSubscriberId(subscriberId)) return 'unavailable';
     return 'verified';
   }

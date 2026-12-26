@@ -24,6 +24,8 @@ export interface DthLookupResponse {
   error?: string;
   errorCode?: 'account_not_found' | 'invalid_input' | 'provider_unavailable';
   details: Record<string, string> | null;
+  /** Provider-echoed request identifier; not included in guest responses. */
+  verifiedSubscriberId?: string;
   provider?: DthLookupProvider;
   fallbackSafe?: boolean;
   attempts?: { provider: DthLookupProvider; outcome: 'found' | 'pending' | 'failed'; charged: boolean | null }[];
