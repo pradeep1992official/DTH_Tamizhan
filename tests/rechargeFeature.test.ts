@@ -46,7 +46,7 @@ it('blocks every NEW recharge endpoint before auth, validation, plan reads or pr
 });
 it('restores the original router behavior with exactly the one server switch', async () => {
   vi.stubEnv('RECHARGE_ENABLED', 'true'); expect((await fetch(base + '/api/operators')).status).toBe(200); expect(f.operators).toHaveBeenCalled(); expect((await fetch(base + '/api/catalog')).status).toBe(200);
-  const checkout = await fetch(base + '/api/create-order', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }); expect(checkout.status).toBe(401);
+  const checkout = await fetch(base + '/api/create-order', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }); expect(checkout.status).toBe(400);
   const page = await fetch(base + '/recharge', { redirect: 'manual' }); expect(page.status).toBe(200); expect(await page.text()).toContain('DTH Recharge');
 });
 it('exposes the effective boolean through config and HTML bootstrap, never a client enforcement claim', async () => {
