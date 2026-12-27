@@ -10,6 +10,7 @@ import { readLookupCustomers, saveLookupCustomer, readOperators, saveOperator, r
 import { usesFirestore } from '../persistence';
 import { parsePage, paymentPage } from '../models/paymentPages';
 import { customerDirectoryPage } from '../models/customerDirectoryPage';
+import { applyAdminRenewals } from '../models/adminCustomerRenewal';
 import { queryRecords } from '../queries';
 import { ordersForPayments } from '../models/paymentPages';
 import { randomUUID } from 'node:crypto';
@@ -87,6 +88,7 @@ export const adminController = {
           }
         });
       }
+      await applyAdminRenewals([details.customer, ...details.connections]);
       await enrichCustomerContacts([details.customer]);
       res.json({ success: true, ...details });
     } catch { res.status(503).json({ success: false, error: 'Unable to load customer details. Please retry.' }); }

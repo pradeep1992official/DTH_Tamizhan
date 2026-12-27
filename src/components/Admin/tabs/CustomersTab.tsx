@@ -38,6 +38,26 @@ export const CustomersTab: React.FC<CustomersTabProps> = ({
   const [deleteError, setDeleteError] = useState('');
   const [removedIds, setRemovedIds] = useState<Set<string>>(new Set());
   const deleteInFlight = useRef(false);
+  const [renewalTarget, setRenewalTarget] = useState<CustomerRecord | null>(null);
+  const [renewalConsent, setRenewalConsent] = useState(false);
+  const [renewalBusy, setRenewalBusy] = useState(false);
+  const [renewalError, setRenewalError] = useState('');
+  const renewalInFlight = useRef(false);
+  const refreshRenewal = async () => {
+    if (!renewalTarget || renewalTarget.testMode || !renewalConsent || renewalInFlight.current) return;
+    renewalInFlight.current = true;
+    setRenewalBusy(true); setRenewalError('');
+    try {
+      const response = await fetch('/api/admin/dth-lookup/refresh-renewal', {
+        method: 'POST', headers: { ...await getAuthHeaders(), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ customerId: renewalTarget.id, consent: true }),
+      });
+      const result = await response.json().catch(() => { throw new Error('Could not confirm the date. Check the provider history before retrying.'); });
+      if (!response.ok || !result.success) throw new Error(result.error || 'Date unchanged. Check the provider history before retrying.');
+      setRenewalTarget(null); showToast('Recharge date updated from operator.'); onRefresh();
+    } catch (error) { setRenewalError(error instanceof Error ? error.message : 'Date unchanged. Check the provider history before retrying.'); }
+    finally { renewalInFlight.current = false; setRenewalBusy(false); }
+  };
   const deleteCustomer = async () => {
     if (!deleteTarget || deleteInFlight.current) return;
     deleteInFlight.current = true;
@@ -82,6 +102,13 @@ export const CustomersTab: React.FC<CustomersTabProps> = ({
     const formatted = new Date(`${date}T00:00:00+05:30`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
     const source = customer.nextRechargeDateSource;
     return `${formatted}${source === 'estimated' ? ' · Estimated' : source === 'operator' ? ' · Operator confirmed' : ''}`;
+  }
+
+  function verifiedLabel(customer: CustomerRecord) {
+    const value = customer.nextRechargeDateCheckedAt;
+    return value && Number.isFinite(Date.parse(value))
+      ? 'Verified: ' + new Date(value).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' })
+      : null;
   }
 
   if (customerId) return <CustomerDetailsPage customerId={customerId} getAuthHeaders={getAuthHeaders} currentLang={currentLang} onBack={() => { const next = new URLSearchParams(searchParams); next.delete('customer'); setSearchParams(next); }} />;
@@ -186,7 +213,7 @@ export const CustomersTab: React.FC<CustomersTabProps> = ({
                         {cust.operatorName} · {cust.smartCardNumber}
                       </div>
                       <div className="md:hidden text-xs text-muted mt-1">{cust.activePackName}{cust.latestRechargeStatus !== 'completed' && ` · ${cust.latestRechargeStatus === 'failed' ? 'Failed' : 'Pending'}`}</div>
-                      {customerRenewalDate(cust) && <div className="md:hidden text-xs text-muted mt-1">Next recharge: {renewalLabel(cust)}</div>}
+                      <div className="md:hidden text-xs text-muted mt-1">Next recharge: {renewalLabel(cust)}{verifiedLabel(cust) && <div>{verifiedLabel(cust)}</div>}</div>
                     </td>
                     <td data-label="Operator" className="hidden md:table-cell p-3.5"><span className="compact-plan-pill compact-plan-operator" data-operator={cust.operator}>{operatorNames[cust.operator] || cust.operatorName}</span></td>
                     <td data-label="Subscriber ID" className="p-3.5 font-mono font-bold text-xs">{cust.smartCardNumber}</td>
@@ -196,9 +223,9 @@ export const CustomersTab: React.FC<CustomersTabProps> = ({
 
                     </td>
                     <td data-label="Next recharge date" className="hidden md:table-cell p-3.5">
-                      <div className="font-medium text-ink">{renewalLabel(cust)}</div>
+                      <div className="font-medium text-ink">{renewalLabel(cust)}</div>{verifiedLabel(cust) && <div className="text-xs text-muted">{verifiedLabel(cust)}</div>}
                     </td>
-                    <td data-label="Actions" className="customer-actions-cell p-3.5"><div className="flex flex-wrap gap-2"><button type="button" className="history-view-action inline-flex items-center gap-2 rounded-lg px-3 py-2 border border-rule" aria-label={`View details for ${cust.customerName}, ${cust.smartCardNumber}`} onClick={() => { const next = new URLSearchParams(searchParams); next.set('customer', cust.id); setSearchParams(next); }}><Eye size={16} />View</button><button type="button" className="rounded-lg border border-red-300 px-3 py-2 text-red-700 hover:bg-red-50" aria-label={`Delete customer ${cust.customerName}, ${cust.smartCardNumber}`} onClick={() => { setDeleteError(''); setDeleteTarget(cust); }}>Delete</button></div></td>
+                    <td data-label="Actions" className="customer-actions-cell p-3.5"><div className="flex flex-wrap gap-2"><button type="button" className="history-view-action inline-flex items-center gap-2 rounded-lg px-3 py-2 border border-rule" aria-label={`View details for ${cust.customerName}, ${cust.smartCardNumber}`} onClick={() => { const next = new URLSearchParams(searchParams); next.set('customer', cust.id); setSearchParams(next); }}><Eye size={16} />View</button>{!cust.testMode && <button type="button" className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-rule px-3 py-2" aria-label={`Refresh recharge date for ${cust.customerName}, ${cust.smartCardNumber}`} onClick={() => { setRenewalConsent(false); setRenewalError(''); setRenewalTarget(cust); }}><RefreshCw size={16} />Refresh date</button>}<button type="button" className="rounded-lg border border-red-300 px-3 py-2 text-red-700 hover:bg-red-50" aria-label={`Delete customer ${cust.customerName}, ${cust.smartCardNumber}`} onClick={() => { setDeleteError(''); setDeleteTarget(cust); }}>Delete</button></div></td>
                   </tr>
                 ))
               )}
@@ -218,6 +245,20 @@ export const CustomersTab: React.FC<CustomersTabProps> = ({
           </div>
         </DialogContent>
       </Dialog>
+
+      <Dialog open={Boolean(renewalTarget)} onOpenChange={open => { if (!open && !renewalBusy) setRenewalTarget(null); }}>
+        <DialogContent className="max-w-sm bg-white text-ink" closeDisabled={renewalBusy}>
+          <DialogTitle className="text-lg font-semibold">Refresh recharge date?</DialogTitle>
+          <DialogDescription>Check {renewalTarget?.operatorName} for {renewalTarget?.customerName} ({renewalTarget?.smartCardNumber}). Only the confirmed date and verification time are saved to the admin directory. This lookup may consume API credits.</DialogDescription>
+          <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={renewalConsent} disabled={renewalBusy} onChange={event => setRenewalConsent(event.target.checked)} />I have the customer's permission to send their subscriber ID to the lookup provider and accept the lookup charges.</label>
+          {renewalError && <p role="alert" className="text-sm text-red-700">{renewalError}</p>}
+          <div className="flex flex-wrap justify-end gap-3">
+            <button type="button" className="min-h-11 rounded-lg border border-rule px-4 py-2" disabled={renewalBusy} onClick={() => setRenewalTarget(null)}>Cancel</button>
+            <button type="button" className="admin-primary min-h-11 rounded-lg px-4 py-2 disabled:opacity-60" disabled={!renewalConsent || renewalBusy} onClick={refreshRenewal}>{renewalBusy ? 'Checking…' : 'Refresh recharge date'}</button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
     </div>
   );
 };

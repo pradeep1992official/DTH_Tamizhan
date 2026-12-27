@@ -10,6 +10,8 @@ import { ticketProtection } from '../middleware/ticketProtection';
 import { getAdminFirestore } from '../middleware/auth';
 import { usesFirestore } from '../persistence';
 import { randomUUID } from 'node:crypto';
+import { z } from 'zod';
+import { refreshAdminCustomerRenewal, ManualRenewalError } from '../models/adminCustomerRenewal';
 
 export const dthLookupRouter = Router();
 function normalizeLookupDate(value?: string): string | undefined {
@@ -80,6 +82,17 @@ dthLookupRouter.post('/api/admin/dth-lookup/test', limiter, async (req, res) => 
   if (parsed.data.mode === 'live' && !dthLookupProviders().some(provider => provider.ready && (parsed.data.provider === 'auto' || provider.id === parsed.data.provider))) { res.status(503).json({ success: false, error: 'Configure the selected lookup provider on the server and restart.' }); return; }
   try { const { provider, ...input } = parsed.data; const result = await lookupDth(input, provider); rememberVerifiedCustomerLookup(res.locals.lookupUid, input, result); res.json(result); }
   catch { res.status(502).json({ success: false, error: 'Lookup unavailable. Check provider request history before retrying.' }); }
+});
+const manualRenewalInput = z.object({ customerId: z.string().max(100), consent: z.literal(true) }).strict();
+dthLookupRouter.post('/api/admin/dth-lookup/refresh-renewal', limiter, async (req, res) => {
+  const parsed = manualRenewalInput.safeParse(req.body);
+  if (!parsed.success) { res.status(400).json({ success: false, error: 'Confirm customer permission and lookup charges.' }); return; }
+  try { res.json({ success: true, ...await refreshAdminCustomerRenewal(parsed.data.customerId) }); }
+  catch (error) {
+    res.status(error instanceof ManualRenewalError ? error.status : 503).json({
+      success: false, error: error instanceof ManualRenewalError ? error.message : 'Date refresh unavailable. Check provider history before retrying. Existing date unchanged.',
+    });
+  }
 });
 const customerEnabled = () => dthLookupConfigured() && process.env.DTH_CUSTOMER_LOOKUP_ENABLED !== 'false';
 dthLookupRouter.get('/api/dth-lookup/config', (_req, res) => {

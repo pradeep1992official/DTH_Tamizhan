@@ -53,7 +53,7 @@ export function CustomerDetailsPage({ customerId, getAuthHeaders, currentLang, o
           <div><dt>{text('Latest recharge update (IST)', 'சமீபத்திய புதுப்பிப்பு (IST)')}</dt><dd>{date(customer.lastRechargeDate)}</dd></div>
           <div><dt>{text('Next recharge date', 'அடுத்த ரீசார்ஜ் தேதி')}</dt><dd>{(customer.nextRechargeDate || customer.expiryDate)
             ? new Date(`${customer.nextRechargeDate || customer.expiryDate}T00:00:00+05:30`).toLocaleDateString(currentLang === 'ta' ? 'ta-IN' : 'en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' })
-            : text('Not available', 'கிடைக்கவில்லை')}</dd></div>
+            : text('Not available', 'கிடைக்கவில்லை')}{customer.nextRechargeDateSource === 'operator' && <small> · {text('Operator confirmed', 'நிறுவனம் உறுதிப்படுத்தியது')}</small>}{customer.nextRechargeDateSource === 'estimated' && <small> · {text('Estimated', 'மதிப்பீடு')}</small>}{customer.nextRechargeDateCheckedAt && <small> · {text('Verified', 'சரிபார்த்தது')}: {date(customer.nextRechargeDateCheckedAt)}</small>}</dd></div>
         </dl>
       </section>
       <section className="customer-details-card"><h3>{text('All set-top boxes', 'அனைத்து செட்-டாப் பாக்ஸ்கள்')} <span>({data.connections.length})</span></h3>

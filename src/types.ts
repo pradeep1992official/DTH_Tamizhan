@@ -282,6 +282,7 @@ export interface CustomerRecord {
   lastRechargeAmount?: number;
   nextRechargeDate?: string;
   nextRechargeDateSource?: 'estimated' | 'operator';
+  nextRechargeDateCheckedAt?: string;
   totalRechargesCount?: number;
   totalSpent?: number;
   lastRechargeDate?: string;

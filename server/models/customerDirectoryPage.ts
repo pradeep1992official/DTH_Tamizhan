@@ -7,6 +7,7 @@ import { collections, usesFirestore } from '../persistence';
 import { getRechargeOrders } from './paidRechargeOrders';
 import { ordersForPayments, parsePage } from './paymentPages';
 import { visibleCustomers } from './deletedCustomers';
+import { applyAdminRenewals } from './adminCustomerRenewal';
 
 export async function customerDirectoryPage(page: ReturnType<typeof parsePage>) {
   if (!usesFirestore()) {
@@ -59,6 +60,7 @@ export async function customerDirectoryPage(page: ReturnType<typeof parsePage>) 
     }
     customer.boxCount = counts.get(key) || 1;
   }
+  await applyAdminRenewals(customers);
   const last = payments.at(-1);
   return { customers: await visibleCustomers(customers), nextCursor: rows.length > page.limit && last ? encode(last.createdAt, last.id) : null };
 }
