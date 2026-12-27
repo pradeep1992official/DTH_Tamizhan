@@ -50,3 +50,35 @@ it('prevents duplicate requests before the first request completes', async () =>
   const button = confirm(open()); const first = button.props.onClick(); await button.props.onClick();
   expect(fetcher).toHaveBeenCalledOnce(); finish(new Response(JSON.stringify({ success: true }))); await first;
 });
+
+function openRenewal() {
+  render().find(node => node.type === 'button' && String(node.props['aria-label']).startsWith('Refresh recharge date for')).props.onClick();
+  return render();
+}
+const confirmRenewal = (tree: any[]) => tree.find(node => node.type === 'button' && node.props.children === 'Refresh recharge date');
+const renewalDialog = (tree: any[]) => tree.filter(node => node.type === Dialog)[1];
+it('requires permission for a manual date lookup and does not call on render', async () => {
+  const fetcher = vi.fn(async () => new Response(JSON.stringify({ success: true, nextRechargeDate: '2027-01-26' })));
+  vi.stubGlobal('fetch', fetcher);
+  let tree = openRenewal();
+  expect(renewalDialog(tree).props.open).toBe(true);
+  expect(confirmRenewal(tree).props.disabled).toBe(true);
+  await confirmRenewal(tree).props.onClick();
+  expect(fetcher).not.toHaveBeenCalled();
+  tree.find(node => node.type === 'input' && node.props.type === 'checkbox').props.onChange({ target: { checked: true } });
+  tree = render();
+  await confirmRenewal(tree).props.onClick();
+  expect(fetcher).toHaveBeenCalledWith('/api/admin/dth-lookup/refresh-renewal', expect.objectContaining({
+    method: 'POST', body: JSON.stringify({ customerId: customer.id, consent: true }),
+  }));
+  expect(f.refresh).toHaveBeenCalledOnce(); expect(renewalDialog(render()).props.open).toBe(false);
+});
+it('retains the existing customer and displays a failed refresh without automatically retrying', async () => {
+  const fetcher = vi.fn(async () => new Response(JSON.stringify({ success: false, error: 'Existing date unchanged.' }), { status: 422 }));
+  vi.stubGlobal('fetch', fetcher);
+  openRenewal().find(node => node.type === 'input' && node.props.type === 'checkbox').props.onChange({ target: { checked: true } });
+  await confirmRenewal(render()).props.onClick();
+  const tree = render();
+  expect(renewalDialog(tree).props.open).toBe(true); expect(tree.find(node => node.props.role === 'alert').props.children).toContain('Existing date unchanged.');
+  expect(f.refresh).not.toHaveBeenCalled(); expect(fetcher).toHaveBeenCalledOnce();
+});
