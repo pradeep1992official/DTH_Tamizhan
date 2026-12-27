@@ -20,3 +20,14 @@ footer > .site-footer-links { flex: 1 1 100%; }
 @media (min-width: 1024px) {
   .app-footer .footer-overview + .site-footer-links { grid-column: 2 / -1; }
 }
+/* Keep the desktop footer compact; mobile retains its existing touch layout. */
+@media (min-width: 1024px) {
+  .app-footer { padding-block: 12px 10px; }
+  .app-footer .app-footer-inner { row-gap: 12px; }
+  .app-footer .footer-overview { gap: 6px; }
+  .app-footer .footer-overview .footer-support > a[href="/help"] { display: none; }
+  .app-footer .footer-support p { margin-top: 0; }
+  .app-footer .site-footer-links { gap: 4px; }
+  .app-footer .site-footer-group > summary { padding-block: 6px; }
+  .app-footer .footer-bottom { margin-top: 10px; padding-top: 8px; }
+}
