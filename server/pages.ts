@@ -9,7 +9,7 @@ import { readPublicConnectionCatalog } from './models/publicConnectionCatalog';
 import { findServiceLocation, isLocationPath } from '../src/lib/locationContent';
 import { pageStructuredData } from '../src/lib/structuredData';
 import type { ErrorRequestHandler, Request, RequestHandler } from 'express';
-import { pageMetadata } from '../src/lib/pageMetadata';
+import { pageMetadata, SOCIAL_PREVIEW_IMAGE } from '../src/lib/pageMetadata';
 import type { PageMetadata } from '../src/lib/pageMetadata';
 import type { Language } from '../src/types';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -37,7 +37,7 @@ export function injectPageMetadata(html: string, pathname: string, lang: Languag
   for (const key of keys) html = html.replace(new RegExp(`<meta\\b(?=[^>]*(?:name|property)=["']${key}["'])[^>]*>`, 'gi'), '');
   const url = new URL(meta.path, origin).href;
   const tag = (attribute: string, key: string, value: string) => `<meta ${attribute}="${key}" content="${escapeHtml(value)}" />`;
-  const head = `<title>${escapeHtml(meta.title)}</title>\n${tag('name', 'description', meta.description)}\n${tag('name', 'robots', meta.noindex ? 'noindex, nofollow' : 'index, follow')}\n${tag('name', 'twitter:card', 'summary_large_image')}\n${tag('name', 'twitter:title', meta.title)}\n${tag('name', 'twitter:description', meta.description)}\n${tag('name', 'twitter:image', new URL('/icon-512.png', origin).href)}\n${tag('property', 'og:title', meta.title)}\n${tag('property', 'og:description', meta.description)}\n${tag('property', 'og:type', 'website')}\n${tag('property', 'og:url', url)}\n${tag('property', 'og:image', new URL('/icon-512.png', origin).href)}\n${tag('property', 'og:locale', lang === 'ta' ? 'ta_IN' : 'en_IN')}\n${meta.status === 200 ? `<link rel="canonical" href="${escapeHtml(url)}" />` : ''}`;
+  const head = `<title>${escapeHtml(meta.title)}</title>\n${tag('name', 'description', meta.description)}\n${tag('name', 'robots', meta.noindex ? 'noindex, nofollow' : 'index, follow')}\n${tag('name', 'twitter:card', 'summary_large_image')}\n${tag('name', 'twitter:title', meta.title)}\n${tag('name', 'twitter:description', meta.description)}\n${tag('name', 'twitter:image', new URL(SOCIAL_PREVIEW_IMAGE, origin).href)}\n${tag('property', 'og:title', meta.title)}\n${tag('property', 'og:description', meta.description)}\n${tag('property', 'og:type', 'website')}\n${tag('property', 'og:url', url)}\n${tag('property', 'og:image', new URL(SOCIAL_PREVIEW_IMAGE, origin).href)}\n${tag('property', 'og:locale', lang === 'ta' ? 'ta_IN' : 'en_IN')}\n${meta.status === 200 ? `<link rel="canonical" href="${escapeHtml(url)}" />` : ''}`;
   if (!/<meta\s+charset=/i.test(html)) html = html.replace('</head>', '<meta charset="UTF-8" /></head>');
   const icons = /<link\b[^>]*rel=["'][^"']*icon/i.test(html) ? '' : '<link rel="icon" type="image/png" href="/dth-tamizhan-logo.png?v=logo" /><link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180" /><link rel="manifest" href="/site.webmanifest" />';
   const bootstrap = '<script id="dth-features" type="application/json">' + JSON.stringify({ rechargeEnabled: rechargeEnabled() }) + '</script>';

@@ -58,6 +58,7 @@ it('checks on review, prevents double-clicks and displays a short mismatch besid
   let reject!: (error: Error) => void;
   f.pay.mockImplementationOnce(() => new Promise<void>((_resolve, fail) => { reject = fail; }));
   let tree = settle('default'); const button = tree.find(node => node.props.id === 'proceed-to-pay-btn');
+  expect(tree.some(node => String(node.props.className || '').includes('recharge-review-notice'))).toBe(false);
   const pending = button.props.onClick();
   tree = settle('default');
   expect(tree.find(node => node.props.id === 'proceed-to-pay-btn').props.disabled).toBe(true);
