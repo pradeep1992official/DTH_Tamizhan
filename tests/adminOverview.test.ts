@@ -29,3 +29,14 @@ it('counts every page, uses the destination queue predicates and distinguishes m
   expect(mocks.count).toHaveBeenCalledWith('tickets', expect.arrayContaining([{ field: 'payment.paidAt', op: 'lte', value: '2026-12-25T00:00:00.000Z' }]));
   expect(mocks.count).toHaveBeenCalledWith('server_service_requests', operatorEscalationFilters);
 });
+
+
+import { formatOverviewCount } from '../src/components/Admin/AdminOverview';
+it('hides test counts from the overview but retains unresolved legacy records', () => {
+  expect(formatOverviewCount({ live: 0, test: 0 })).toBe('0 live');
+  expect(formatOverviewCount({ live: 2, test: 6 })).toBe('2 live');
+  expect(formatOverviewCount({ live: 0, test: 1, unknown: 1 })).toBe('0 live · 1 mode not recorded');
+  expect(formatOverviewCount(3)).toBe('3');
+  expect(formatOverviewCount(null)).toBe('Unavailable');
+  expect(formatOverviewCount({ live: 0, test: 2 }, true)).toBe('Loading...');
+});
