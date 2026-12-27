@@ -7,7 +7,7 @@ import { queryRecords, type Filter } from '../queries';
 import { parsePage } from '../models/paymentPages';
 import { updateAdminTicket } from '../models/ticketAdmin';
 import { replySchema } from './tickets';
-import { stripTicketHtml, type Ticket } from '../../src/lib/tickets';
+import { canArchiveTestTicket, isOperationalRefundTicket, stripTicketHtml, type Ticket } from '../../src/lib/tickets';
 import { refundServiceRequest } from '../models/serviceRefunds';
 import { createHelpTicket, reclassifyHelpTicket, upgradeHelpTicket } from '../models/help';
 import { getAuth } from 'firebase-admin/auth';
@@ -117,7 +117,9 @@ adminTicketsRouter.get('/api/admin/tickets', async (req, res) => {
     if (value.from && value.to && value.from > value.to) throw new Error('Invalid date range.');
     if (value.from) filters.push({ field: 'createdAt', op: 'gt', value: new Date(Date.parse(value.from + 'T00:00:00+05:30') - 1).toISOString() });
     if (value.to) filters.push({ field: 'createdAt', op: 'lte', value: new Date(Date.parse(value.to + 'T00:00:00+05:30') + 86_399_999).toISOString() });
-    const rows = await queryRecords<Ticket>('tickets', filters, { ...page, limit: page.limit + 1 }); const tickets = rows.slice(0, page.limit); const last = tickets.at(-1);
+    const rows = await queryRecords<Ticket>('tickets', filters, { ...page, limit: page.limit + 1 }); const rawTickets = rows.slice(0, page.limit); const last = rawTickets.at(-1);
+    const tickets = value.type === 'service_request' && (value.queue === 'overdue' || value.queue === 'refunding')
+      ? rawTickets.filter(isOperationalRefundTicket) : rawTickets;
     res.json({ success: true, tickets, nextCursor: rows.length > page.limit && last ? Buffer.from(JSON.stringify({ time: last.createdAt, id: last.id })).toString('base64url') : null });
   } catch { res.status(400).json({ success: false, error: 'Tickets could not be loaded. Check the filters and retry.' }); }
 });
@@ -156,6 +158,28 @@ adminTicketsRouter.post('/api/admin/tickets/:id/reply', async (req, res) => {
     });
     res.json({ success: true });
   } catch { res.status(400).json({ success: false, error: 'Reply could not be posted. Check its length and retry.' }); }
+});
+adminTicketsRouter.post('/api/admin/tickets/:id/test-archive', adminLimiter, async (req, res) => {
+  try {
+    if (!/^[\w-]{1,128}$/.test(req.params.id)) { res.sendStatus(404); return; }
+    const { archived } = z.object({ archived: z.boolean(), confirmed: z.literal(true) }).strict().parse(req.body);
+    const db = getAdminFirestore();
+    const ref = db.collection('tickets').doc(req.params.id);
+    const privateRef = db.collection('server_ticket_private').doc(req.params.id);
+    await db.runTransaction(async tx => {
+      const snapshot = await tx.get(ref);
+      const ticket = snapshot.data() as Ticket | undefined;
+      if (!ticket || ticket.type !== 'service_request') throw new Error('Service ticket unavailable.');
+      if (archived && !canArchiveTestTicket(ticket)) {
+        throw new Error('Only confirmed test payments or legacy refunding test records can be archived.');
+      }
+      if (!archived && ticket.adminTestArchived !== true) return;
+      // Do not alter payment status, gateway mode, refund ID or transaction history.
+      tx.update(ref, { adminTestArchived: archived });
+      tx.set(privateRef, { operationsTestArchived: archived, operationsTestArchiveUpdatedAt: new Date().toISOString(), operationsTestArchiveUpdatedBy: res.locals.uid }, { merge: true });
+    });
+    res.json({ success: true, archived });
+  } catch { res.status(409).json({ success: false, error: 'Test ticket could not be archived or restored. Verified live charges cannot be archived.' }); }
 });
 adminTicketsRouter.post('/api/admin/tickets/:id/refund', async (req, res) => {
   try {
