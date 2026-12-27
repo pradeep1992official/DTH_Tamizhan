@@ -756,7 +756,6 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
               </>
             )}
           </button>
-          <small className="recharge-review-notice text-muted">{say('Review verifies the ID with your DTH provider.', 'ரீசார்ஜைச் சரிபார்க்கும்போது உங்கள் DTH நிறுவனத்திடம் எண்ணை உறுதிப்படுத்துவோம்.')}</small>
           </div>
         </div>
         </>}

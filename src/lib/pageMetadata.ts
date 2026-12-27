@@ -10,6 +10,9 @@ import { newConnectionCopy } from './newConnectionCopy';
 import { serviceTitle, searchDescription } from './seoText';
 import { isSearchLandingPath, searchLandingMetadata } from './searchLandingContent';
 
+// Version the share image URL so preview caches request the updated brand logo.
+export const SOCIAL_PREVIEW_IMAGE = '/dth-tamizhan-logo.png?v=share-20261227';
+
 export interface PageMetadata { title: string; description: string; status: 200 | 404 | 500; noindex: boolean; path: string }
 const pages: Record<string, { en: [string, string]; ta: [string, string] }> = {
   '/technician/jobs': { en: ['Technician dashboard', 'Service requests for approved technicians.'], ta: ['தொழில்நுட்ப நிபுணர் முகப்பு', 'அங்கீகரிக்கப்பட்ட தொழில்நுட்ப நிபுணர்களுக்கான சேவைக் கோரிக்கைகள்.'] },
@@ -119,11 +122,11 @@ export function updatePageMetadata(doc: Document, path: string, lang: Language, 
   set('name', 'twitter:card', 'summary_large_image');
   set('name', 'twitter:title', meta.title);
   set('name', 'twitter:description', meta.description);
-  set('name', 'twitter:image', new URL('/icon-512.png', origin).href);
+  set('name', 'twitter:image', new URL(SOCIAL_PREVIEW_IMAGE, origin).href);
   set('name', 'robots', meta.noindex ? 'noindex, nofollow' : 'index, follow');
   set('property', 'og:title', meta.title); set('property', 'og:description', meta.description);
   set('property', 'og:type', 'website'); set('property', 'og:url', new URL(meta.path, origin).href);
-  set('property', 'og:image', new URL('/icon-512.png', origin).href);
+  set('property', 'og:image', new URL(SOCIAL_PREVIEW_IMAGE, origin).href);
   set('property', 'og:locale', lang === 'ta' ? 'ta_IN' : 'en_IN');
   let canonical = doc.head.querySelector<HTMLLinkElement>('link[rel="canonical"]');
   if (meta.status === 200) {
