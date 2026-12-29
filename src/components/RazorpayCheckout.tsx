@@ -50,6 +50,8 @@ export function RazorpayCheckout({ onClose, plan, operator, smartCard, currentLa
   verificationProof?: string;
 }) {
   const [busy, setBusy] = useState(false);
+  const manualVerification = verificationProof?.startsWith('manual.') === true;
+  const [manualConfirmed, setManualConfirmed] = useState(false);
   const { settings: rewardsSettings } = useRewardsSettings();
   const payablePrice = plan.price - rechargeDiscountPaise(plan.duration_months ?? 0, Math.round(plan.price * 100), rewardsSettings) / 100;
   const [customerName, setCustomerName] = useState(user?.displayName || '');
@@ -76,7 +78,7 @@ export function RazorpayCheckout({ onClose, plan, operator, smartCard, currentLa
     finally { release(); }
   }
   async function pay() {
-    if (locked.current) return;
+    if (locked.current || (manualVerification && !manualConfirmed)) return;
     locked.current = true; setBusy(true); setError(''); setMessage('');
     try {
       if (!customerName.trim() || customerName.trim().length > 100) throw new Error(label('Enter your name to continue.', 'தொடர உங்கள் பெயரை உள்ளிடவும்.'));
@@ -87,6 +89,7 @@ export function RazorpayCheckout({ onClose, plan, operator, smartCard, currentLa
       const packId = (plan as DthPlan).id || 'custom';
       order.current ||= await post('/api/create-order', { packId, operator: operator.id, smartCardNumber: smartCard,
         customerName: customerName.trim(), customerPhone: phone, verificationProof,
+        ...(manualVerification ? { manualVerificationConfirmed: manualConfirmed } : {}),
         ...(packId === 'custom' ? { customAmount: plan.price } : {}) });
       const quote = order.current!;
       let completed = false;
@@ -128,6 +131,7 @@ export function RazorpayCheckout({ onClose, plan, operator, smartCard, currentLa
           <RechargeDiscount months={plan.duration_months ?? 0} amount={plan.price} lang={currentLang} />
           <div className="rzp-total"><span>{label('Total payable', 'செலுத்த வேண்டிய தொகை')}</span><strong>{formatPrice(order.current ? order.current.amount / 100 : payablePrice, currentLang)}</strong></div>
         </section>
+        {manualVerification && !verified && !result && <div className="rzp-feedback"><p>{label('Automatic ID check is temporarily unavailable. We will verify your details before recharging.', 'தானியங்கி எண் சரிபார்ப்பு தற்போது கிடைக்கவில்லை. ரீசார்ஜ் செய்வதற்கு முன் உங்கள் விவரங்களைச் சரிபார்ப்போம்.')}</p><label><input type="checkbox" checked={manualConfirmed} onChange={event => setManualConfirmed(event.target.checked)} disabled={busy || !!order.current} /> {label('I confirm the operator and subscriber ID above are correct.', 'மேலுள்ள நிறுவனம் மற்றும் சந்தாதாரர் எண் சரியானவை என்பதை உறுதி செய்கிறேன்.')}</label></div>}
         {error && <div role="alert" className="rzp-feedback rzp-error">{error}</div>}
         {error && <a href="/help">{label('Get Help', '\u0b89\u0ba4\u0bb5\u0bbf \u0baa\u0bc6\u0bb1\u0bc1\u0b99\u0bcd\u0b95\u0bb3\u0bcd')}</a>}
         {message && <div role="status" className={`rzp-feedback ${verified ? 'rzp-success' : ''}`}>{verified && <CheckCircle2 size={22} />}<span>{message}</span></div>}
@@ -149,7 +153,7 @@ export function RazorpayCheckout({ onClose, plan, operator, smartCard, currentLa
         </div>}
         {!verified && <>
           {!result && <ConsentNotice currentLang={currentLang} />}
-          <button type="button" className="rzp-pay" disabled={busy} aria-busy={busy} onClick={() => result ? void verify(result) : void pay()}>
+          <button type="button" className="rzp-pay" disabled={busy || (!result && manualVerification && !manualConfirmed)} aria-busy={busy} onClick={() => result ? void verify(result) : void pay()}>
             {busy ? <RefreshCw size={19} className="rzp-spinner" /> : <Lock size={18} />}
             <span>{busy ? result ? label('Confirming your payment…', 'கட்டணம் சரிபார்க்கப்படுகிறது…') : label('Opening secure checkout…', 'பாதுகாப்பான கட்டணப் பக்கம் திறக்கப்படுகிறது…') : result ? label('Check payment status', 'கட்டண நிலையைச் சரிபார்க்கவும்') : `${label('Pay', 'செலுத்தவும்')} ${formatPrice(order.current ? order.current.amount / 100 : payablePrice, currentLang)}`}</span>
             {!busy && <ArrowRight size={19} />}
