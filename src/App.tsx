@@ -35,6 +35,7 @@ import {
   useLocation,
   useParams
 } from 'react-router-dom';
+import { ShoppingBag } from './lib/icons';
 import { Header } from './components/Header';
 const RechargeFlow = React.lazy(() => import('./components/RechargeFlow').then(module => ({ default: module.RechargeFlow })));
 const AuthModal = React.lazy(() => import('./components/AuthModal').then(module => ({ default: module.AuthModal })));
@@ -42,6 +43,7 @@ const PaymentModal = React.lazy(() => import('./components/PaymentModal').then(m
 const RechargeAssistant = React.lazy(() => import('./components/RechargeAssistant').then(module => ({ default: module.RechargeAssistant })));
 const ReceiptModal = React.lazy(() => import('./components/ReceiptModal').then(module => ({ default: module.ReceiptModal })));
 const SavedConnections = React.lazy(() => import('./components/SavedConnections').then(module => ({ default: module.SavedConnections })));
+const ShopPage = React.lazy(() => import('./components/shop/ShopPage').then(m => ({default:m.ShopPage})));
 const AdminPortal = React.lazy(() => import('./components/AdminPortal').then(module => ({ default: module.AdminPortal })));
 const NewConnectionModal = React.lazy(() => import('./components/NewConnectionModal').then(module => ({ default: module.NewConnectionModal })));
 const NewConnectionPages = React.lazy(() => import('./components/NewConnection/NewConnectionPages').then(module => ({ default: module.NewConnectionPages })));
@@ -92,6 +94,7 @@ function AdminRouteWrapper({
   const mapSubTab = (param?: string): AdminTabId => {
     if (param === 'new-connections') return 'new-connections';
     if (param === 'catalog') return 'catalog';
+    if (param === 'shop') return 'shop';
     if (param === 'tickets') return 'tickets';
     if (param === 'rewards') return 'rewards';
     if (param === 'technicians') return 'technicians';
@@ -510,6 +513,7 @@ export function MainApp() {
     if (pageMetadata(path).status !== 200) return 'error';
     if (POLICY_ROUTES.some(route => route.path === path)) return 'policies';
     if (path.startsWith('/admin') || path === '/worker' || path === '/dealer') return 'admin-portal';
+    if (path.startsWith('/shop')) return 'shop';
     if (path.startsWith('/new-connection')) return 'new-connection';
     if (path.startsWith('/plans')) return 'plans';
     if (path.startsWith('/connections')) return 'connections';
@@ -568,6 +572,7 @@ export function MainApp() {
           onCheckout={(plan, box, operator) => { setSessionError(''); void handleInitiatePayment(plan, null, operator, box.smartCardNumber, false).catch(error => setSessionError(error instanceof Error ? error.message : 'Account verification unavailable.')); }} /></React.Suspense>}
         <React.Suspense fallback={<section><h1>{pageMetadata(location.pathname, currentLang, recharge).title.split(' | ')[0]}</h1><p role="status">{translations[currentLang].loadingCatalog}</p></section>}>
         <Routes>
+          <Route path="/shop/*" element={pageMetadata(location.pathname).status === 404 ? <ErrorPage status={404} currentLang={currentLang} /> : <ShopPage currentLang={currentLang} user={user} onOpenAuth={() => setIsAuthOpen(true)} />} />
           <Route path="/faq" element={<FaqPage path={location.pathname} currentLang={currentLang} />} />
           <Route path="/faq/:slug" element={pageMetadata(location.pathname).status === 404 ? <ErrorPage status={404} currentLang={currentLang} /> : <FaqPage path={location.pathname} currentLang={currentLang} />} />
           <Route path="/new-connection/*" element={<NewConnectionPages currentLang={currentLang} user={user} onOpenAuth={() => setIsAuthOpen(true)} />} />
@@ -690,6 +695,7 @@ export function MainApp() {
           <Route path="/dealer" element={<Navigate to="/admin/pending" replace />} />
           <Route path="*" element={<ErrorPage status={404} currentLang={currentLang} />} />
         </Routes>
+        {location.pathname === '/' && <Link to="/shop" className="shop-home-link"><ShoppingBag size={24} aria-hidden="true" /><span>{currentLang === 'ta' ? 'DTH உபகரணக் கடை' : 'Shop DTH accessories'}</span><span aria-hidden="true">→</span></Link>}
         </React.Suspense>
       </main>
 

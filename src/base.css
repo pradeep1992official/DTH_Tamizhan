@@ -23,3 +23,5 @@ button, input, select, textarea { font: inherit; }
 @media (prefers-reduced-motion: reduce) { *:not(.keep-motion), *:not(.keep-motion)::before, *:not(.keep-motion)::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; } }
 /* photographs: natural sat=-15 con=-6 */
 [data-slot] > img { filter: saturate(0.85) contrast(0.94); }
+
+.shop-home-link{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:15px 18px;margin:18px auto;max-width:900px;border:1px solid var(--color-rule);border-radius:12px;color:var(--color-brand);background:var(--color-accent-soft);min-height:52px;font-weight:800}.shop-home-link span:nth-child(2){flex:1}

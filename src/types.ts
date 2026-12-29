@@ -233,7 +233,7 @@ export function isUserAdmin(user: UserProfile | null, approvedAdminEmails?: stri
   return false;
 }
 
-export type AdminTabId = 'overview' | 'technicians' | 'rewards' | 'new-connections' | 'catalog' | 'tickets' | 'ai' | 'customers' | 'reports' | 'pending' | 'recharges' | 'packs' | 'payments' | 'operators' | 'approvals' | 'api-test';
+export type AdminTabId = 'shop' | 'overview' | 'technicians' | 'rewards' | 'new-connections' | 'catalog' | 'tickets' | 'ai' | 'customers' | 'reports' | 'pending' | 'recharges' | 'packs' | 'payments' | 'operators' | 'approvals' | 'api-test';
 
 export interface AdminAccount {
   uid: string;

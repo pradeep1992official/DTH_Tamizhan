@@ -1,4 +1,5 @@
 import { clientRechargeEnabled } from '../lib/rechargeFeature';
+import { ShoppingBag } from '../lib/icons';
 import { Link } from 'react-router-dom';
 import { House, Lightning, SquaresFour, Television, Lifebuoy, Wrench } from '../lib/icons';
 import React, { useState, useRef, useEffect } from 'react';
@@ -177,6 +178,7 @@ export const Header: React.FC<HeaderProps> = ({
           <Link to="/" aria-current={activeTab === 'home' ? 'page' : undefined}>{currentLang === 'ta' ? 'முகப்பு' : 'Home'}</Link>
           {recharge && <Link to="/recharge" aria-current={activeTab === 'recharge' ? 'page' : undefined}>{t.navRecharge}</Link>}
           {recharge && <Link to="/plans" aria-current={activeTab === 'plans' ? 'page' : undefined}>{t.navPlans}</Link>}
+          <Link to="/shop" aria-current={activeTab === 'shop' ? 'page' : undefined}>{currentLang === 'ta' ? 'கடை' : 'Shop'}</Link>
           <Link to="/new-connection" aria-current={activeTab === 'new-connection' ? 'page' : undefined}>{t.ncNav}</Link>
           {status === 'approved' && <Link to="/technician/jobs" aria-current={activeTab === 'technician-jobs' ? 'page' : undefined}>{myJobsLabel}</Link>}
           <Link to="/help" aria-current={activeTab === 'help' ? 'page' : undefined}>{currentLang === 'ta' ? '\u0b89\u0ba4\u0bb5\u0bbf \u0baa\u0bc6\u0bb1' : 'Get Help'}</Link>
@@ -373,6 +375,7 @@ export const Header: React.FC<HeaderProps> = ({
         <Link to="/" onClick={() => setIsMobileMenuOpen(false)} aria-current={activeTab === 'home' ? 'page' : undefined}><House size={20} aria-hidden="true" />{currentLang === 'ta' ? 'முகப்பு' : 'Home'}</Link>
         {recharge && <Link to="/recharge" onClick={() => setIsMobileMenuOpen(false)} aria-current={activeTab === 'recharge' ? 'page' : undefined}><Lightning size={20} aria-hidden="true" />{currentLang === 'ta' ? 'ரீசார்ஜ்' : t.navRecharge}</Link>}
         {recharge && <Link to="/plans" onClick={() => setIsMobileMenuOpen(false)} aria-current={activeTab === 'plans' ? 'page' : undefined}><SquaresFour size={20} aria-hidden="true" />{currentLang === 'ta' ? 'பேக்குகள்' : t.navPlans}</Link>}
+        <Link to="/shop" onClick={() => setIsMobileMenuOpen(false)} aria-current={activeTab === 'shop' ? 'page' : undefined}><ShoppingBag size={20} aria-hidden="true" />{currentLang === 'ta' ? 'கடை' : 'Shop'}</Link>
         <Link to="/new-connection" onClick={() => setIsMobileMenuOpen(false)} aria-current={activeTab === 'new-connection' ? 'page' : undefined}><Television size={20} aria-hidden="true" />{currentLang === 'ta' ? 'புதிய இணைப்பு' : t.ncNav}</Link>
         <Link to="/help" onClick={() => setIsMobileMenuOpen(false)} aria-current={activeTab === 'help' ? 'page' : undefined}><Lifebuoy size={20} aria-hidden="true" />{currentLang === 'ta' ? 'உதவி' : 'Get Help'}</Link>
         {status === 'approved' ? (

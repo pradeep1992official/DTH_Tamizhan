@@ -1,3 +1,4 @@
+import { AdminShop } from './shop/AdminShop';
 import { AdminOverview } from './Admin/AdminOverview';
 import { adminNavigationGroups } from '../lib/adminNavigationGroups';
 import { clientRechargeEnabled } from '../lib/rechargeFeature';
@@ -233,6 +234,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
   const pendingCount = orders.filter((o) => o.rechargeStatus === 'pending' || o.rechargeStatus === 'processing').length;
 
   const NAV_ITEMS: { id: AdminTabId; label: string; icon: React.ReactNode; badge?: number }[] = [
+    { id: 'shop', label: currentLang === 'ta' ? 'கடை நிர்வாகம்' : 'Shop management', icon: <Layers className="w-4 h-4" /> },
     { id: 'overview', label: 'Operations overview', icon: <BarChart3 className="w-4 h-4" /> },
     { id: 'new-connections', label: currentLang === 'ta' ? 'புதிய இணைப்புகள்' : 'New Connections', icon: <Layers className="w-4 h-4" /> },
     { id: 'catalog', label: currentLang === 'ta' ? 'பட்டியல்' : 'Connection Catalog', icon: <Layers className="w-4 h-4" /> },
@@ -311,6 +313,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
       <div className="admin-workspace">
         {!clientRechargeEnabled() && ['pending', 'recharges', 'packs', 'operators'].includes(activeTab) && <p role="status">{translations[currentLang].launchHistoryNotice}</p>}
         <div className="admin-workspace-heading"><h2>{NAV_ITEMS.find((item) => item.id === activeTab)?.label}</h2></div>
+        {activeTab === 'shop' && <AdminShop key={user.uid} />}
         {activeTab === 'overview' && <AdminOverview getAuthHeaders={getAuthHeaders} />}
         {activeTab === 'tickets' && <TicketsPanel key={user.uid + initialSearch} initialSearch={initialSearch} getAuthHeaders={getAuthHeaders} />}
         {activeTab === 'rewards' && <RewardsPanel key={user.uid} getAuthHeaders={getAuthHeaders} />}
