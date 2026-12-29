@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useLocation, useNavigationType } from 'react-router-dom';
 import type { Language } from '../types';
 import { updatePageMetadata } from '../lib/pageMetadata';
+import { pwaRole } from '../lib/pwaIdentity';
 import { navigationScrollPosition, type ScrollPosition } from '../lib/navigationScroll';
 
 const storageKey = 'dth_route_scroll_positions';
@@ -15,6 +16,12 @@ function readPositions(): Map<string, ScrollPosition> {
 export function RouteEffects({ currentLang, recharge = clientRechargeEnabled() }: { currentLang: Language; recharge?: boolean }) {
   const location = useLocation();
   const navigationType = useNavigationType();
+  const documentRole = useRef(pwaRole(location.pathname));
+  // A native install event belongs to the current document/manifest. A route
+  // crossing the two portals must load a fresh document (including its head).
+  useLayoutEffect(() => {
+    if (documentRole.current !== pwaRole(location.pathname)) window.location.reload();
+  }, [location.pathname]);
   const [positions] = useState(readPositions);
   const currentKey = useRef(location.key);
   const lastKey = useRef<string | null>(null);

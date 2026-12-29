@@ -151,7 +151,7 @@ export function TechnicianProfile({ application, lang, onLanguageChange, onSignO
             <button type="button" lang="en" aria-label="English" aria-pressed={lang === 'en'} onClick={() => onLanguageChange('en')}>EN</button>
           </div>
         </div>
-        <div className="technician-profile-install"><InstallApp lang={lang} /></div>
+        <div className="technician-profile-install"><InstallApp lang={lang} role="technician" /></div>
         <a className="technician-profile-row technician-profile-support" href={`tel:${supportPhone}`}>
           <Lifebuoy size={20} aria-hidden="true" />
           <strong>{say('Contact support', 'ஆதரவைத் தொடர்புகொள்ளவும்')}</strong>

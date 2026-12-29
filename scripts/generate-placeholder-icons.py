@@ -1,23 +1,31 @@
-"""Generate replaceable favicon assets from the Tamil wordmark's initial த.
+"""Generate install icons from the approved DTH Tamizhan satellite-dish logo.
 
-This is a placeholder, not an approved master logo. Requires Pillow and a Tamil
-font supplied explicitly, e.g. --font C:/Windows/Fonts/Nirmala.ttc.
+Run with Pillow. The customer icon preserves the existing logo; the technician
+icon uses the same logo with a contrasting simple tool badge.
 """
 from pathlib import Path
-import argparse
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw
 
-parser = argparse.ArgumentParser()
-parser.add_argument('--font', type=Path, required=True)
-args = parser.parse_args()
 output = Path(__file__).resolve().parents[1] / 'public'
-image = Image.new('RGB', (512, 512), '#33272b')
-draw = ImageDraw.Draw(image)
-font = ImageFont.truetype(str(args.font), 320)
-mark = '\u0ba4'  # த, the initial of the existing Tamil wordmark.
-box = draw.textbbox((0, 0), mark, font=font)
-draw.text(((512 - (box[2] - box[0])) / 2 - box[0], (512 - (box[3] - box[1])) / 2 - box[1]), mark, font=font, fill='#fffefa')
-draw.rounded_rectangle((160, 425, 352, 443), radius=8, fill='#f97316')
+master = Image.open(output / 'dth-tamizhan-logo.png').convert('RGBA')
+customer = Image.new('RGB', (1024, 1024), 'white')
+customer.paste(master, (0, 0), master)
+technician = Image.new('RGB', (1024, 1024), '#64182F')
+# Keep the brand and work badge inside the maskable icon safe area.
+brand = customer.resize((660, 660), Image.Resampling.LANCZOS)
+mask = Image.new('L', brand.size, 0)
+ImageDraw.Draw(mask).ellipse((0, 0, 659, 659), fill=255)
+technician.paste(brand, (182, 182), mask)
+draw = ImageDraw.Draw(technician)
+draw.ellipse((598, 590, 820, 812), fill='#64182F', outline='white', width=14)
+# A simple white wrench silhouette, recognizable at homescreen sizes.
+draw.line((655, 755, 752, 658), fill='white', width=30)
+draw.ellipse((714, 614, 800, 700), fill='white')
+draw.polygon([(750, 614), (800, 614), (800, 664), (764, 664), (750, 650)], fill='#64182F')
+draw.ellipse((635, 735, 675, 775), fill='white')
+
 for name, size in [('favicon.png', 32), ('apple-touch-icon.png', 180), ('icon-192.png', 192), ('icon-512.png', 512)]:
-    image.resize((size, size), Image.Resampling.LANCZOS).save(output / name)
-image.save(output / 'favicon.ico', sizes=[(16, 16), (32, 32), (48, 48)])
+    customer.resize((size, size), Image.Resampling.LANCZOS).save(output / name, optimize=True)
+customer.save(output / 'favicon.ico', sizes=[(16, 16), (32, 32), (48, 48)])
+for size in (180, 192, 512):
+    technician.resize((size, size), Image.Resampling.LANCZOS).save(output / f'technician-icon-{size}.png', optimize=True)

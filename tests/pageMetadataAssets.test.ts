@@ -46,11 +46,11 @@ describe('page-specific metadata and icons (QA-19 / QA-20)', () => {
     expect(share.readUInt32BE(20)).toBe(1024);
     const ico = fs.readFileSync('public/favicon.ico'); expect(ico.readUInt16LE(2)).toBe(1); expect(ico.readUInt16LE(4)).toBe(3);
     const manifest = JSON.parse(fs.readFileSync('public/site.webmanifest', 'utf8'));
-    expect(manifest.start_url).toBe('/technician/jobs');
+    expect(manifest.start_url).toBe('/');
     expect(manifest.id).toBe('/');
     expect(manifest.display).toBe('standalone');
     for (const icon of manifest.icons) {
-      const png = fs.readFileSync('public' + icon.src);
+      const png = fs.readFileSync('public' + new URL(icon.src, 'https://example.test').pathname);
       expect(`${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`).toBe(icon.sizes);
     }
   });

@@ -9,6 +9,7 @@ import { localizeCustomerError } from '../lib/customerMessages';
 import { Link } from 'react-router-dom';
 import type { DthConnection, Language, UserProfile } from '../types';
 import { AccountShopAddresses } from './shop/AccountShopAddresses';
+import { InstallApp } from './InstallApp';
 
 interface AccountPageProps {
   user: UserProfile | null;
@@ -90,6 +91,7 @@ export function AccountPage({ recharge = clientRechargeEnabled(), hasPastRecharg
     <header className="account-heading">
       <div><h1>{t.uiYourAccount}</h1><p>{recharge ? copy.intro : t.launchAccountIntro}</p></div>
     </header>
+    <div className="account-actions"><InstallApp lang={currentLang} role="customer" /></div>
     {user ? <div className="account-grid">
       <div className="account-secondary account-activity">
         <section className="account-card account-shortcuts">

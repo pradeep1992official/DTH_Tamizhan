@@ -15,12 +15,15 @@ import { POLICY_ROUTES } from '../../src/lib/trustContent';
 export const discoveryRouter = Router();
 discoveryRouter.use(packInformationRouter);
 discoveryRouter.use(searchLandingRouter);
-discoveryRouter.get('/site.webmanifest', (_req, res) => {
-  const source = [path.join(process.cwd(), 'public/site.webmanifest'), path.join(process.cwd(), 'dist/site.webmanifest')].find(p => fs.existsSync(p));
-  const manifest = source ? JSON.parse(fs.readFileSync(source, 'utf8')) : { name: 'DTH Tamizhan', short_name: 'DTH Tamizhan', scope: '/', display: 'standalone' };
-  if (!rechargeEnabled()) { manifest.start_url = '/new-connection'; manifest.description = 'New DTH connections, set-top boxes and installation.'; }
-  res.setHeader('Cache-Control', 'no-store'); res.type('application/manifest+json').send(JSON.stringify(manifest));
-});
+// Both manifests are static and independent of the recharge feature toggle.
+for (const filename of ['site.webmanifest', 'technician.webmanifest']) {
+  discoveryRouter.get('/' + filename, (_req, res) => {
+    const source = [path.join(process.cwd(), 'public', filename), path.join(process.cwd(), 'dist', filename)].find(p => fs.existsSync(p));
+    if (!source) { res.sendStatus(404); return; }
+    res.setHeader('Cache-Control', 'no-store');
+    res.type('application/manifest+json').send(fs.readFileSync(source, 'utf8'));
+  });
+}
 export function sitemapPaths(enabled: boolean) { return ['/', '/new-connection', '/areas', '/operators', ...operatorPages.map(operatorPagePath), '/help', '/faq', '/locations', ...serviceLocations.map(locationPath), ...faqGuides.map(guide => '/faq/' + guide.slug), ...POLICY_ROUTES.map(p => p.path), ...(enabled ? ['/recharge', '/plans', '/recharge-packs', ...rechargeOfferPaths] : [])]; }
 const xml = (s: string) => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[c]!);
 discoveryRouter.get('/sitemap.xml', async (req, res) => {

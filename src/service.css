@@ -1911,3 +1911,14 @@ html[lang="ta"] .home-welcome-hero .home-hero-heading h1{max-width:800px;font-si
   .home-lower .home-referral-actions { grid-template-columns:minmax(0,1fr); }
 
 }
+
+/* A compact, clearly branded install action without another marketing card. */
+.home-install-app, .account-page > .account-actions .pwa-install { color: var(--color-brand); }
+.home-install-app .pwa-install { text-align: center; }
+.home-install-app .pwa-install button, .account-page > .account-actions .pwa-install button {
+  font-size: 14px; font-weight: 650; min-height: 44px; padding: 0 8px;
+}
+.home-install-app .pwa-install-label, .account-page > .account-actions .pwa-install-label {
+  text-decoration: underline; text-underline-offset: 3px;
+}
+.home-install-app .pwa-install p { margin: 0 auto; text-align: start; }

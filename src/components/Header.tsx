@@ -180,7 +180,7 @@ export const Header: React.FC<HeaderProps> = ({
           {recharge && <Link to="/plans" aria-current={activeTab === 'plans' ? 'page' : undefined}>{t.navPlans}</Link>}
           <Link to="/shop" aria-current={activeTab === 'shop' ? 'page' : undefined}>{currentLang === 'ta' ? 'கடை' : 'Shop'}</Link>
           <Link to="/new-connection" aria-current={activeTab === 'new-connection' ? 'page' : undefined}>{t.ncNav}</Link>
-          {status === 'approved' && <Link to="/technician/jobs" aria-current={activeTab === 'technician-jobs' ? 'page' : undefined}>{myJobsLabel}</Link>}
+          {status === 'approved' && <Link to="/technician/jobs" reloadDocument aria-current={activeTab === 'technician-jobs' ? 'page' : undefined}>{myJobsLabel}</Link>}
           <Link to="/help" aria-current={activeTab === 'help' ? 'page' : undefined}>{currentLang === 'ta' ? '\u0b89\u0ba4\u0bb5\u0bbf \u0baa\u0bc6\u0bb1' : 'Get Help'}</Link>
         </nav>
 
@@ -207,7 +207,7 @@ export const Header: React.FC<HeaderProps> = ({
               <strong>{currentLang === 'ta' ? 'உதவி வேண்டுமா?' : 'Need a hand?'}</strong>
               <p className="header-support-hours">{currentLang === 'ta' ? 'கட்டணம், ரீசார்ஜ், டிவி மற்றும் புதிய இணைப்புக்கு உதவி பெறுங்கள்.' : 'Get help with payments, recharges, TV and new connections.'}</p>
               <Link className="header-support-contact" to="/help">{currentLang === 'ta' ? 'உதவி பெற' : 'Open Get Help'}<ChevronRight size={15} aria-hidden="true" /></Link>
-              {status !== 'approved' && <Link className="header-technician-link" to="/technician/signup" onClick={() => { if (supportRef.current) supportRef.current.open = false; }}><Wrench size={18} aria-hidden="true" /><span>{technicianLabel}</span><ChevronRight size={15} aria-hidden="true" /></Link>}
+              {status !== 'approved' && <Link className="header-technician-link" to="/technician/signup" reloadDocument onClick={() => { if (supportRef.current) supportRef.current.open = false; }}><Wrench size={18} aria-hidden="true" /><span>{technicianLabel}</span><ChevronRight size={15} aria-hidden="true" /></Link>}
             </div>
           </details>
           <div className="header-language" role="group" aria-label={t.uiLanguage}>
@@ -379,11 +379,11 @@ export const Header: React.FC<HeaderProps> = ({
         <Link to="/new-connection" onClick={() => setIsMobileMenuOpen(false)} aria-current={activeTab === 'new-connection' ? 'page' : undefined}><Television size={20} aria-hidden="true" />{currentLang === 'ta' ? 'புதிய இணைப்பு' : t.ncNav}</Link>
         <Link to="/help" onClick={() => setIsMobileMenuOpen(false)} aria-current={activeTab === 'help' ? 'page' : undefined}><Lifebuoy size={20} aria-hidden="true" />{currentLang === 'ta' ? 'உதவி' : 'Get Help'}</Link>
         {status === 'approved' ? (
-          <Link to="/technician/jobs" onClick={() => setIsMobileMenuOpen(false)} aria-current={activeTab === 'technician-jobs' ? 'page' : undefined}><Wrench size={20} aria-hidden="true" />{myJobsLabel}</Link>
-        ) : <Link className="mobile-technician-link" to="/technician/signup" onClick={() => setIsMobileMenuOpen(false)}><Wrench size={20} aria-hidden="true" />{technicianLabel}</Link>}
+          <Link to="/technician/jobs" reloadDocument onClick={() => setIsMobileMenuOpen(false)} aria-current={activeTab === 'technician-jobs' ? 'page' : undefined}><Wrench size={20} aria-hidden="true" />{myJobsLabel}</Link>
+        ) : <Link className="mobile-technician-link" to="/technician/signup" reloadDocument onClick={() => setIsMobileMenuOpen(false)}><Wrench size={20} aria-hidden="true" />{technicianLabel}</Link>}
       </nav>
       {reviewAvailable && <div className="technician-review-update" role="status">
-        <Link to="/technician/signup">{currentLang === 'ta' ? 'உங்கள் விண்ணப்பம் பரிசீலிக்கப்பட்டது. நிலையைப் பார்க்கவும்.' : 'Your technician application was reviewed. View status.'}<ChevronRight size={16} aria-hidden="true" /></Link>
+        <Link to="/technician/signup" reloadDocument>{currentLang === 'ta' ? 'உங்கள் விண்ணப்பம் பரிசீலிக்கப்பட்டது. நிலையைப் பார்க்கவும்.' : 'Your technician application was reviewed. View status.'}<ChevronRight size={16} aria-hidden="true" /></Link>
       </div>}
     </header>
   );

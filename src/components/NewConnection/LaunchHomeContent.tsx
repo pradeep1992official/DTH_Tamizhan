@@ -11,6 +11,7 @@ import { calculateConnectionExpiry, getPackDuration } from '../../lib/connection
 import { HomeServiceCard } from './HomeServiceCard';
 import { HomeReferralShare, type HomeReferralState } from './HomeReferralShare';
 import { HomeDetails, serviceAreaText } from './HomeDetails';
+import { InstallApp } from '../InstallApp';
 
 const operators: { id: DthOperatorId; name: string; logo: string; match: string }[] = [
   { id: 'airtel_dth', name: 'Airtel DTH', logo: '/airtel_logo.png', match: 'airtel' },
@@ -166,6 +167,7 @@ export function LaunchHomeContent({ currentLang: lang, catalog, user, isSignedIn
         <a href={`tel:${BUSINESS_DETAILS.phone.replace(/[^+\d]/g, '')}`}><Phone size={18} aria-hidden="true" />{say('Call us', 'அழைக்க')}</a>
         <Link to="/faq">{say('FAQs', 'கேள்வி பதில்கள்')}<ArrowRight size={16} aria-hidden="true" /></Link>
       </div>
+      {!serverRendered && <div className="home-install-app flex justify-center"><InstallApp lang={lang} role="customer" /></div>}
     </div>
   </>;
 }

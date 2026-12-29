@@ -62,7 +62,12 @@ it('redirects disabled routes/deep links and sends existing-payment returns to o
 it('discovery and the manifest advertise only enabled offerings', async () => {
   expect(sitemapPaths(false)).not.toContain('/recharge'); const sitemap = await (await fetch(base + '/sitemap.xml')).text(); expect(sitemap).toContain('/new-connection'); expect(sitemap).not.toMatch(/\/recharge|\/plans|\/connections/);
   const robots = await (await fetch(base + '/robots.txt')).text(); expect(robots).toContain('Disallow: /recharge'); expect(robots).toContain('/sitemap.xml');
-  expect((await (await fetch(base + '/site.webmanifest')).json()).start_url).toBe('/new-connection'); vi.stubEnv('RECHARGE_ENABLED', 'true'); expect(sitemapPaths(true)).toContain('/recharge'); expect((await (await fetch(base + '/site.webmanifest')).json()).start_url).toBe('/technician/jobs');
+  for (const enabled of ['false', 'true']) {
+    vi.stubEnv('RECHARGE_ENABLED', enabled);
+    expect((await (await fetch(base + '/site.webmanifest')).json()).start_url).toBe('/');
+    expect((await (await fetch(base + '/technician.webmanifest')).json()).start_url).toBe('/technician/jobs');
+  }
+  expect(sitemapPaths(true)).toContain('/recharge');
 });
 it('keeps signed Razorpay and YouPI new-connection dispatch active, while rejecting forged signatures', async () => {
   const razorpay = JSON.stringify({ event: 'payment.captured', payload: { order: { entity: { id: 'order_nc', notes: { purpose: 'new_connection' } } } } });
@@ -76,4 +81,18 @@ it('keeps signed Razorpay and YouPI new-connection dispatch active, while reject
 it('preserves the authenticated verification endpoint for existing recharge payments', async () => {
   vi.stubEnv('RAZORPAY_KEY_SECRET', 'signature-secret'); const signature = createHmac('sha256', 'signature-secret').update('order_old|pay_old').digest('hex');
   const response = await fetch(base + '/api/verify-payment', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer owner' }, body: JSON.stringify({ razorpay_order_id: 'order_old', razorpay_payment_id: 'pay_old', razorpay_signature: signature }) }); expect(response.status).toBe(200); expect((await response.json()).paid).toBe(true); expect(f.reconcile).toHaveBeenCalledWith('pay_old', 'order_old', 'owner');
+});
+
+it('serves exactly one matching install manifest and iOS app name on direct routes', async () => {
+  for (const pathname of ['/', '/account', '/recharge', '/technician/jobs', '/technician/signup']) {
+    const tech = pathname.startsWith('/technician/');
+    vi.stubEnv('RECHARGE_ENABLED', 'true');
+    const res = await fetch(base + pathname);
+    expect(res.status).toBe(200);
+    const html = await res.text();
+    expect(html.match(/rel="manifest"/g)).toHaveLength(1);
+    expect(html).toContain(`rel="manifest" href="/${tech ? 'technician' : 'site'}.webmanifest"`);
+    expect(html).toContain(`name="apple-mobile-web-app-title" content="${tech ? 'DTH Technician' : 'DTH Tamizhan'}"`);
+    expect(html).toContain(tech ? '/technician-icon-180.png' : '/apple-touch-icon.png?v=brand-20261229');
+  }
 });
