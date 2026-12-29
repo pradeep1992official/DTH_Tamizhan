@@ -148,6 +148,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
     payments,
     paymentsLoading,
     fetchPayments,
+    paymentsNext,
     operators,
     operatorsLoading,
     operatorsError,
@@ -374,6 +375,8 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({
             payments={payments}
             paymentsLoading={paymentsLoading}
             onRefresh={() => void fetchPayments()}
+            onLoadMore={() => { if (paymentsNext) void fetchPayments(paymentsNext); }}
+            hasMore={Boolean(paymentsNext)}
             currentTheme={currentTheme}
             currentLang={currentLang}
           />

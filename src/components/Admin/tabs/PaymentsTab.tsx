@@ -18,6 +18,8 @@ interface PaymentsTabProps {
   payments: PaymentReportItem[];
   paymentsLoading: boolean;
   onRefresh: () => void;
+  onLoadMore: () => void;
+  hasMore: boolean;
   currentTheme: OperatorTheme;
   currentLang: Language;
   getAuthHeaders?: () => Promise<Record<string, string>>;
@@ -27,6 +29,8 @@ export const PaymentsTab: React.FC<PaymentsTabProps> = ({
   payments,
   paymentsLoading,
   onRefresh,
+  onLoadMore,
+  hasMore,
   currentTheme,
   currentLang,
   getAuthHeaders,
@@ -203,6 +207,11 @@ export const PaymentsTab: React.FC<PaymentsTabProps> = ({
           </table>
         </div>
       </div>
+      {hasMore && <div className="flex justify-center">
+        <button type="button" className="admin-quiet" disabled={paymentsLoading} onClick={onLoadMore}>
+          {paymentsLoading ? 'Loading payments…' : 'Load more payments'}
+        </button>
+      </div>}
       {getAuthHeaders && <EmailDeliveryPanel getAuthHeaders={getAuthHeaders} />}
       {selectedPayment && (
         <div className="fixed inset-0 z-50 bg-scrim/70 flex items-center justify-center p-4" onClick={e => { if (e.target === e.currentTarget) setSelectedPayment(null); }}>
