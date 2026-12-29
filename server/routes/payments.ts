@@ -7,7 +7,7 @@ import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
 import { getAppCheck } from 'firebase-admin/app-check';
 import firebaseConfig from '../../firebase-applet-config.json';
 import { documentKey } from '../persistence';
-import { lookupOperatorId } from '../../src/lib/dthLookup';
+import { lookupOperatorId, rechargeLookupDetails } from '../../src/lib/dthLookup';
 import { sharedProviderLookup, LookupLimitError } from '../models/customerDthLookup';
 import { dthLookupConfigured } from '../models/dthLookup';
 import { classifyRechargeVerification, createRechargeVerificationProof, validRechargeVerificationProof, validManualRechargeVerificationProof } from '../models/rechargeVerification';
@@ -81,7 +81,7 @@ paymentsRouter.post('/api/recharge/create', orderCreateLimiter, validateBody(com
   return service.complete(req.body.sessionId, req.body.outcome);
 }));
 
-const checkSubscriberSchema = prepareSchema.pick({ operator: true, smartCardNumber: true }).extend({ consent: z.literal(true) }).strict();
+const checkSubscriberSchema = prepareSchema.pick({ operator: true, smartCardNumber: true }).extend({ consent: z.literal(true), includeDetails: z.boolean().optional() }).strict();
 const verificationLimiter = rateLimit({ windowMs: 60_000, limit: 6, standardHeaders: true, legacyHeaders: false,
   message: { success: false, code: 'UNAVAILABLE', error: 'Too many verification attempts. Please wait a minute.' } });
 paymentsRouter.post('/api/recharge/check-subscriber', verificationLimiter, validateBody(checkSubscriberSchema), async (req, res) => {
@@ -116,7 +116,13 @@ paymentsRouter.post('/api/recharge/check-subscriber', verificationLimiter, valid
       else manualReview();
       return;
     }
-    res.json({ success: true, proof: createRechargeVerificationProof(operator, subscriberId) });
+    // Only the explicit Check action may return the same allowlisted fields
+    // as the existing authenticated DTH details endpoint. The background
+    // checkout path and all guest requests stay proof-only.
+    const showDetails = req.body.includeDetails === true && !uid.startsWith('guest_') &&
+      res.locals.customer.signInProvider !== 'anonymous';
+    res.json({ success: true, proof: createRechargeVerificationProof(operator, subscriberId),
+      ...(showDetails ? { details: rechargeLookupDetails(response.details) } : {}) });
   } catch (error) {
     res.status(error instanceof LookupLimitError ? 429 : error instanceof PaymentError ? error.status : 503).json({ success: false, code: 'UNAVAILABLE' });
   }

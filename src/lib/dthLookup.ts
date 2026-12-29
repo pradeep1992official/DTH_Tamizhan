@@ -63,3 +63,30 @@ export function normalizeLookupDate(value?: string): string | undefined {
   const date = new Date(text);
   return Number.isFinite(date.getTime()) ? date.toISOString().slice(0, 10) : undefined;
 }
+
+// Only these customer-facing fields can be displayed by an explicit recharge check.
+// Never forward raw provider payloads, phone numbers, account IDs or references.
+export const rechargeLookupLabels = {
+  name: ['Customer name', 'வாடிக்கையாளர் பெயர்'],
+  last_recharge_date: ['Last recharge date', 'கடைசி ரீசார்ஜ் தேதி'],
+  next_recharge_date: ['Next recharge date', 'அடுத்த ரீசார்ஜ் தேதி'],
+  balance: ['Balance (INR)', 'இருப்பு (ரூபாய்)'],
+  plan: ['Current pack', 'தற்போதைய பேக்'],
+  monthly_amount: ['Monthly amount (INR)', 'மாதக் கட்டணம் (ரூபாய்)'],
+  last_recharge_amount: ['Last recharge amount (INR)', 'கடைசி ரீசார்ஜ் தொகை'],
+  switch_off_date: ['Switch-off date', 'சேவை முடியும் தேதி'],
+  status: ['Account status', 'கணக்கு நிலை'],
+} as const;
+export type RechargeLookupDetails = Partial<Record<keyof typeof rechargeLookupLabels, string>>;
+export function rechargeLookupDetails(raw: unknown): RechargeLookupDetails {
+  if (!raw || typeof raw !== 'object') return {};
+  const input = raw as Record<string, unknown>;
+  return Object.fromEntries(Object.keys(rechargeLookupLabels).flatMap(key => {
+    const value = input[key];
+    if (typeof value !== 'string' && typeof value !== 'number') return [];
+    if (typeof value === 'number' && !Number.isFinite(value)) return [];
+    const text = String(value).trim();
+    if (!text || text.length > 160 || /^(?:n\/?a|null|undefined|not available|unavailable|-)$/i.test(text)) return [];
+    return [[key, text]];
+  }));
+}

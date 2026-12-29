@@ -11,7 +11,9 @@ import { RechargeHelp } from './RechargeHelp';
 import { formatPrice, formatDuration, monthlyEquivalent } from '../lib/catalog';
 import { isCustomRecharge, rechargeRecommendations, type PreviousRecharge } from '../lib/rechargeRecommendations';
 import { subscriberError, subscriberRule, subscriberLabel, subscriberPlaceholder, normalizeSubscriberId } from '../lib/subscriberValidation';
-import { verifyRechargeSubscriber } from '../lib/rechargeVerification';
+import { checkRechargeSubscriber } from '../lib/rechargeVerification';
+import type { RechargeLookupDetails } from '../lib/dthLookup';
+import { RechargeCheckDetails } from './RechargeCheckDetails';
 import React, { useState, useEffect, useRef } from 'react';
 import {
   CheckCircle2,
@@ -84,7 +86,9 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
   const selectionRef = useRef('');
   useEffect(() => () => { selectionRef.current = ''; }, []);
   const [validationError, setValidationError] = useState<string | null>(null);
-  const [idCheck, setIdCheck] = useState<{ pending: boolean; verified?: boolean; message?: string } | null>(null);
+  const idCheckKey = JSON.stringify([selectedOpId, smartCardNumber, currentLang, user?.uid]);
+  const [idCheckState, setIdCheck] = useState<{ key: string; pending: boolean; verified?: boolean; message?: string; details?: RechargeLookupDetails } | null>(null);
+  const idCheck = idCheckState?.key === idCheckKey ? idCheckState : null;
   const idCheckRequest = useRef<AbortController | null>(null);
   useEffect(() => {
     setIdCheck(null);
@@ -347,20 +351,20 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
     const controller = new AbortController();
     idCheckRequest.current = controller;
     setValidationError(null);
-    setIdCheck({ pending: true });
+    setIdCheck({ key: idCheckKey, pending: true });
     const timeout = setTimeout(() => controller.abort(), 35_000);
     const unavailable = say('Automatic check is unavailable. We’ll verify your ID before recharging.', 'தானாகச் சரிபார்க்க முடியவில்லை. ரீசார்ஜ் செய்வதற்கு முன் உங்கள் எண்ணைச் சரிபார்ப்போம்.');
     try {
-      const proof = await verifyRechargeSubscriber(currentOp.id, cleanCard, currentOp.name, currentLang, controller.signal);
+      const { proof, details } = await checkRechargeSubscriber(currentOp.id, cleanCard, currentOp.name, currentLang, controller.signal);
       if (idCheckRequest.current !== controller) return;
       if (proof && !proof.startsWith('manual.')) {
-        setIdCheck({ pending: false, verified: true, message: say('Customer ID verified.', 'வாடிக்கையாளர் எண் சரிபார்க்கப்பட்டது.') });
+        setIdCheck({ key: idCheckKey, pending: false, verified: true, details, message: say('Customer ID verified.', 'வாடிக்கையாளர் எண் சரிபார்க்கப்பட்டது.') });
       } else {
-        setIdCheck({ pending: false, message: proof ? unavailable : say('ID checks are unavailable in test mode.', 'சோதனை முறையில் எண்ணைச் சரிபார்க்க முடியாது.') });
+        setIdCheck({ key: idCheckKey, pending: false, message: proof ? unavailable : say('ID checks are unavailable in test mode.', 'சோதனை முறையில் எண்ணைச் சரிபார்க்க முடியாது.') });
       }
     } catch (error) {
       if (idCheckRequest.current !== controller) return;
-      setIdCheck({ pending: false, message: controller.signal.aborted || !(error instanceof Error)
+      setIdCheck({ key: idCheckKey, pending: false, message: controller.signal.aborted || !(error instanceof Error)
         ? say('Could not check your ID. Please try again.', 'உங்கள் எண்ணைச் சரிபார்க்க முடியவில்லை. மீண்டும் முயற்சிக்கவும்.')
         : error.message });
     } finally {
@@ -613,9 +617,10 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
               </div>
 
               {idCheck?.message && (
-                <p id="subscriber-check-result" role="status" className={`text-sm ${idCheck.verified ? 'text-success' : ''}`}>
-                  {idCheck.message}
-                </p>
+                <div id="subscriber-check-result" role="status">
+                  <p className={`text-sm ${idCheck.verified ? 'text-success' : ''}`}>{idCheck.message}</p>
+                  {idCheck.verified && <RechargeCheckDetails currentLang={currentLang} details={idCheck.details} signedIn={!!user} onOpenAuth={onOpenAuth} />}
+                </div>
               )}
               {validationError && (
                 <div className="p-3 rounded-xl bg-error-soft border border-rule text-error  text-xs flex items-center gap-2  ">
@@ -784,7 +789,7 @@ export const RechargeFlow: React.FC<RechargeFlowProps> = ({
             type="button"
             onClick={handlePayClick}
             aria-busy={reviewPending}
-            disabled={!currentOp || currentOp.isEnabled === false || !canProceed || reviewPending || idCheck?.pending}
+            disabled={!currentOp || currentOp.isEnabled === false || !canProceed || reviewPending || !!idCheck?.pending}
             className={`w-full sm:w-auto px-10 py-3.5 font-bold text-sm transition-colors flex items-center justify-center gap-2 ${
               currentOp?.isEnabled === false
                 ? 'bg-error-soft text-error  border border-rule cursor-not-allowed'

@@ -1,9 +1,11 @@
 import React from 'react';
 vi.mock('../src/lib/useRewards', async () => { const { defaultRewardsSettings } = await import('../src/lib/rewards'); return { useRewardsSettings: () => ({ settings: defaultRewardsSettings, ready: f.rewardsReady }) }; });
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-const f=vi.hoisted(()=>({states:[] as any[],refs:[] as any[],effects:[] as any[],pending:[] as any[],i:0,r:0,e:0,catalog:null as any,pay:vi.fn(),rewardsReady:true,savedConnections:[] as any[],quickRecharge:false}));
+const f=vi.hoisted(()=>({states:[] as any[],refs:[] as any[],effects:[] as any[],pending:[] as any[],i:0,r:0,e:0,catalog:null as any,pay:vi.fn(),check:vi.fn(),rewardsReady:true,savedConnections:[] as any[],quickRecharge:false}));
 vi.mock('react',async original=>({...await original<any>(),useState:(initial:any)=>{const i=f.i++;if(!(i in f.states))f.states[i]=typeof initial==='function'?initial():initial;return[f.states[i],(v:any)=>f.states[i]=typeof v==='function'?v(f.states[i]):v]},useRef:(initial:any)=>f.refs[f.r++]||={current:initial},useEffect:(fn:any,deps:any[])=>{const i=f.e++;if(!f.effects[i]||deps.some((d,j)=>!Object.is(d,f.effects[i][j]))){f.effects[i]=deps;f.pending.push(fn)}}}));
 vi.mock('../src/lib/planCatalogService',async original=>({...await original<any>(),PlanCatalogService:{subscribeToPlans:(callback:any)=>{f.catalog=callback;return()=>{}},getRecommendedPlan:(plans:any[],operator:string,type:string,duration:number)=>plans.find(p=>p.operator===operator&&p.pack_type===type&&p.duration_months===duration)}}));
+vi.mock('../src/lib/rechargeVerification', () => ({ checkRechargeSubscriber: f.check }));
+import {RechargeCheckDetails} from '../src/components/RechargeCheckDetails';
 import {RechargeFlow} from '../src/components/RechargeFlow';
 import { Select, SelectContent } from '../src/components/ui/select';
 import {getOperatorTheme} from '../src/lib/theme';
@@ -290,4 +292,19 @@ it('holds the custom amount and recommendations together until catalog and price
   tree = settle('', custom);
   expect(tree.some(node => node.props.name === 'repeat-recharge-plan')).toBe(true);
   expect(tree.find(node => node.props.id === 'custom-amount-input').props.value).toBe('345');
+});
+
+it('shows provider details only after explicit Check and clears the display when the subscriber changes', async () => {
+  settle('default'); await new Promise(resolve => setTimeout(resolve, 0)); f.catalog(plans);
+  f.check.mockResolvedValueOnce({ proof: 'verified-proof', details: { name: 'Example customer', last_recharge_date: '25/12/2026' } });
+  let tree = settle('default');
+  expect(tree.some(node => node.type === RechargeCheckDetails)).toBe(false);
+  await tree.find(node => node.props.className === 'recharge-id-check').props.onClick();
+  tree = settle('default');
+  const result = tree.find(node => node.type === RechargeCheckDetails);
+  expect(result.props.details).toEqual({ name: 'Example customer', last_recharge_date: '25/12/2026' });
+  expect(f.check).toHaveBeenCalledWith('tata_play', '1234567890', 'Tata Play', 'en', expect.any(AbortSignal));
+  expect(f.pay).not.toHaveBeenCalled();
+  tree.find(node => node.props.id === 'smart-card-input').props.onChange({ target: { value: '1234567891' } });
+  expect(draw('default').some(node => node.type === RechargeCheckDetails)).toBe(false);
 });
