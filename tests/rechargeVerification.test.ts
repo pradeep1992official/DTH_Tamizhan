@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { classifyRechargeVerification, createRechargeVerificationProof, validRechargeVerificationProof } from '../server/models/rechargeVerification';
+import { classifyRechargeVerification, createRechargeVerificationProof, validRechargeVerificationProof, validManualRechargeVerificationProof } from '../server/models/rechargeVerification';
 import type { DthLookupResponse } from '../src/lib/dthLookup';
 describe('background recharge verification', () => {
   afterEach(() => vi.unstubAllEnvs());
@@ -27,4 +27,16 @@ describe('background recharge verification', () => {
     expect(validRechargeVerificationProof(proof, 'airtel_dth', '3012345678', now + 600000)).toBe(false);
     expect(validRechargeVerificationProof(proof.replace(/.$/, 'z'), 'airtel_dth', '3012345678', now)).toBe(false);
   });
+});
+
+it('cannot promote a manual proof into a verified proof or change its target', () => {
+  vi.stubEnv('RAZORPAY_KEY_SECRET', 'fixture-secret');
+  try {
+    const now = 1800000000000, proof = createRechargeVerificationProof('tata_play', '1552135000', now, true);
+    expect(validManualRechargeVerificationProof(proof, 'tata_play', '1552135000', now)).toBe(true);
+    expect(validRechargeVerificationProof(proof.replace('manual.', ''), 'tata_play', '1552135000', now)).toBe(false);
+    expect(validManualRechargeVerificationProof(proof, 'airtel_dth', '1552135000', now)).toBe(false);
+    expect(validManualRechargeVerificationProof(proof, 'tata_play', '1552135001', now)).toBe(false);
+    expect(validManualRechargeVerificationProof(proof, 'tata_play', '1552135000', now + 600000)).toBe(false);
+  } finally { vi.unstubAllEnvs(); }
 });

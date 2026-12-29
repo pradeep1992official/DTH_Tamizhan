@@ -15,6 +15,7 @@ export async function verifyRechargeSubscriber(operator: string, smartCardNumber
     });
     const data = await response.json();
     if (response.ok && data.success === true && typeof data.proof === 'string') return data.proof;
+    if (response.status === 503 && data.code === 'MANUAL_REVIEW' && typeof data.proof === 'string' && /^manual\.\d{13}\.[a-f0-9]{64}$/.test(data.proof)) return data.proof;
     if (data.code === 'NOT_FOUND') throw new Error(notFound);
     throw new Error(unavailable);
   } catch (error) {

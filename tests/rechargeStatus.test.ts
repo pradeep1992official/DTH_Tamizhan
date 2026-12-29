@@ -48,3 +48,11 @@ it('excludes seeded orders from customer, pending and history feeds while retain
   expect(customers[0]).toMatchObject({ orderId: 'order_1', paymentId: 'pay_1', testMode: true });
   expect((await getRechargeOrders())).toHaveLength(1);
 });
+
+it('requires explicit manual verification before completing an unverified paid order', async () => {
+  fixture.payments[0].manualVerificationRequired = true;
+  expect((await getRechargeOrders())[0]).toMatchObject({ manualVerificationRequired: true, rechargeStatus: 'pending' });
+  await expect(updatePaidRechargeStatus('order_1', 'completed', undefined, 'OP-123')).rejects.toThrow('Confirm the subscriber ID');
+  expect(fixture.write).not.toHaveBeenCalled();
+  expect(await updatePaidRechargeStatus('order_1', 'completed', undefined, 'OP-123', true)).toMatchObject({ manualVerificationRequired: true, manualVerificationConfirmedAt: expect.any(String), rechargeStatus: 'completed' });
+});

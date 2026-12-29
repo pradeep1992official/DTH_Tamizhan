@@ -27,3 +27,10 @@ it('labels test transactions and prevents real fulfilment instructions', () => {
   expect(email.textContent).toContain('Do not fulfil');
   expect(email.htmlContent).not.toContain('/undefined');
 });
+
+it('warns the operations team to verify unverified orders before recharge', () => {
+  const email = adminOrderEmail({ ...payment, manualVerificationRequired: true });
+  expect(email.subject).toContain('[MANUAL ID CHECK]');
+  expect(email.textContent).toContain('Confirm the subscriber ID and operator before recharging');
+  expect(email.htmlContent).toContain('MANUAL ID VERIFICATION REQUIRED');
+});
