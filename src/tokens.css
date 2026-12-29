@@ -74,6 +74,11 @@
 }
 :root {
   color-scheme: light;
+  color-scheme: only light;
+  /* Standard sRGB fallbacks for engines without color-mix support. */
+  --shadow-control: 0 1px 3px rgba(41,35,35,.10);
+  --shadow-card: 0 2px 6px rgba(41,35,35,.04);
+  --shadow-lift: 0 16px 48px -16px rgba(41,35,35,.22);
   --operator-sun-direct: #D7231E;
   --operator-tata-play: #E40066;
   --operator-airtel-dth: #E93031;
@@ -152,4 +157,12 @@
   --asset-10b981: #10B981;
   --asset-ef4444: #EF4444;
   --asset-e40066: #E40066;
+}
+
+@supports (color: color-mix(in oklab, #000 10%, transparent)) {
+  :root {
+    --shadow-control: 0 1px 3px color-mix(in oklab, var(--color-ink) 10%, transparent);
+    --shadow-card: 0 2px 6px color-mix(in oklab, var(--color-ink) 4%, transparent);
+    --shadow-lift: 0 16px 48px -16px color-mix(in oklab, var(--color-ink) 22%, transparent);
+  }
 }

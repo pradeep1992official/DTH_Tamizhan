@@ -1597,7 +1597,7 @@ html[lang="ta"] :is(.task-language,.tabular-nums) { unicode-bidi: isolate; }
 @media (max-width: 800px) {
   .app-footer { display: none; }
   .home-mobile { display: grid; gap: 16px; max-width: 36rem; margin-inline: auto; padding: 20px 16px 64px; }
-  .home-mobile ~ :is(.home-welcome-hero, .launch-details) { display: none; }
+  .home-mobile ~ .home-welcome-hero, .home-lower .launch-details { display: none; }
   .home-mobile h1 { color: var(--color-brand); font-size: clamp(24px, 6vw, 32px); font-weight: 750; line-height: 1.2; }
   .home-mobile h2 { font-size: 17px; font-weight: 700; }
   .home-mobile-connection { display: grid; gap: 12px; padding: 16px; border: 1px solid var(--color-rule); border-radius: 14px; background: var(--color-paper); }
@@ -1842,6 +1842,9 @@ html[lang="ta"] .home-welcome-hero .home-hero-heading h1{max-width:800px;font-si
 .connection-card .connection-actions>button{min-height:44px}
 @media(max-width:360px){.connection-card .connection-detail-row{grid-template-columns:96px minmax(0,1fr);gap:8px}.connection-card .connection-expiry-row{column-gap:4px}}
 
+.home-lower { display:contents; }
+.home-lower-title, .home-mobile-contact, .home-lower .home-shop-mobile { display:none; }
+
 /* Homepage share is secondary to the service actions, with full-size mobile controls. */
 .home-referral-card { display:grid; gap:12px; width:calc(100% - 32px); max-width:52rem; box-sizing:border-box; margin:20px auto; padding:16px; border:1px solid var(--color-rule); border-radius:14px; background:var(--color-paper); color:var(--color-ink); }
 .home-referral-heading { display:flex; align-items:flex-start; gap:10px; min-width:0; }
@@ -1861,7 +1864,50 @@ html[lang="ta"] .home-welcome-hero .home-hero-heading h1{max-width:800px;font-si
 .home-referral-manual input { width:100%; min-width:0; padding:10px; border:1px solid var(--color-rule); border-radius:8px; color:var(--color-brand); }
 .home-referral-status button { margin-inline-start:8px; }
 @media(max-width:800px) {
+  /* One compact secondary group; no isolated cards or extra 64px gap. */
   .home-mobile { padding-bottom:0; }
-  .home-referral-card { max-width:34rem; margin:16px auto 64px; }
+  .home-lower {
+    display:grid; grid-template-columns:minmax(0,1fr); gap:0;
+    max-width:36rem; margin:20px auto 0; padding:0 16px 20px;
+  }
+  .home-lower .home-lower-title {
+    display:block; font-size:16px; font-weight:750; line-height:1.5;
+    color:#64182F; margin:0 0 10px; max-width:none;
+  }
+  .home-lower .home-shop-desktop { display:none; }
+  .home-lower .shop-home-mobile { display:grid; grid-template-columns:24px minmax(0,1fr) 20px;
+    gap:10px; min-height:56px; width:100%; margin:0;
+    padding:12px 14px; border:1px solid #E2D5C4; border-radius:12px 12px 0 0;
+    background:#FFFDF8; color:#64182F; font-size:15px; font-weight:700;
+  }
+  .home-lower .shop-home-link span { min-width:0; overflow-wrap:anywhere; }
+  .home-lower .home-referral-card {
+    width:100%; max-width:none; margin:0; padding:14px;
+    border:1px solid #E2D5C4; border-top:0; border-radius:0;
+    background:#FFFDF8; gap:8px;
+  }
+  .home-lower .home-referral-heading h2 { font-size:16px; max-width:none; }
+  .home-lower .home-referral-heading p { font-size:13px; }
+  .home-lower .home-referral-heading svg { width:22px; height:22px; }
+  .home-lower .home-referral-actions { grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:8px; }
+  .home-lower .home-referral-actions > * { padding:8px; font-size:13px; text-decoration:none; }
+  .home-lower .home-referral-whatsapp { background:#216947; color:#FFFDF8; }
+  .home-lower .home-referral-copy { color:#64182F; border-color:#E2D5C4; }
+  .home-lower .home-referral-signin { min-height:44px; padding:4px 0; font-size:13px; }
+  .home-lower .home-mobile-contact {
+    display:grid; grid-template-columns:repeat(2,minmax(0,1fr));
+    border:1px solid #E2D5C4; border-top:0; border-radius:0 0 12px 12px;
+    background:#FFFDF8;
+  }
+  .home-lower .home-mobile-contact a {
+    gap:6px; min-width:0; padding:8px; min-height:48px; text-align:center;
+    line-height:1.4; font-size:13px; font-weight:650; text-decoration:none;
+  }
+  .home-lower .home-mobile-contact a + a { border-left:1px solid #E2D5C4; }
+  .home-lower .home-mobile-contact svg { flex:none; }
+  .home-lower :is(a,button):focus-visible { outline-offset:-3px; }
 }
-@media(max-width:520px) { .home-referral-actions { grid-template-columns:minmax(0,1fr); } }
+@media(max-width:360px) {
+  .home-lower .home-referral-actions { grid-template-columns:minmax(0,1fr); }
+
+}

@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import type { DthConnection, DthOperator, DthOperatorId, Language, RechargeOrder, UserProfile } from '../../types';
-import { CreditCard, Tv, Wrench, ArrowRight, ChevronDown, FileCheck2, Search, Phone } from '../../lib/icons';
+import { CreditCard, Tv, Wrench, ArrowRight, ChevronDown, FileCheck2, Search, Phone, ShoppingBag } from '../../lib/icons';
 import { WhatsappLogo } from '../../lib/icons';
 import { visibleCatalog } from '../../lib/newConnectionBrowse';
 import { packPackageType, type CatalogData } from '../../lib/newConnectionCatalog';
@@ -120,9 +120,6 @@ export function LaunchHomeContent({ currentLang: lang, catalog, user, isSignedIn
         {recent && <Link className="is-completed" to="/history"><span>{say('Recharge successful', 'ரீசார்ஜ் வெற்றி')} · {currency.format(recent.amount)}</span><ArrowRight aria-hidden="true" /></Link>}
         {openService?.hasSupportReply && <Link className="is-reply" to={`/my-tickets?ticket=${encodeURIComponent(openService.id)}`}><span>{say('Support team replied', 'உதவிக் குழு பதிலளித்துள்ளது')}</span><ArrowRight aria-hidden="true" /></Link>}
       </section>}
-      <div className="home-mobile-contact">
-        <a href={`tel:${BUSINESS_DETAILS.phone.replace(/[^+\d]/g, '')}`}><Phone size={18} aria-hidden="true" />{say('Call Us', 'அழைக்க')}</a>
-      </div>
     </section>
     <section className="launch-hero home-services-hero home-welcome-hero" aria-labelledby="launch-hero-title">
       <img className="launch-hero-image" src="/images/dth-family-hero.webp" srcSet="/images/dth-family-hero-480.webp 480w, /images/dth-family-hero-768.webp 768w, /images/dth-family-hero-1280.webp 1280w, /images/dth-family-hero.webp 1536w" sizes="(max-width: 767px) 100vw, 60vw" width="1536" height="1024" fetchPriority="high" decoding="async" alt="" aria-hidden="true" />
@@ -159,7 +156,16 @@ export function LaunchHomeContent({ currentLang: lang, catalog, user, isSignedIn
         details.focus({ preventScroll: true });
       }}>{say('Scroll to explore', '\u0bae\u0bc7\u0bb2\u0bc1\u0bae\u0bcd \u0baa\u0bbe\u0bb0\u0bcd\u0b95\u0bcd\u0b95')}<ChevronDown size={20} aria-hidden="true" /></button>)}
     </section>
-    <HomeReferralShare key={isSignedIn ? user?.uid ?? "signed-in" : "guest"} lang={lang} referral={referral} isSignedIn={isSignedIn} onOpenAuth={onOpenAuth} />
-    <HomeDetails currentLang={lang} catalog={catalog} recharge={recharge} serverRendered={serverRendered} />
+    <div className="home-lower">
+      <h2 className="home-lower-title">{say('More from DTH Tamizhan', 'DTH தமிழனின் கூடுதல் சேவைகள்')}</h2>
+      <Link to="/shop" className="shop-home-link home-shop-mobile"><ShoppingBag size={24} aria-hidden="true" /><span>{say('Shop DTH accessories', 'DTH உபகரணக் கடை')}</span><ArrowRight size={20} aria-hidden="true" /></Link>
+      <HomeReferralShare key={isSignedIn ? user?.uid ?? "signed-in" : "guest"} lang={lang} referral={referral} isSignedIn={isSignedIn} onOpenAuth={onOpenAuth} />
+      <HomeDetails currentLang={lang} catalog={catalog} recharge={recharge} serverRendered={serverRendered} />
+      <Link to="/shop" className="shop-home-link home-shop-desktop"><ShoppingBag size={24} aria-hidden="true" /><span>{say('Shop DTH accessories', 'DTH உபகரணக் கடை')}</span><ArrowRight size={20} aria-hidden="true" /></Link>
+      <div className="home-mobile-contact">
+        <a href={`tel:${BUSINESS_DETAILS.phone.replace(/[^+\d]/g, '')}`}><Phone size={18} aria-hidden="true" />{say('Call us', 'அழைக்க')}</a>
+        <Link to="/faq">{say('FAQs', 'கேள்வி பதில்கள்')}<ArrowRight size={16} aria-hidden="true" /></Link>
+      </div>
+    </div>
   </>;
 }

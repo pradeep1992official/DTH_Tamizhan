@@ -35,7 +35,6 @@ import {
   useLocation,
   useParams
 } from 'react-router-dom';
-import { ShoppingBag } from './lib/icons';
 import { Header } from './components/Header';
 const RechargeFlow = React.lazy(() => import('./components/RechargeFlow').then(module => ({ default: module.RechargeFlow })));
 const AuthModal = React.lazy(() => import('./components/AuthModal').then(module => ({ default: module.AuthModal })));
@@ -695,7 +694,6 @@ export function MainApp() {
           <Route path="/dealer" element={<Navigate to="/admin/pending" replace />} />
           <Route path="*" element={<ErrorPage status={404} currentLang={currentLang} />} />
         </Routes>
-        {location.pathname === '/' && <Link to="/shop" className="shop-home-link"><ShoppingBag size={24} aria-hidden="true" /><span>{currentLang === 'ta' ? 'DTH உபகரணக் கடை' : 'Shop DTH accessories'}</span><span aria-hidden="true">→</span></Link>}
         </React.Suspense>
       </main>
 
