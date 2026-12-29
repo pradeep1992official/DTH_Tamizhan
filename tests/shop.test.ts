@@ -1,5 +1,5 @@
 import { describe,it,expect } from 'vitest';
-import { categories,checkShopItems,defaultShopSettings,nextShopStatuses,readyToOpen,shopOrderSchema,shopProductSchema,shopMoney } from '../src/lib/shop';
+import { categories,isShopPinServiceable,checkShopItems,defaultShopSettings,nextShopStatuses,readyToOpen,shopOrderSchema,shopProductSchema,shopMoney } from '../src/lib/shop';
 import { pageMetadata } from '../src/lib/pageMetadata';
 
 const product={sku:'REMOTE-001',name:'Fixture remote',nameTa:'',category:categories[0],description:'',descriptionTa:'',compatibility:'',compatibilityTa:'',price:25000,stock:3,active:true,image:'',revision:1};
@@ -8,9 +8,10 @@ describe('shop invariants',()=>{
   it('defaults to closed and requires approved bilingual policies',()=>{
     expect(defaultShopSettings.open).toBe(false);expect(readyToOpen(defaultShopSettings)).toBe(false);
     const bilingual={en:'Provided policy',ta:'விதி'};
-    expect(readyToOpen({...defaultShopSettings,shipping:bilingual,returns:bilingual,refunds:bilingual})).toBe(true);
+    expect(readyToOpen({...defaultShopSettings,shipping:bilingual,returns:bilingual,refunds:bilingual,serviceablePins:['641001'],deliveryDaysMin:2,deliveryDaysMax:5,returnWindowDays:7,refundDaysMax:7})).toBe(true);
     expect(readyToOpen({...defaultShopSettings,shipping:bilingual,returns:bilingual,refunds:{en:'A',ta:''}})).toBe(false);
   });
+  it('blocks unconfigured or non-serviceable PIN codes',()=>{expect(isShopPinServiceable('641001',[])).toBe(false);expect(isShopPinServiceable('641001',['641001'])).toBe(true);expect(isShopPinServiceable('641002',['641001'])).toBe(false);expect(isShopPinServiceable('641002',['641'])).toBe(true);expect(isShopPinServiceable('641',['641'])).toBe(false);});
   it('validates SKU, stock, price and photo destination',()=>{
     const {revision,...input}=product;
     expect(shopProductSchema.parse({...input,sku:'remote-001'}).sku).toBe(product.sku);
