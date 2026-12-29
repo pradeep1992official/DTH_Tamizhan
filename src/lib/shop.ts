@@ -22,15 +22,29 @@ export const defaultShopSettings: ShopSettings = {
 export function readyToOpen(s: Omit<ShopSettings,'revision'>) {
   return [s.shipping, s.returns, s.refunds].every(p => p.en.length > 0 && p.ta.length > 0);
 }
-export const shopOrderSchema = z.object({
-  requestId: z.string().uuid(), items: z.array(z.object({ sku: skuSchema, quantity: z.number().int().min(1).max(20), price: money.positive() }).strict()).min(1).max(20),
+export const shopAddressSchema = z.object({
   name: text(100).min(1), phone: z.string().trim().regex(/^[6-9][0-9]{9}$/), address: text(500).min(10), city: text(80).min(1), state: text(80).min(1), pincode: z.string().trim().regex(/^[1-9][0-9]{5}$/),
+}).strict();
+export type ShopAddress = z.infer<typeof shopAddressSchema>;
+export const savedShopAddressSchema = shopAddressSchema.extend({ label: text(40).optional() });
+export type SavedShopAddress = z.infer<typeof savedShopAddressSchema> & { id: string };
+export const shopOrderSchema = shopAddressSchema.extend({
+  requestId: z.string().uuid(), items: z.array(z.object({ sku: skuSchema, quantity: z.number().int().min(1).max(20), price: money.positive() }).strict()).min(1).max(20),
   policyRevision: z.number().int().positive(), shippingFee: money, acceptPolicies: z.literal(true),
 }).strict().refine(o => new Set(o.items.map(i => i.sku)).size === o.items.length, 'Duplicate product.');
-export const shopStatuses = ['requested','confirmed','shipped','delivered','cancelled','returned'] as const;
+export const shopStatuses = ['requested','confirmed','packed','shipped','delivered','cancelled','returned'] as const;
 export type ShopStatus = typeof shopStatuses[number];
 export function nextShopStatuses(s: ShopStatus): ShopStatus[] {
-  return ({requested:['confirmed','cancelled'],confirmed:['shipped','cancelled'],shipped:['delivered','returned'],delivered:['returned'],cancelled:[],returned:[]} as Record<ShopStatus,ShopStatus[]>)[s];
+  const transitions: Record<ShopStatus,ShopStatus[]> = {
+    requested:['confirmed','cancelled'],
+    confirmed:['shipped','cancelled'],
+    packed:['shipped','cancelled'],
+    shipped:['delivered','returned'],
+    delivered:['returned'],
+    cancelled:[],
+    returned:[],
+  };
+  return transitions[s];
 }
 export type ShopOrder = {
   id: string; status: ShopStatus; items: { sku: string; name: string; quantity: number; price: number }[];

@@ -33,6 +33,7 @@ describe('shop invariants',()=>{
   it('enforces order state transitions and correct paise conversion',()=>{
     expect(nextShopStatuses('requested')).toEqual(['confirmed','cancelled']);
     expect(nextShopStatuses('confirmed')).toEqual(['shipped','cancelled']);
+    expect(nextShopStatuses('packed')).toEqual(['shipped','cancelled']);
     expect(nextShopStatuses('delivered')).toEqual(['returned']);
     expect(nextShopStatuses('returned')).toEqual([]);
     expect(shopMoney(25000)).toContain('250');

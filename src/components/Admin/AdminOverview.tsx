@@ -2,6 +2,10 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 
 const queues = [
+  ['shopReview', 'Shop orders awaiting review', '/admin/shop?status=requested', 'Review stock before confirming'],
+  ['shopShip', 'Shop orders to dispatch', '/admin/shop?status=ready', 'Hand parcels to the courier and record tracking'],
+  ['shopDelivery', 'Shop orders in transit', '/admin/shop?status=shipped', 'Mark orders delivered after courier confirmation'],
+  ['shopStock', 'Out-of-stock shop products', '/admin/shop?stock=out', 'Update stock quantities after restocking'],
   ['pending', 'Paid recharges awaiting processing', '/admin/pending', 'Payment received, fulfillment pending'],
   ['contact', 'Bookings awaiting contact', '/admin/new-connections?status=received', 'Contact the customer'],
   ['scheduling', 'Bookings awaiting scheduling', '/admin/new-connections?stage=scheduling', 'Contacted or booked, visit details pending'],
@@ -23,7 +27,7 @@ export function formatOverviewCount(count: QueueCount | null | undefined, loadin
   if (typeof count === 'number') return String(count);
   return `${count.live} live${count.unknown ? ` · ${count.unknown} mode not recorded` : ''}`;
 }
-const attentionQueues = new Set(['pending', 'review', 'overdue', 'technician']);
+const attentionQueues = new Set(['pending', 'review', 'overdue', 'technician', 'shopReview', 'shopShip', 'shopStock']);
 
 export function AdminOverview({ getAuthHeaders }: { getAuthHeaders: () => Promise<Record<string, string>> }) {
   const [counts, setCounts] = useState<Record<string, QueueCount | null>>({});

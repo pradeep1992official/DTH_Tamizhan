@@ -24,6 +24,13 @@ rechargeWebhookRouter.post('/api/webhooks/recharges', express.raw({ type: 'appli
     if (['payment.captured', 'order.paid', 'payment.failed'].includes(event.event)) {
       const p = event.payload?.payment?.entity; let o = event.payload?.order?.entity;
       if (!o && p?.order_id && p?.notes?.dth_app !== 'dth-tamizhan') o = await razorpayClient().orders.fetch(p.order_id);
+      if (o?.notes?.purpose === 'shop') {
+        if (event.event !== 'payment.failed') {
+          const { reconcileShopPayment } = await import('./shop');
+          await reconcileShopPayment(o.notes.checkout_id, o.id, p?.id);
+        }
+        res.json({ success: true }); return;
+      }
       if (o?.notes?.purpose === 'new_connection' || p?.notes?.purpose === 'new_connection') {
         if (o) event.payload.order = { entity: o };
         const { handleNewConnectionRazorpayEvent } = await import('../models/newConnectionOrders');

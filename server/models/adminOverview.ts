@@ -65,6 +65,10 @@ export async function adminOverviewCounts(now = new Date()) {
     open: countRecords('tickets', ticketQueueFilters({ type: 'support', queue: 'open' }, now.getTime())),
     technician: countRecords('server_service_requests', operatorEscalationFilters),
     renewals: renewalCount(now),
+    shopReview: countRecords('shop_orders', [{field:'status',op:'eq',value:'requested'}]),
+    shopShip: countRecords('shop_orders', [{field:'status',op:'in',value:['confirmed','packed']}]),
+    shopDelivery: countRecords('shop_orders', [{field:'status',op:'eq',value:'shipped'}]),
+    shopStock: countRecords('shop_products', [{field:'active',op:'eq',value:true},{field:'stock',op:'eq',value:0}]),
   };
   const entries = Object.entries(queues);
   const results = await Promise.allSettled(entries.map(([, promise]) => promise));

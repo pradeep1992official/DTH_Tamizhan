@@ -8,6 +8,7 @@ import { paymentAuthHeaders } from '../lib/paymentAuth';
 import { localizeCustomerError } from '../lib/customerMessages';
 import { Link } from 'react-router-dom';
 import type { DthConnection, Language, UserProfile } from '../types';
+import { AccountShopAddresses } from './shop/AccountShopAddresses';
 
 interface AccountPageProps {
   user: UserProfile | null;
@@ -126,6 +127,7 @@ export function AccountPage({ recharge = clientRechargeEnabled(), hasPastRecharg
         </section>
       </div>
       <div className="account-secondary account-settings">
+        <AccountShopAddresses lang={currentLang} />
         <section className="account-card account-profile">
           <div className="account-identity">
             <span className="account-avatar" aria-hidden="true">{Array.from(displayName)[0]?.toLocaleUpperCase()}</span>
