@@ -12,7 +12,7 @@ vi.mock('../server/models/rewards', async () => ({ readRewardsSettings: async ()
 vi.mock('../server/models/rechargeRecovery', () => ({ rememberRechargeOrder: vi.fn(), reconcileRechargePayment: vi.fn() }));
 vi.mock('../server/razorpay', () => ({ razorpayClient: () => ({ orders: { create: f.create } }), verifyPaymentSignature: vi.fn() }));
 import { paymentsRouter } from '../server/routes/payments';
-import { validRechargeVerificationProof } from '../server/models/rechargeVerification';
+import { validRechargeVerificationProof, validManualRechargeVerificationProof } from '../server/models/rechargeVerification';
 beforeEach(() => {
   vi.clearAllMocks(); vi.stubEnv('RECHARGE_ENABLED', 'true'); vi.stubEnv('PAYMENT_MODE', 'production'); vi.stubEnv('RAZORPAY_KEY_SECRET', 'fixture-secret');
   vi.stubEnv('DTH_CUSTOMER_LOOKUP_ENABLED', 'true');
@@ -45,9 +45,21 @@ it('blocks the wrong operator; does not disclose details or try other operators'
   expect(f.lookup).toHaveBeenCalledOnce();
   expect(f.create).not.toHaveBeenCalled();
 });
-it('blocks an unavailable provider rather than calling it a mismatch', async () => {
+it('allows an unavailable lookup only with a signed manual review proof and customer confirmation', async () => {
   f.lookup.mockResolvedValue({ mode: 'live', success: false, outcome: 'pending', details: null });
-  expect(await check('/api/recharge/check-subscriber', input)).toEqual({ status: 503, body: { success: false, code: 'UNAVAILABLE' } });
+  const result = await check('/api/recharge/check-subscriber', input);
+  expect(result.status).toBe(503);
+  expect(result.body).toMatchObject({ success: false, code: 'MANUAL_REVIEW' });
+  const proof = result.body.proof;
+  expect(validManualRechargeVerificationProof(proof, input.operator, input.smartCardNumber)).toBe(true);
+  expect(validRechargeVerificationProof(proof, input.operator, input.smartCardNumber)).toBe(false);
+  const order = { operator: input.operator, smartCardNumber: input.smartCardNumber, packId: 'custom', customAmount: 100, verificationProof: proof };
+  expect((await check('/api/create-order', order)).status).toBe(422);
+  expect((await check('/api/create-order', { ...order, smartCardNumber: '3012345679', manualVerificationConfirmed: true })).status).toBe(422);
+  f.create.mockImplementation(async ({ amount, currency }) => ({ id: 'order_fixture', amount, currency }));
+  expect((await check('/api/create-order', { ...order, manualVerificationConfirmed: true })).status).toBe(200);
+  expect(f.create).toHaveBeenCalledOnce();
+  expect(f.create.mock.calls[0][0].notes.dth_manual_verification).toBe('required');
 });
 it('requires App Check and rejects a direct unverified payment request', async () => {
   expect((await check('/api/recharge/check-subscriber', input, false)).status).toBe(403);

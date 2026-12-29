@@ -25,7 +25,8 @@ export function mergePaidRechargeOrders(existing: RechargeOrder[], payments: Pay
       // Keep fulfillment status, but remove failed/refunded payments from the paid queue.
       result[index] = { ...result[index], paymentStatus: payment.status === 'paid' ? 'paid' : payment.status === 'initiated' ? 'initiated' : 'failed', testMode: payment.testMode, paymentId: payment.id,
         customerName: payment.customerName !== 'Subscriber' ? payment.customerName : result[index].customerName,
-        registeredMobile: payment.customerPhone || result[index].registeredMobile };
+        registeredMobile: payment.customerPhone || result[index].registeredMobile,
+        ...(payment.manualVerificationRequired ? { manualVerificationRequired: true } : {}) };
       continue;
     }
     if (payment.status !== 'paid' || payment.providerStatus !== 'captured') continue;
@@ -38,6 +39,7 @@ export function mergePaidRechargeOrders(existing: RechargeOrder[], payments: Pay
       paymentMethod: payment.paymentMethod as RechargeOrder['paymentMethod'], paymentStatus: 'paid',
       rechargeStatus: 'pending', operatorRefId: '', createdAt: payment.createdAt, updatedAt: payment.createdAt,
       testMode: payment.testMode, paymentId: payment.id,
+      ...(payment.manualVerificationRequired ? { manualVerificationRequired: true } : {}),
     });
   }
   return result.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
@@ -55,7 +57,7 @@ export async function getRechargeOrders(): Promise<RechargeOrder[]> {
 
 export const getCustomerRechargeOrders = getRechargeOrders;
 
-export async function updatePaidRechargeStatus(orderId: string, status: RechargeOrder['rechargeStatus'], workerNotes?: string, operatorRefId?: string): Promise<RechargeOrder> {
+export async function updatePaidRechargeStatus(orderId: string, status: RechargeOrder['rechargeStatus'], workerNotes?: string, operatorRefId?: string, manualVerificationConfirmed = false): Promise<RechargeOrder> {
   const payments = usesFirestore() ? await limitedRecords<PaymentLedgerEntry>(collections.payments, [{ field: 'orderId', op: 'eq', value: orderId }], 2) : await readPaymentLedger();
   const saved = usesFirestore() ? (await getAdminFirestore().getAll(...[false, true].map(test => getAdminFirestore().collection(collections.recharges).doc(paymentKey(orderId, test))))).filter(doc => doc.exists).map(doc => doc.data() as RechargeOrder) : await readSavedRechargeOrders();
   const order = mergePaidRechargeOrders(saved, payments).find(item => item.orderId === orderId);
@@ -75,9 +77,10 @@ export async function updatePaidRechargeStatus(orderId: string, status: Recharge
       const current = latestOrder.exists ? latestOrder.data() as RechargeOrder : order;
       if (current.rechargeStatus === status) return current;
       if (current.rechargeStatus === 'completed') throw new PaymentError(409, 'This recharge has already been completed.');
+      if (status === 'completed' && (provider.manualVerificationRequired || current.manualVerificationRequired) && !manualVerificationConfirmed) throw new PaymentError(409, 'Confirm the subscriber ID and operator manually before completing this recharge.');
       const now = new Date().toISOString();
       const updated = { ...current, rechargeStatus: status, ...(operatorRefId ? { operatorRefId } : {}), workerNotes: workerNotes || current.workerNotes, updatedAt: now,
-        ...(status === 'completed' ? { completedAt: now, receiptPending: true } : {}) };
+        ...(status === 'completed' ? { completedAt: now, receiptPending: true, ...((provider.manualVerificationRequired || current.manualVerificationRequired) ? { manualVerificationRequired: true, manualVerificationConfirmedAt: now } : {}) } : {}) };
       const reward = status === 'completed' ? await prepareReferralReward(transaction, current.user_id, 'recharge', orderId, current.testMode === true) : null;
       reward?.(); transaction.set(orderRef, cleanData(updated)); return updated;
     });
@@ -86,9 +89,10 @@ export async function updatePaidRechargeStatus(orderId: string, status: Recharge
   }
   if (order.rechargeStatus === status) return order;
   if (order.rechargeStatus === 'completed') throw new PaymentError(409, 'This recharge has already been completed.');
+  if (status === 'completed' && (payment.manualVerificationRequired || order.manualVerificationRequired) && !manualVerificationConfirmed) throw new PaymentError(409, 'Confirm the subscriber ID and operator manually before completing this recharge.');
   const now = new Date().toISOString();
   const updated = { ...order, rechargeStatus: status, ...(operatorRefId ? { operatorRefId } : {}), workerNotes: workerNotes || order.workerNotes,
-    updatedAt: now, ...(status === 'completed' ? { completedAt: now } : {}) };
+    updatedAt: now, ...(status === 'completed' ? { completedAt: now, ...(order.manualVerificationRequired ? { manualVerificationConfirmedAt: now } : {}) } : {}) };
   const records = [...MEMORY_RECHARGE_ORDERS];
   const index = records.findIndex(item => item.orderId === orderId);
   if (index >= 0) records[index] = updated; else records.unshift(updated);

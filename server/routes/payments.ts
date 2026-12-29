@@ -10,7 +10,7 @@ import { documentKey } from '../persistence';
 import { lookupOperatorId } from '../../src/lib/dthLookup';
 import { sharedProviderLookup, LookupLimitError } from '../models/customerDthLookup';
 import { dthLookupConfigured } from '../models/dthLookup';
-import { classifyRechargeVerification, createRechargeVerificationProof, validRechargeVerificationProof } from '../models/rechargeVerification';
+import { classifyRechargeVerification, createRechargeVerificationProof, validRechargeVerificationProof, validManualRechargeVerificationProof } from '../models/rechargeVerification';
 import { z } from 'zod';
 import { createPaymentService, paymentMode, isTestPaymentEnvironment, PaymentError } from '../payments';
 import { planModel } from '../models/planModel';
@@ -99,10 +99,12 @@ paymentsRouter.post('/api/recharge/check-subscriber', verificationLimiter, valid
     if (typeof token !== 'string' || (await getAppCheck().verifyToken(token)).appId !== firebaseConfig.appId) {
       res.status(403).json({ success: false, code: 'UNAVAILABLE' }); return;
     }
-    if (!dthLookupConfigured() || process.env.DTH_CUSTOMER_LOOKUP_ENABLED === 'false' || !process.env.RAZORPAY_KEY_SECRET) {
+    if (!process.env.RAZORPAY_KEY_SECRET) {
       res.status(503).json({ success: false, code: 'UNAVAILABLE' }); return;
     }
     await checkOperator(operator);
+    const manualReview = () => res.status(503).json({ success: false, code: 'MANUAL_REVIEW', proof: createRechargeVerificationProof(operator, subscriberId, Date.now(), true) });
+    if (!dthLookupConfigured() || process.env.DTH_CUSTOMER_LOOKUP_ENABLED === 'false') { manualReview(); return; }
     // The existing global daily paid-attempt budget remains shared across all
     // lookup flows. Guests also share a bounded daily IP scope, not a resettable cookie.
     const uid = res.locals.customer.uid as string;
@@ -110,14 +112,16 @@ paymentsRouter.post('/api/recharge/check-subscriber', verificationLimiter, valid
     const response = await sharedProviderLookup(scope, { operator: lookupOperator, subscriberId, mode: 'live', consent: true });
     const outcome = classifyRechargeVerification(response, subscriberId);
     if (outcome !== 'verified') {
-      res.status(outcome === 'not_found' ? 422 : 503).json({ success: false, code: outcome === 'not_found' ? 'NOT_FOUND' : 'UNAVAILABLE' }); return;
+      if (outcome === 'not_found') res.status(422).json({ success: false, code: 'NOT_FOUND' });
+      else manualReview();
+      return;
     }
     res.json({ success: true, proof: createRechargeVerificationProof(operator, subscriberId) });
   } catch (error) {
-    res.status(error instanceof LookupLimitError ? 429 : 503).json({ success: false, code: 'UNAVAILABLE' });
+    res.status(error instanceof LookupLimitError ? 429 : error instanceof PaymentError ? error.status : 503).json({ success: false, code: 'UNAVAILABLE' });
   }
 });
-const orderSchema = prepareSchema.omit({ idempotencyKey: true }).extend({ verificationProof: z.string().max(100).optional() }).strict();
+const orderSchema = prepareSchema.omit({ idempotencyKey: true }).extend({ verificationProof: z.string().max(100).optional(), manualVerificationConfirmed: z.boolean().optional() }).strict();
 const signatureSchema = z.object({
   razorpay_order_id: z.string().regex(/^order_[a-zA-Z0-9]+$/),
   razorpay_payment_id: z.string().regex(/^pay_[a-zA-Z0-9]+$/),
@@ -140,7 +144,8 @@ paymentsRouter.post('/api/create-order', orderCreateLimiter, validateBody(orderS
     {
       const error = subscriberError(input.operator, input.smartCardNumber);
       if (error) throw new PaymentError(400, error);
-      if (!validRechargeVerificationProof(input.verificationProof, input.operator, input.smartCardNumber)) throw new PaymentError(422, 'Please go back and review your recharge to verify the customer ID.');
+      const manual = validManualRechargeVerificationProof(input.verificationProof, input.operator, input.smartCardNumber);
+      if (!(manual && input.manualVerificationConfirmed === true) && !validRechargeVerificationProof(input.verificationProof, input.operator, input.smartCardNumber)) throw new PaymentError(422, 'Please go back and review your recharge to verify the customer ID.');
       await checkOperator(input.operator);
       const quote = calculatePayment(input, await currentQuotePlans(input.packId), await readRewardsSettings());
       amount = quote.amountPaise;
@@ -148,6 +153,7 @@ paymentsRouter.post('/api/create-order', orderCreateLimiter, validateBody(orderS
         dth_face_value_paise: String(quote.originalPaise ?? quote.amountPaise), dth_discount_paise: String(quote.discountPaise ?? 0),
         dth_plan: quote.packName.slice(0, 256), dth_pack_id: input.packId.slice(0, 256),
         dth_validity: quote.validity.slice(0, 256), dth_app: 'dth-tamizhan' };
+      if (manual) notes.dth_manual_verification = 'required';
       if (input.customerName) notes.dth_customer_name = input.customerName;
       if (input.customerPhone) notes.dth_customer_phone = input.customerPhone;
     }

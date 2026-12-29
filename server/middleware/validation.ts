@@ -32,6 +32,7 @@ export const UpdateOrderStatusSchema = z.object({
   rechargeStatus: z.enum(['pending', 'completed', 'failed']),
   workerNotes: z.string().max(500).optional(),
   operatorRefId: z.string().trim().min(1).max(100).optional(),
+  manualVerificationConfirmed: z.boolean().optional(),
 }).refine(value => value.rechargeStatus !== 'completed' || !!value.operatorRefId, { message: 'Operator confirmation reference is required.', path: ['operatorRefId'] });
 
 export const CatalogPackSchema = z.object({

@@ -37,16 +37,17 @@ export const PendingOrdersTab: React.FC<PendingOrdersTabProps> = ({
   const [completedOrder, setCompletedOrder] = useState<RechargeOrder | null>(null);
   const [confirmOrder, setConfirmOrder] = useState<RechargeOrder | null>(null);
   const [operatorRefId, setOperatorRefId] = useState('');
+  const [manualConfirmed, setManualConfirmed] = useState(false);
   const { modalRef } = useAccessibleModal({ isOpen: !!confirmOrder, onClose: () => { if (!processingIds.size) setConfirmOrder(null); } });
 
   const handleProcessOrder = async (orderId: string) => {
-    if (processingIds.has(orderId) || !operatorRefId.trim()) return;
+    if (processingIds.has(orderId) || !operatorRefId.trim() || (confirmOrder?.manualVerificationRequired && !manualConfirmed)) return;
     setProcessingIds(ids => new Set(ids).add(orderId));
     try {
       const headers = await getAuthHeaders();
       const res = await fetch('/api/admin/orders/update', {
         method: 'POST', headers,
-        body: JSON.stringify({ orderId, rechargeStatus: 'completed', operatorRefId: operatorRefId.trim(), workerNotes: 'Recharge confirmed successful by admin' }),
+        body: JSON.stringify({ orderId, rechargeStatus: 'completed', operatorRefId: operatorRefId.trim(), workerNotes: 'Recharge confirmed successful by admin', ...(confirmOrder?.manualVerificationRequired ? { manualVerificationConfirmed: manualConfirmed } : {}) }),
       });
       const data = await res.json();
       if (!res.ok || !data.success) throw new Error(data.error || 'Unable to update recharge');
@@ -68,10 +69,11 @@ export const PendingOrdersTab: React.FC<PendingOrdersTabProps> = ({
         {confirmOrder.testMode && <p className="recharge-confirm-test">TEST order · No real recharge</p>}
         <dl className="recharge-confirm-summary"><div><dt>Operator</dt><dd>{confirmOrder.operatorName}</dd></div><div><dt>Amount</dt><dd className="recharge-confirm-amount">Rs. {confirmOrder.amount.toLocaleString('en-IN')}</dd></div><div><dt>Subscriber ID</dt><dd>{confirmOrder.smartCardNumber}</dd></div><div className="recharge-confirm-reference"><dt>Order reference</dt><dd>{confirmOrder.orderId}</dd></div></dl>
         <form onSubmit={event => { event.preventDefault(); void handleProcessOrder(confirmOrder.orderId); }}>
+          {confirmOrder.manualVerificationRequired && <label className="block text-sm font-semibold"><input type="checkbox" checked={manualConfirmed} onChange={event => setManualConfirmed(event.target.checked)} /> I manually verified the subscriber ID and operator before recharge.</label>}
           <label htmlFor="recharge-operator-reference">Operator confirmation reference <span>(required)</span></label>
           <input id="recharge-operator-reference" aria-describedby="recharge-confirm-help" autoFocus required maxLength={100} placeholder="Enter reference from operator" value={operatorRefId} onChange={event => setOperatorRefId(event.target.value)} disabled={processingIds.has(confirmOrder.orderId)} />
           <p id="recharge-confirm-help">Use the operator’s success reference to mark this order completed.</p>
-          <div className="recharge-confirm-actions"><button type="button" disabled={processingIds.has(confirmOrder.orderId)} onClick={() => setConfirmOrder(null)} className="admin-quiet">Cancel</button><button type="submit" disabled={!operatorRefId.trim() || processingIds.has(confirmOrder.orderId)} className="admin-primary">{processingIds.has(confirmOrder.orderId) ? 'Saving...' : 'Mark completed'}</button></div>
+          <div className="recharge-confirm-actions"><button type="button" disabled={processingIds.has(confirmOrder.orderId)} onClick={() => setConfirmOrder(null)} className="admin-quiet">Cancel</button><button type="submit" disabled={!operatorRefId.trim() || processingIds.has(confirmOrder.orderId) || (confirmOrder.manualVerificationRequired && !manualConfirmed)} className="admin-primary">{processingIds.has(confirmOrder.orderId) ? 'Saving...' : 'Mark completed'}</button></div>
         </form>
       </section></div>}
       {completedOrder && <section className="rounded-lg border border-rule p-4 space-y-3" aria-label="Recharge confirmation">
@@ -118,6 +120,7 @@ export const PendingOrdersTab: React.FC<PendingOrdersTabProps> = ({
                   <span className="compact-plan-pill pending-customer-id"><span className="pending-pill-label">ID</span> {order.smartCardNumber}</span>
                   <span className="compact-plan-pill pending-order-price">Rs. {order.amount.toLocaleString('en-IN')}</span>
                   {Boolean(order.instantDiscount) && <small className="block">Recharge value: ₹{order.rechargeFaceValue?.toLocaleString('en-IN')} · Discount: ₹{order.instantDiscount?.toLocaleString('en-IN')}</small>}
+                  {order.manualVerificationRequired && <strong className="text-error block">Manual ID verification required before recharging</strong>}
                   {order.testMode && <span className="compact-plan-pill">TEST · No real recharge</span>}
                 </div>
                 <div className="pending-order-summary text-sm">
@@ -137,7 +140,7 @@ export const PendingOrdersTab: React.FC<PendingOrdersTabProps> = ({
                     Pending
                   </span>
                 </div>
-                <button type="button" disabled={processingIds.has(order.orderId)} aria-label={`Mark recharge successful for ${order.smartCardNumber}`} onClick={() => { setOperatorRefId(''); setConfirmOrder(order); }}
+                <button type="button" disabled={processingIds.has(order.orderId)} aria-label={`Mark recharge successful for ${order.smartCardNumber}`} onClick={() => { setOperatorRefId(''); setManualConfirmed(false); setConfirmOrder(order); }}
                   className="px-3 py-2 rounded-lg font-bold text-accent-ink bg-accent text-sm disabled:opacity-50 disabled:cursor-wait">
                   {processingIds.has(order.orderId) ? 'Saving...' : 'Mark Successful'}
                 </button>

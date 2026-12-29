@@ -100,6 +100,8 @@ export interface DthConnection {
 }
 
 export interface RechargeOrder {
+  manualVerificationRequired?: boolean;
+  manualVerificationConfirmedAt?: string;
   rechargeFaceValue?: number;
   instantDiscount?: number;
   receiptPending?: boolean;
