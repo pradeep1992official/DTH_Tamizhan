@@ -14,13 +14,23 @@ export type ShopProduct = z.infer<typeof shopProductSchema> & { revision: number
 const policy = z.object({ en: text(12000), ta: text(12000) }).strict();
 export const shopSettingsSchema = z.object({
   open: z.boolean(), shippingFee: money, shipping: policy, returns: policy, refunds: policy,
+  serviceablePins: z.array(z.string().trim().regex(/^[1-9][0-9]{2,5}$/)).max(500).default([]),
+  deliveryDaysMin: z.number().int().min(0).max(90).nullable().default(null),
+  deliveryDaysMax: z.number().int().min(0).max(90).nullable().default(null),
+  returnWindowDays: z.number().int().min(0).max(90).nullable().default(null),
+  refundDaysMax: z.number().int().min(0).max(90).nullable().default(null),
 }).strict();
 export type ShopSettings = z.infer<typeof shopSettingsSchema> & { revision: number };
 export const defaultShopSettings: ShopSettings = {
-  open: false, shippingFee: 0, shipping: { en: '', ta: '' }, returns: { en: '', ta: '' }, refunds: { en: '', ta: '' }, revision: 0,
+  open: false, shippingFee: 0, serviceablePins: [], deliveryDaysMin:null, deliveryDaysMax:null, returnWindowDays:null, refundDaysMax:null, shipping: { en: '', ta: '' }, returns: { en: '', ta: '' }, refunds: { en: '', ta: '' }, revision: 0,
 };
 export function readyToOpen(s: Omit<ShopSettings,'revision'>) {
-  return [s.shipping, s.returns, s.refunds].every(p => p.en.length > 0 && p.ta.length > 0);
+  return [s.shipping, s.returns, s.refunds].every(p => p.en.length > 0 && p.ta.length > 0)
+    && s.serviceablePins.length>0 && s.deliveryDaysMin!==null && s.deliveryDaysMax!==null
+    && s.deliveryDaysMin<=s.deliveryDaysMax && s.returnWindowDays!==null && s.refundDaysMax!==null;
+}
+export function isShopPinServiceable(pin: string, prefixes: string[]) {
+  return /^[1-9][0-9]{5}$/.test(pin) && prefixes.some(prefix=>/^[1-9][0-9]{2,5}$/.test(prefix)&&pin.startsWith(prefix));
 }
 export const shopAddressSchema = z.object({
   name: text(100).min(1), phone: z.string().trim().regex(/^[6-9][0-9]{9}$/), address: text(500).min(10), city: text(80).min(1), state: text(80).min(1), pincode: z.string().trim().regex(/^[1-9][0-9]{5}$/),
@@ -46,8 +56,9 @@ export function nextShopStatuses(s: ShopStatus): ShopStatus[] {
   };
   return transitions[s];
 }
+export type ShopPaymentState = 'pending' | 'paid' | 'refund_required' | 'refund_pending' | 'partially_refunded' | 'refunded';
 export type ShopOrder = {
-  id: string; status: ShopStatus; items: { sku: string; name: string; quantity: number; price: number }[];
+  id: string; status: ShopStatus; paymentState: ShopPaymentState; paymentId: string; refundedPaise: number; testMode: boolean; items: { sku: string; name: string; quantity: number; price: number }[];
   shippingFee: number; total: number; createdAt: string; revision: number;
   name: string; phone: string; address: string; city: string; state: string; pincode: string;
   carrier: string; tracking: string; refundNote: string; paymentNote: string;
