@@ -49,6 +49,7 @@ async function lookupWay2Dth(input: DthLookupInput): Promise<DthLookupResponse> 
     // documented format rejection is a definitive input problem.
     const formatRejected = data.message_code === 'REQUEST_FAILED' && data.charged === false &&
       /^customer id starts with 0 and is 11 digits long[.!]?$/i.test(data.message?.trim() || '');
+    const sourceDown = data.message_code === 'REQUEST_FAILED' && data.message?.trim().toUpperCase() === 'DOWN';
     const errorCode = ['NO_RECORD_FOUND', 'VERIFICATION_FAILED'].includes(data.message_code || '') ? 'account_not_found'
       : data.message_code === 'INVALID_INPUT' || formatRejected ? 'invalid_input' : 'provider_unavailable';
     // Log only a bounded, known category; never credentials or subscriber details.
@@ -61,7 +62,10 @@ async function lookupWay2Dth(input: DthLookupInput): Promise<DthLookupResponse> 
       RATE_LIMITED: 'Way2API request limit reached. Please wait.', SOURCE_UNAVAILABLE: 'The operator data source is unavailable.',
     };
     const fallbackSafe = errorCode === 'provider_unavailable' && data.charged === false && ['MISSING_API_KEY', 'INVALID_API_KEY', 'INSUFFICIENT_BALANCE', 'NO_API_ACCESS', 'RATE_LIMITED', 'REQUEST_FAILED', 'NOT_FOUND', 'INTERNAL_ERROR', 'PROVIDER_UNAVAILABLE'].includes(data.message_code || '');
-    return { ...base, errorCode, fallbackSafe, success: false, outcome: 'failed', details: null, error: formatRejected ? 'Check the selected operator and subscriber ID.' : errors[data.message_code || ''] || 'The provider could not verify this DTH account. Check the provider dashboard for details.' };
+    const error = formatRejected ? 'Check the selected operator and subscriber ID.'
+      : errors[sourceDown ? 'SOURCE_UNAVAILABLE' : data.message_code || ''] ||
+        'The provider could not verify this DTH account. Check the provider dashboard for details.';
+    return { ...base, errorCode, fallbackSafe, success: false, outcome: 'failed', details: null, error };
   }
   // The documented response can echo a smart-card/VC number in dth_number
   // and a different account number in customer_id. Verify the echoed request

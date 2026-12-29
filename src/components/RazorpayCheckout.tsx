@@ -131,7 +131,21 @@ export function RazorpayCheckout({ onClose, plan, operator, smartCard, currentLa
           <RechargeDiscount months={plan.duration_months ?? 0} amount={plan.price} lang={currentLang} />
           <div className="rzp-total"><span>{label('Total payable', 'செலுத்த வேண்டிய தொகை')}</span><strong>{formatPrice(order.current ? order.current.amount / 100 : payablePrice, currentLang)}</strong></div>
         </section>
-        {manualVerification && !verified && !result && <div className="rzp-feedback"><p>{label('Automatic ID check is temporarily unavailable. We will verify your details before recharging.', 'தானியங்கி எண் சரிபார்ப்பு தற்போது கிடைக்கவில்லை. ரீசார்ஜ் செய்வதற்கு முன் உங்கள் விவரங்களைச் சரிபார்ப்போம்.')}</p><label><input type="checkbox" checked={manualConfirmed} onChange={event => setManualConfirmed(event.target.checked)} disabled={busy || !!order.current} /> {label('I confirm the operator and subscriber ID above are correct.', 'மேலுள்ள நிறுவனம் மற்றும் சந்தாதாரர் எண் சரியானவை என்பதை உறுதி செய்கிறேன்.')}</label></div>}
+        {manualVerification && !verified && !result && (
+          <section className="rzp-manual-check" aria-labelledby="rzp-manual-title">
+            <div className="rzp-manual-intro">
+              <ShieldCheck size={20} aria-hidden="true" />
+              <div>
+                <h3 id="rzp-manual-title">{label('Confirm your DTH details', 'உங்கள் DTH விவரங்களை உறுதிப்படுத்துங்கள்')}</h3>
+                <p>{label('We’ll check your details manually before recharging.', 'ரீசார்ஜ் செய்வதற்கு முன் உங்கள் விவரங்களை நாங்களே சரிபார்ப்போம்.')}</p>
+              </div>
+            </div>
+            <label className="rzp-manual-option">
+              <input type="checkbox" checked={manualConfirmed} onChange={event => setManualConfirmed(event.target.checked)} disabled={busy || !!order.current} />
+              <span>{label('My operator and subscriber ID are correct.', 'எனது DTH நிறுவனம் மற்றும் சந்தாதாரர் எண் சரியாக உள்ளன.')}</span>
+            </label>
+          </section>
+        )}
         {error && <div role="alert" className="rzp-feedback rzp-error">{error}</div>}
         {error && <a href="/help">{label('Get Help', '\u0b89\u0ba4\u0bb5\u0bbf \u0baa\u0bc6\u0bb1\u0bc1\u0b99\u0bcd\u0b95\u0bb3\u0bcd')}</a>}
         {message && <div role="status" className={`rzp-feedback ${verified ? 'rzp-success' : ''}`}>{verified && <CheckCircle2 size={22} />}<span>{message}</span></div>}

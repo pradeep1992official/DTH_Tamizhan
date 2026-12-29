@@ -36,17 +36,19 @@ export function paymentWhatsAppLink(payment: PaymentNotice) {
 }
 export function rechargeWhatsAppLink(order: RechargeOrder) {
   if (order.paymentStatus !== 'paid' || order.rechargeStatus !== 'completed') return null;
+  const name = order.customerName?.replace(/\s+/g, ' ').trim();
+  const operator = clean(order.operatorName || operators[order.operator] || order.operator);
+  const subscriberSuffix = order.smartCardNumber?.replace(/\D/g, '').slice(-4);
+  const account = subscriberSuffix?.length === 4 ? ` (ID ending in ${subscriberSuffix})` : '';
+  const amount = order.amount.toLocaleString('en-IN', { maximumFractionDigits: 2 });
   return link(order.registeredMobile, [
-    'DTH TAMIZHAN — Recharge confirmation',
-    ...(order.testMode ? ['TEST TRANSACTION — No real recharge confirmed.'] : []),
-    `Hello ${clean(order.customerName)},`,
-    ...(order.testMode ? ['The test order has been marked completed.'] : ['Your DTH recharge has been completed.']),
-    `Operator: ${clean(order.operatorName || operators[order.operator])}`,
-    `Subscriber ID: ${clean(order.smartCardNumber)}`,
-    `Pack: ${clean(order.packName)}`, `Validity: ${clean(order.packValidity)}`,
-    `Amount: INR ${order.amount.toLocaleString('en-IN')}`,
-    `Order ID: ${clean(order.orderId)}`,
-    ...(order.operatorRefId ? [`Operator reference: ${clean(order.operatorRefId)}`] : []),
-    'Sign in to DTH Tamizhan → Recharge History to view your recharge and receipt.',
+    name ? `Hi ${name},` : 'Hi there,',
+    '',
+    order.testMode
+      ? 'Test order completed. No real recharge confirmed.'
+      : `Your ₹${amount} ${operator} recharge${account} is complete! ✅`,
+    '',
+    'View your receipt (sign in): https://dthtamizhan.in/history',
+    'Visit DTH Tamizhan: https://dthtamizhan.in/',
   ]);
 }

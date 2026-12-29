@@ -30,11 +30,13 @@ it('offers recharge confirmation only for paid and completed orders', () => {
   expect(rechargeWhatsAppLink({ ...order, rechargeStatus: 'pending' })).toBeNull();
   expect(rechargeWhatsAppLink({ ...order, paymentStatus: 'failed' })).toBeNull();
   const text = new URL(rechargeWhatsAppLink(order)!).searchParams.get('text');
-  expect(text).toContain('recharge has been completed'); expect(text).toContain('REF123');
-  expect(text).toContain('6 months'); expect(text).toContain('3012345678');
+  expect(text).toContain('Your ₹1,396 Airtel Digital TV recharge (ID ending in 5678) is complete!');
+  expect(text).toContain('https://dthtamizhan.in/history');
+  expect(text).toContain('https://dthtamizhan.in/');
+  for (const detail of ['REF123', 'order_123', '6 months', '3012345678']) expect(text).not.toContain(detail);
 });
 it('clearly identifies test drafts and never claims a real recharge', () => {
   expect(new URL(paymentWhatsAppLink({ ...payment, testMode: true })!).searchParams.get('text')).toContain('No real money');
   const text = new URL(rechargeWhatsAppLink({ ...order, testMode: true })!).searchParams.get('text');
-  expect(text).toContain('No real recharge confirmed'); expect(text).not.toContain('Your DTH recharge has been completed');
+  expect(text).toContain('No real recharge confirmed'); expect(text).not.toContain('is complete!');
 });

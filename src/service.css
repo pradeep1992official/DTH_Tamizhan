@@ -800,6 +800,23 @@ html[lang="ta"] :is(.task-language,.tabular-nums) { unicode-bidi: isolate; }
 .recharge-page > .payment-facts { max-width: 760px; margin-inline: auto; padding: 12px 0 24px; }
 .recharge-workbench .recharge-subscriber #smart-card-input { min-height: 48px; padding: 12px; border-width: 1px; border-radius: 8px; font-size: 18px; background: #fff; }
 .recharge-workbench .recharge-subscriber #smart-card-input::placeholder { font-size: 14px; }
+.recharge-id-row { display: flex; align-items: stretch; gap: 8px; }
+.recharge-id-row #smart-card-input { flex: 1; min-width: 0; }
+.recharge-id-check {
+  flex: 0 0 auto;
+  min-height: 48px;
+  min-width: 76px;
+  padding: 0 14px;
+  border: 1px solid var(--color-brand);
+  border-radius: 8px;
+  background: var(--color-brand);
+  color: var(--color-ivory, #fff);
+  font-size: 14px;
+  font-weight: 700;
+}
+.recharge-id-check:hover:not(:disabled) { background: var(--color-accent-deep); }
+.recharge-id-check:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
+.recharge-id-check:disabled { opacity: .65; cursor: default; }
 @media (max-width: 640px) {
   .recharge-page .recharge-workbench { gap: 16px; }
   .recharge-workbench .recharge-subscriber,

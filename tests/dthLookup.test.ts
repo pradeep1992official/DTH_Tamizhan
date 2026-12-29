@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import express from 'express';
 const auth = vi.hoisted(() => ({ signedIn: true, admin: true }));
 vi.mock('../server/middleware/auth', () => ({
+  getSuperAdminEmail: () => 'admin@example.test',
   verifyAuthToken: async () => auth.signedIn ? { uid: 'test-admin' } : null,
   isCallerAdminAuthorized: async () => ({ authorized: auth.admin }),
 }));
@@ -87,11 +88,15 @@ it('maps documented provider negatives and format errors, without treating gener
   const provider = vi.fn()
     .mockResolvedValueOnce(new Response(JSON.stringify({ success: false, charged: true, message_code: 'VERIFICATION_FAILED' }), { status: 422 }))
     .mockResolvedValueOnce(new Response(JSON.stringify({ success: false, charged: false, message_code: 'REQUEST_FAILED', message: 'Customer Id Starts with 0 and is 11 digits long' }), { status: 400 }))
-    .mockResolvedValueOnce(new Response(JSON.stringify({ success: false, charged: false, message_code: 'REQUEST_FAILED', message: 'Invalid vendor response' }), { status: 400 }));
+    .mockResolvedValueOnce(new Response(JSON.stringify({ status: 'FAILED', status_code: 400, success: false, charged: false,
+      message_code: 'REQUEST_FAILED', message: 'DOWN', order_id: 'W2A-test-down', data: { order_id: 'W2A-test-down' } }), { status: 400 }));
   vi.stubGlobal('fetch', provider);
   expect(await lookupDth(live)).toMatchObject({ errorCode: 'account_not_found', fallbackSafe: false });
   expect(await lookupDth(live)).toMatchObject({ errorCode: 'invalid_input', fallbackSafe: false });
-  expect(await lookupDth(live)).toMatchObject({ errorCode: 'provider_unavailable', fallbackSafe: true });
+  expect(await lookupDth(live)).toMatchObject({
+    errorCode: 'provider_unavailable', fallbackSafe: true, charged: false,
+    reference: 'W2A-test-down', error: 'The operator data source is unavailable.',
+  });
 });
 it('validates the provider-echoed request while preserving a distinct account number', async () => {
   const dish = { ...live, operator: 'dish_tv' as const, subscriberId: '02589412356' };
