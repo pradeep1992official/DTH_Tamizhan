@@ -12,6 +12,25 @@ async function call(path:string,method='GET',body?:unknown){
  try{const res=await fetch('http://127.0.0.1:'+(server.address() as {port:number}).port+path,{method,headers:{'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});return {status:res.status,body:await res.json()};}
  finally{server.closeAllConnections();await new Promise<void>(r=>server.close(()=>r()));}
 }
+it('lets an already open shop save delivery settings while payments are disabled',async()=>{
+ vi.stubEnv('RAZORPAY_RECHARGE_WEBHOOK_SECRET','');
+ dbMock.admin.mockResolvedValue({authorized:true});
+ const policy={en:'Approved policy',ta:'Approved policy'};
+ const {revision,...data}={...defaultShopSettings,open:true,shipping:policy,returns:policy,refunds:policy,
+  deliveryDaysMin:2,deliveryDaysMax:5,returnWindowDays:7,refundDaysMax:7};
+ let stored={...data,revision};
+ dbMock.db.mockReturnValue({
+  collection:()=>({doc:()=>({})}),
+  runTransaction:async (run:(transaction:unknown)=>unknown)=>run({
+   get:async ()=>({data:()=>stored}),
+   set:(_ref:unknown,value:typeof stored)=>{stored=value;},
+  }),
+ });
+ expect((await call('/api/admin/shop/settings','PUT',{revision,data})).status).toBe(200);
+ expect(stored.deliveryCoverage).toBe('tamil_nadu');
+ stored={...stored,open:false};
+ expect((await call('/api/admin/shop/settings','PUT',{revision:stored.revision,data})).status).toBe(400);
+});
 it('rejects unauthenticated requests and all shop administration routes before reading storage',async()=>{
  expect((await call('/api/shop/orders')).status).toBe(401);
  expect((await call('/api/shop/orders','POST',{})).status).toBe(401);
@@ -70,7 +89,7 @@ it('reserves stock before checkout and reuses the pending order instead of creat
  const tx={get:async(r:any)=>snap(r),getAll:async(...refs:any[])=>refs.map(snap),update:(r:any,data:any)=>rows.set(r.path,{...rows.get(r.path),...data}),set:(r:any,data:any)=>rows.set(r.path,data),create:(r:any,data:any)=>{if(rows.has(r.path))throw Error('duplicate');rows.set(r.path,data);}};
  dbMock.db.mockReturnValue({collection:(c:string)=>({doc:(id:string)=>ref(c+'/'+id)}),runTransaction:(fn:any)=>fn(tx)});
  const input={requestId:'11111111-1111-4111-8111-111111111111',items:[{sku:'REMOTE',quantity:2,price:25000}],name:'Test Customer',phone:'9876543210',address:'Fixture address',city:'Coimbatore',state:'Tamil Nadu',pincode:'641001',policyRevision:1,shippingFee:5000,acceptPolicies:true};
- const rejected=await call('/api/shop/orders','POST',{...input,pincode:'600001'});expect(rejected.status).toBe(400);expect(rows.get('shop_products/REMOTE').stock).toBe(3);
+ const rejected=await call('/api/shop/orders','POST',{...input,pincode:'605001'});expect(rejected.status).toBe(400);expect(rows.get('shop_products/REMOTE').stock).toBe(3);
  const first=await call('/api/shop/orders','POST',input);
  expect(first.status).toBe(201);
  expect(rows.get('shop_products/REMOTE').stock).toBe(1);

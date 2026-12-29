@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { tamilNaduShopPins } from './tamilNaduShopPins';
 
 export const skuSchema = z.string().trim().toUpperCase().regex(/^[A-Z0-9][A-Z0-9_-]{0,39}$/);
 export const categories = ['Remotes', 'Cables & connectors', 'LNBs', 'Set-top boxes', 'Dish accessories', 'Other'] as const;
@@ -15,6 +16,7 @@ const policy = z.object({ en: text(12000), ta: text(12000) }).strict();
 export const shopSettingsSchema = z.object({
   open: z.boolean(), shippingFee: money, shipping: policy, returns: policy, refunds: policy,
   serviceablePins: z.array(z.string().trim().regex(/^[1-9][0-9]{2,5}$/)).max(500).default([]),
+  deliveryCoverage: z.enum(['tamil_nadu','custom']).default('tamil_nadu'),
   deliveryDaysMin: z.number().int().min(0).max(90).nullable().default(null),
   deliveryDaysMax: z.number().int().min(0).max(90).nullable().default(null),
   returnWindowDays: z.number().int().min(0).max(90).nullable().default(null),
@@ -22,14 +24,15 @@ export const shopSettingsSchema = z.object({
 }).strict();
 export type ShopSettings = z.infer<typeof shopSettingsSchema> & { revision: number };
 export const defaultShopSettings: ShopSettings = {
-  open: false, shippingFee: 0, serviceablePins: [], deliveryDaysMin:null, deliveryDaysMax:null, returnWindowDays:null, refundDaysMax:null, shipping: { en: '', ta: '' }, returns: { en: '', ta: '' }, refunds: { en: '', ta: '' }, revision: 0,
+  open: false, shippingFee: 0, serviceablePins: [], deliveryCoverage:'tamil_nadu', deliveryDaysMin:null, deliveryDaysMax:null, returnWindowDays:null, refundDaysMax:null, shipping: { en: '', ta: '' }, returns: { en: '', ta: '' }, refunds: { en: '', ta: '' }, revision: 0,
 };
 export function readyToOpen(s: Omit<ShopSettings,'revision'>) {
   return [s.shipping, s.returns, s.refunds].every(p => p.en.length > 0 && p.ta.length > 0)
-    && s.serviceablePins.length>0 && s.deliveryDaysMin!==null && s.deliveryDaysMax!==null
+    && (s.deliveryCoverage==='tamil_nadu'||s.serviceablePins.length>0) && s.deliveryDaysMin!==null && s.deliveryDaysMax!==null
     && s.deliveryDaysMin<=s.deliveryDaysMax && s.returnWindowDays!==null && s.refundDaysMax!==null;
 }
-export function isShopPinServiceable(pin: string, prefixes: string[]) {
+export function isShopPinServiceable(pin: string, prefixes: string[], coverage: ShopSettings['deliveryCoverage']='custom') {
+  if(coverage==='tamil_nadu') return tamilNaduShopPins.has(pin);
   return /^[1-9][0-9]{5}$/.test(pin) && prefixes.some(prefix=>/^[1-9][0-9]{2,5}$/.test(prefix)&&pin.startsWith(prefix));
 }
 export const shopAddressSchema = z.object({

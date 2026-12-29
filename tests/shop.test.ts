@@ -12,6 +12,13 @@ describe('shop invariants',()=>{
     expect(readyToOpen({...defaultShopSettings,shipping:bilingual,returns:bilingual,refunds:{en:'A',ta:''}})).toBe(false);
   });
   it('blocks unconfigured or non-serviceable PIN codes',()=>{expect(isShopPinServiceable('641001',[])).toBe(false);expect(isShopPinServiceable('641001',['641001'])).toBe(true);expect(isShopPinServiceable('641002',['641001'])).toBe(false);expect(isShopPinServiceable('641002',['641'])).toBe(true);expect(isShopPinServiceable('641',['641'])).toBe(false);});
+  it('supports Tamil Nadu delivery PINs without a custom list',()=>{
+    expect(isShopPinServiceable('600001',[],'tamil_nadu')).toBe(true);
+    expect(isShopPinServiceable('641004',[],'tamil_nadu')).toBe(true);
+    expect(isShopPinServiceable('629001',[],'tamil_nadu')).toBe(true);
+    expect(isShopPinServiceable('605001',['605'],'tamil_nadu')).toBe(false);
+    expect(isShopPinServiceable('641999',['641'],'tamil_nadu')).toBe(false);
+  });
   it('validates SKU, stock, price and photo destination',()=>{
     const {revision,...input}=product;
     expect(shopProductSchema.parse({...input,sku:'remote-001'}).sku).toBe(product.sku);

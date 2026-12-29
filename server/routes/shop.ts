@@ -118,7 +118,7 @@ shopRouter.post('/api/shop/orders', orderCreateLimiter, async (req,res) => {
       }
       const s = settings((await tx.get(settingsRef())).data());
       if(!s.open || !readyToOpen(s)) throw new ShopError(409,'Shop orders are not open yet.');
-      if(!isShopPinServiceable(input.pincode,s.serviceablePins))throw new ShopError(400,'Delivery is not available to this PIN code. Please check the address.');
+      if(!isShopPinServiceable(input.pincode,s.serviceablePins,s.deliveryCoverage))throw new ShopError(400,'Delivery is not available to this PIN code. Please check the address.');
       if(s.revision !== input.policyRevision || s.shippingFee !== input.shippingFee) throw new ShopError(409,'Shipping or policies changed. Please reload and review.');
       const snaps = await tx.getAll(...input.items.map(i=>products().doc(i.sku)));
       let items: ShopOrder['items'];
@@ -228,11 +228,11 @@ shopRouter.get('/api/admin/shop', async (req,res) => {
 shopRouter.put('/api/admin/shop/settings', async (req,res)=>{
   try{
     const {revision, data} = z.object({revision:z.number().int().min(0),data:shopSettingsSchema}).strict().parse(req.body);
-    if(data.open && !shopPaymentMode())throw new ShopError(400,'Razorpay shop payments are not configured. Keep the shop closed until test and payment setup is complete.');
-    if(data.open && !readyToOpen(data))throw new ShopError(400,'Enter approved bilingual policies, serviceable PIN codes and delivery, return and refund timeframes before opening the shop.');
     await db().runTransaction(async tx=>{
       const old=settings((await tx.get(settingsRef())).data());
       if(old.revision!==revision)throw new ShopError(409,'Settings changed. Reload first.');
+      if(data.open && !old.open && !shopPaymentMode())throw new ShopError(400,'Configure Razorpay shop payments before opening the shop. You can save settings with the shop closed.');
+      if(data.open && !readyToOpen(data))throw new ShopError(400,'Enter approved bilingual policies, delivery coverage and delivery, return and refund timeframes before saving open-shop settings.');
       tx.set(settingsRef(),{...data,revision:revision+1});
     });
     res.json({success:true});

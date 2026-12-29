@@ -119,7 +119,7 @@ export function ShopPage({currentLang,user,onOpenAuth}:{currentLang:Language;use
   const rows=Object.entries(cart).map(([sku,quantity])=>({sku,quantity,p:all.find(p=>p.sku===sku)}));
   const count=Object.values(cart).reduce((a,b)=>a+b,0);
   const subtotal=rows.reduce((sum,r)=>sum+(r.p?.price||0)*r.quantity,0);
-  const serviceable=!!s&&isShopPinServiceable(address.pincode,s.serviceablePins);
+  const serviceable=!!s&&isShopPinServiceable(address.pincode,s.serviceablePins,s.deliveryCoverage);
   const invalid=rows.some(r=>!r.p||r.quantity>r.p.stock);
   const filtered=all.filter(p=>(category==='all'||p.category===category)&&[p.name,p.nameTa,p.sku,p.compatibility,p.compatibilityTa].join(' ').toLowerCase().includes(search.toLowerCase().trim()));
   function qty(sku:string,n:number){setError('');setCart(prev=>{const next={...prev};if(n<=0)delete next[sku];else next[sku]=Math.min(n,20);return next;});setAccept(false);}
