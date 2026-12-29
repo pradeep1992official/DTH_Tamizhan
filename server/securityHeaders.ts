@@ -12,7 +12,7 @@ export function productionCsp(enforce = process.env.CSP_MODE === 'enforce') {
       scriptSrcAttr: ["'none'"],
       styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
       fontSrc: ["'self'", 'https://fonts.gstatic.com', 'data:'],
-      imgSrc: ["'self'", 'data:', 'blob:', 'https://*.googleusercontent.com', 'https://*.gstatic.com', 'https://*.razorpay.com'],
+      imgSrc: ["'self'", 'data:', 'blob:', 'https://*.googleusercontent.com', 'https://*.gstatic.com', 'https://*.razorpay.com', 'https://firebasestorage.googleapis.com'],
       connectSrc: ['https://*.tawk.to', 'wss://*.tawk.to', "'self'", 'https://*.googleapis.com', 'https://*.firebaseio.com', 'wss://*.firebaseio.com', 'https://*.razorpay.com', 'https://www.google.com', 'https://www.recaptcha.net', authOrigin],
       frameSrc: ["'self'", 'blob:', 'https://*.razorpay.com', 'https://www.google.com', 'https://www.recaptcha.net', 'https://accounts.google.com', 'https://*.tawk.to', authOrigin],
       frameAncestors: ["'self'"], formAction: ["'self'", 'https://*.razorpay.com'],

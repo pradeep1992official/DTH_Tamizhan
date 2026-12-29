@@ -36,7 +36,7 @@ const policyDescriptions = {
   privacy: ['Read the draft privacy notice covering account data, My Connections, browser storage and privacy requests.', 'கணக்குத் தரவு, எனது இணைப்புகள், உலாவிச் சேமிப்பு மற்றும் தனியுரிமைக் கோரிக்கைகள் பற்றிய வரைவைப் படிக்கவும்.'],
   terms: ['Read the draft terms for DTH recharge requests, payment status, service issues and consumer remedies.', 'டிடிஎச் கோரிக்கைகள், கட்டண நிலை மற்றும் சேவைச் சிக்கல்களுக்கான பயன்பாட்டு விதிமுறை வரைவைப் படிக்கவும்.'],
 };
-const adminTabs = new Set(['overview', 'technicians', 'rewards', 'new-connections', 'catalog', 'api-test', 'tickets', 'ai', 'customer', 'customers', 'pending', 'worker', 'dealer', 'recharge', 'recharges', 'orders', 'pack', 'packs', 'plan', 'plans', 'payment', 'payments', 'report', 'reports', 'audit', 'operator', 'operators', 'approval', 'approvals', 'admin-access']);
+const adminTabs = new Set(['shop', 'overview', 'technicians', 'rewards', 'new-connections', 'catalog', 'api-test', 'tickets', 'ai', 'customer', 'customers', 'pending', 'worker', 'dealer', 'recharge', 'recharges', 'orders', 'pack', 'packs', 'plan', 'plans', 'payment', 'payments', 'report', 'reports', 'audit', 'operator', 'operators', 'approval', 'approvals', 'admin-access']);
 export function normalizedPath(path: string): string { return path.split(/[?#]/)[0].replace(/\/+$/, '') || '/'; }
 function rawPageMetadata(path: string, lang: Language, recharge: boolean): PageMetadata {
   const requestedPath = normalizedPath(path);
@@ -54,6 +54,7 @@ function rawPageMetadata(path: string, lang: Language, recharge: boolean): PageM
 
   path = requestedPath;
   const base = { path: requestedPath, status: 200 as const, noindex: false };
+  if (['/shop','/shop/cart','/shop/orders','/shop/policies','/shop/policies/shipping','/shop/policies/returns','/shop/policies/refunds'].includes(path)) return { ...base, noindex: path !== '/shop', title: (lang === 'ta' ? 'DTH கடை' : 'DTH Shop') + ' | DTH Tamizhan', description: lang === 'ta' ? 'DTH பாகங்கள் மற்றும் உபகரணங்கள்.' : 'Browse DTH accessories and equipment.' };
   if (path === '/packs') return packInformationMetadata();
   if (isLocationPath(path)) return locationMetadata(findServiceLocation(path));
   const guide = findFaqGuide(path);

@@ -1,6 +1,9 @@
 import { forwardRef } from 'react';
 import type { Icon, IconProps } from '@phosphor-icons/react';
 import {
+  ShoppingBagIcon,
+  ShoppingCartIcon,
+  PackageIcon,
   ArrowClockwiseIcon,
   ArrowsOutIcon,
   BellIcon,
@@ -228,3 +231,7 @@ export const UsersThree = /* @__PURE__ */ themedIcon(UsersThreeIcon);
 export const WarningCircle = /* @__PURE__ */ themedIcon(WarningCircleIcon);
 export const WhatsappLogo = /* @__PURE__ */ themedIcon(WhatsappLogoIcon);
 export const XCircle = /* @__PURE__ */ themedIcon(XCircleIcon);
+
+export const ShoppingBag = themedIcon(ShoppingBagIcon);
+export const ShoppingCart = themedIcon(ShoppingCartIcon);
+export const Package = themedIcon(PackageIcon);
