@@ -30,6 +30,7 @@ export function AccountPage({ recharge = clientRechargeEnabled(), hasPastRecharg
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [savedProfile, setSavedProfile] = useState(false);
+  const [failedPhoto, setFailedPhoto] = useState<string>();
   const [totals, setTotals] = useState<{ uid: string; bookings: number; tickets: number } | null>(null);
   const [walletBalance, setWalletBalance] = useState<{ uid: string; amount: number } | null>(null);
   useEffect(() => {
@@ -130,7 +131,11 @@ export function AccountPage({ recharge = clientRechargeEnabled(), hasPastRecharg
         <AccountShopAddresses lang={currentLang} />
         <section className="account-card account-profile">
           <div className="account-identity">
-            <span className="account-avatar" aria-hidden="true">{Array.from(displayName)[0]?.toLocaleUpperCase()}</span>
+            <span className="account-avatar" aria-hidden="true">
+              {user.photoURL && user.photoURL !== failedPhoto
+                ? <img src={user.photoURL} alt="" referrerPolicy="no-referrer" onError={() => setFailedPhoto(user.photoURL)}/>
+                : Array.from(displayName)[0]?.toLocaleUpperCase()}
+            </span>
             <div><p className="account-eyebrow">{copy.signedIn}</p><h2>{displayName}</h2></div>
           </div>
           <div className="account-card-heading"><h3>{copy.profile}</h3>

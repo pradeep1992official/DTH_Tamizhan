@@ -8,7 +8,7 @@ export function sessionProfile(account: User, saved: Record<string, unknown> = {
     uid: account.uid, email: account.email || undefined,
     displayName: typeof saved.displayName === 'string' && saved.displayName.trim() ? saved.displayName.trim() : account.displayName || account.email?.split('@')[0] || 'Customer',
     phoneNumber: typeof saved.phoneNumber === 'string' ? saved.phoneNumber.trim() || undefined : account.phoneNumber || undefined,
-    photoURL: account.photoURL || undefined,
+    photoURL: account.photoURL || account.providerData?.find(provider => provider.providerId === 'google.com')?.photoURL || undefined,
     createdAt: typeof saved.createdAt === 'string' ? saved.createdAt : account.metadata?.creationTime || now,
     lastLoginAt: now, authProviders: account.providerData?.map(provider => provider.providerId) || [],
     // Role authorization always comes from the protected server endpoints.
