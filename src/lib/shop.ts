@@ -32,8 +32,9 @@ export type ShopStatus = typeof shopStatuses[number];
 export function nextShopStatuses(s: ShopStatus): ShopStatus[] {
   return ({requested:['confirmed','cancelled'],confirmed:['shipped','cancelled'],shipped:['delivered','returned'],delivered:['returned'],cancelled:[],returned:[]} as Record<ShopStatus,ShopStatus[]>)[s];
 }
+export type ShopPaymentState = 'pending' | 'paid' | 'refund_required' | 'refund_pending' | 'partially_refunded' | 'refunded';
 export type ShopOrder = {
-  id: string; status: ShopStatus; items: { sku: string; name: string; quantity: number; price: number }[];
+  id: string; status: ShopStatus; paymentState: ShopPaymentState; paymentId: string; refundedPaise: number; testMode: boolean; items: { sku: string; name: string; quantity: number; price: number }[];
   shippingFee: number; total: number; createdAt: string; revision: number;
   name: string; phone: string; address: string; city: string; state: string; pincode: string;
   carrier: string; tracking: string; refundNote: string; paymentNote: string;

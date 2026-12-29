@@ -21,9 +21,29 @@ rechargeWebhookRouter.post('/api/webhooks/recharges', express.raw({ type: 'appli
       const handled = await reconcileConnectionRefund(refundId);
       res.json({ success: true, ignored: !handled }); return;
     }
+    if (['refund.processed','refund.failed'].includes(event.event) && event.payload?.refund?.entity?.notes?.purpose === 'shop_order') {
+      const refund=event.payload?.refund?.entity;
+      if (typeof refund?.payment_id==='string'&&/^pay_[A-Za-z0-9]+$/.test(refund.payment_id)) {
+        const client=razorpayClient(), payment=await client.payments.fetch(refund.payment_id);
+        if (payment.order_id) {
+          const providerOrder=await client.orders.fetch(payment.order_id);
+          if (providerOrder.notes?.purpose==='shop_order') {
+            const { handleShopRazorpayEvent } = await import('../models/shopPayment');
+            await handleShopRazorpayEvent(providerOrder);
+            res.json({success:true});return;
+          }
+        }
+      }
+    }
     if (['payment.captured', 'order.paid', 'payment.failed'].includes(event.event)) {
       const p = event.payload?.payment?.entity; let o = event.payload?.order?.entity;
       if (!o && p?.order_id && p?.notes?.dth_app !== 'dth-tamizhan') o = await razorpayClient().orders.fetch(p.order_id);
+      if (o?.notes?.purpose === 'shop_order' || p?.notes?.purpose === 'shop_order') {
+        if (!o && p?.order_id) o = await razorpayClient().orders.fetch(p.order_id);
+        const { handleShopRazorpayEvent } = await import('../models/shopPayment');
+        await handleShopRazorpayEvent(o);
+        res.json({ success: true }); return;
+      }
       if (o?.notes?.purpose === 'new_connection' || p?.notes?.purpose === 'new_connection') {
         if (o) event.payload.order = { entity: o };
         const { handleNewConnectionRazorpayEvent } = await import('../models/newConnectionOrders');

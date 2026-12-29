@@ -1,9 +1,10 @@
 import express from 'express';
-import { beforeEach,expect,it,vi } from 'vitest';
+import { afterEach,beforeEach,expect,it,vi } from 'vitest';
 const dbMock=vi.hoisted(()=>({admin:vi.fn(),auth:vi.fn(),db:vi.fn()}));
 vi.mock('../server/middleware/auth',()=>({isCallerAdminAuthorized:dbMock.admin,verifyAuthToken:dbMock.auth,getAdminFirestore:dbMock.db}));
 import { shopRouter } from '../server/routes/shop';
 import { defaultShopSettings } from '../src/lib/shop';
+afterEach(()=>vi.unstubAllEnvs());
 beforeEach(()=>{vi.clearAllMocks();dbMock.admin.mockResolvedValue({authorized:false});dbMock.auth.mockResolvedValue(null);});
 async function call(path:string,method='GET',body?:unknown){
  const app=express();app.use(express.json());app.use(shopRouter);const server=app.listen(0,'127.0.0.1');await new Promise<void>(r=>server.once('listening',r));
@@ -27,4 +28,26 @@ it('does not expose draft policy text or stock to guests while shop is closed',a
  const r=await call('/api/shop/catalog');
  expect(r.status).toBe(200);expect(r.body.settings.shipping.en).toBe('');expect(r.body.products).toEqual([]);
  expect(collection).toHaveBeenCalledTimes(1);
+});
+
+it('reserves stock before checkout and reuses the pending order instead of creating another',async()=>{
+ vi.stubEnv('RAZORPAY_KEY_ID','rzp_test_fixture');vi.stubEnv('RAZORPAY_KEY_SECRET','fixture');vi.stubEnv('RAZORPAY_RECHARGE_WEBHOOK_SECRET','fixture');vi.stubEnv('SHOP_RAZORPAY_TEST_ENABLED','true');
+ dbMock.auth.mockResolvedValue({uid:'fixture',signInProvider:'google.com'});
+ const policy={en:'Approved',ta:'விதி'};
+ const store={open:true,shippingFee:5000,shipping:policy,returns:policy,refunds:policy,revision:1};
+ const product={sku:'REMOTE',name:'Remote',nameTa:'',category:'Remotes',description:'',descriptionTa:'',compatibility:'',compatibilityTa:'',price:25000,stock:3,active:true,image:'',revision:1};
+ const rows=new Map<string,any>([['shop_settings/store',store],['shop_products/REMOTE',product]]);
+ const ref=(path:string):any=>({path,id:path.split('/').pop()});
+ const snap=(r:any)=>({exists:rows.has(r.path),id:r.id,ref:r,data:()=>rows.get(r.path)});
+ const tx={get:async(r:any)=>snap(r),getAll:async(...refs:any[])=>refs.map(snap),update:(r:any,data:any)=>rows.set(r.path,{...rows.get(r.path),...data}),set:(r:any,data:any)=>rows.set(r.path,data),create:(r:any,data:any)=>{if(rows.has(r.path))throw Error('duplicate');rows.set(r.path,data);}};
+ dbMock.db.mockReturnValue({collection:(c:string)=>({doc:(id:string)=>ref(c+'/'+id)}),runTransaction:(fn:any)=>fn(tx)});
+ const input={requestId:'11111111-1111-4111-8111-111111111111',items:[{sku:'REMOTE',quantity:2,price:25000}],name:'Test Customer',phone:'9876543210',address:'Fixture address',city:'Coimbatore',state:'Tamil Nadu',pincode:'641001',policyRevision:1,shippingFee:5000,acceptPolicies:true};
+ const first=await call('/api/shop/orders','POST',input);
+ expect(first.status).toBe(201);
+ expect(rows.get('shop_products/REMOTE').stock).toBe(1);
+ const order=rows.get('shop_orders/'+first.body.id);expect(order.paymentState).toBe('pending');expect(order.reserved).toBe(true);expect(order.total).toBe(55000);
+ const same=await call('/api/shop/orders','POST',input);expect(same.body.id).toBe(first.body.id);
+ const retry=await call('/api/shop/orders','POST',{...input,requestId:'22222222-2222-4222-8222-222222222222'});
+ expect(retry.body).toMatchObject({id:first.body.id,resume:true});
+ expect(rows.get('shop_products/REMOTE').stock).toBe(1);
 });
