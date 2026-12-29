@@ -15,6 +15,14 @@ const queues = [
 ] as const;
 
 type QueueCount = number | { live: number; test: number; unknown?: number };
+
+// The overview is for live operations. Retain unknown-mode items so real work is not hidden.
+export function formatOverviewCount(count: QueueCount | null | undefined, loading = false): string {
+  if (loading) return 'Loading...';
+  if (count == null) return 'Unavailable';
+  if (typeof count === 'number') return String(count);
+  return `${count.live} live${count.unknown ? ` · ${count.unknown} mode not recorded` : ''}`;
+}
 const attentionQueues = new Set(['pending', 'review', 'overdue', 'technician']);
 
 export function AdminOverview({ getAuthHeaders }: { getAuthHeaders: () => Promise<Record<string, string>> }) {
@@ -55,7 +63,7 @@ export function AdminOverview({ getAuthHeaders }: { getAuthHeaders: () => Promis
         const attention = !loading && attentionQueues.has(id) && (typeof count === 'number' ? count : count?.live ?? 0) > 0;
         return <Link key={id} to={to} className="admin-overview-card">
           <strong>{label}</strong><span>{description}</span>
-          <strong className="admin-overview-count">{loading ? 'Loading...' : count == null ? 'Unavailable' : typeof count === 'number' ? count : `${count.live} live · ${count.test} test${count.unknown ? ` · ${count.unknown} mode not recorded` : ''}`}</strong>
+          <strong className="admin-overview-count">{formatOverviewCount(count, loading)}</strong>
           {attention && <span className="admin-overview-attention">Needs attention</span>}
         </Link>;
       })}

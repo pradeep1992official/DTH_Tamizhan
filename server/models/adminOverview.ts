@@ -1,6 +1,7 @@
 import { pendingPaidRecharges } from '../../src/lib/pendingRechargeOrders';
 import { customerRenewalStatus } from '../../src/lib/customerRenewal';
-import { countRecords } from '../queries';
+import { countRecords, queryRecords } from '../queries';
+import { isArchivedTestTicket, type Ticket } from '../../src/lib/tickets';
 import { countConnectionQueue } from './newConnectionManagement';
 import { operatorEscalationFilters, ticketQueueFilters } from './adminQueueFilters';
 import { parsePage, paymentPage } from './paymentPages';
@@ -40,12 +41,16 @@ async function renewalCount(now: Date) {
 
 async function complaintCounts(queue: 'overdue' | 'refunding', now: number) {
   const filters = ticketQueueFilters({ type: 'service_request', queue }, now);
-  const [total, live, test] = await Promise.all([
+  const [total, live, test, archived] = await Promise.all([
     countRecords('tickets', filters),
     countRecords('tickets', [...filters, { field: 'payment.testMode', op: 'eq', value: false }]),
     countRecords('tickets', [...filters, { field: 'payment.testMode', op: 'eq', value: true }]),
+    queryRecords<Ticket>('tickets', [...filters, { field: 'adminTestArchived', op: 'eq', value: true }]),
   ]);
-  return { live, test, unknown: Math.max(0, total - live - test) };
+  // Never suppress a verified live payment; the archive only removes explicitly
+  // acknowledged legacy test records from operational unknown-mode counts.
+  const archivedUnknown = archived.filter(ticket => isArchivedTestTicket(ticket) && ticket.payment.testMode === undefined).length;
+  return { live, test, unknown: Math.max(0, total - live - test - archivedUnknown) };
 }
 
 export async function adminOverviewCounts(now = new Date()) {

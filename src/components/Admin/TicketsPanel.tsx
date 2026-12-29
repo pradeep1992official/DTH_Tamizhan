@@ -2,12 +2,13 @@ import { downloadAdminCsv } from '../../lib/adminTable';
 import { ServiceRequestRecordsPanel } from './ServiceRequestRecordsPanel';
 import React, { useEffect, useRef, useState } from 'react';
 import { Search } from '../../lib/icons';
-import { fullAddressSchema, pinCodeSchema, savedPinCode, type Ticket, type TicketStatus } from '../../lib/tickets';
+import { canArchiveTestTicket, fullAddressSchema, isArchivedTestTicket, pinCodeSchema, savedPinCode, type Ticket, type TicketStatus } from '../../lib/tickets';
 import { HelpAddressFields } from '../HelpAddressFields';
 import type { ServiceBrand } from '../../lib/serviceBrands';
 const transitions: Partial<Record<TicketStatus, TicketStatus[]>> = { open: ['in_progress', 'resolved', 'closed'], in_progress: ['resolved', 'closed'], paid: ['placed_with_company'], placed_with_company: ['resolved', 'closed'], resolved: ['closed'] };
 export function placementHoursLeft(ticket: Ticket, now: number) { return ticket.status === 'paid' && ticket.payment.paidAt ? Math.max(0, (Date.parse(ticket.payment.paidAt) + 24 * 3_600_000 - now) / 3_600_000) : null; }
 export function complaintRefundStatus(ticket: Ticket, now: number) {
+  if (isArchivedTestTicket(ticket)) return 'Archived test';
   if (ticket.type !== 'service_request' || ticket.status !== 'paid') return null;
   if (ticket.payment.status === 'refunding' || ticket.payment.refundId) return 'Refund in progress';
   const hours = placementHoursLeft(ticket, now);
@@ -47,6 +48,16 @@ export function TicketsPanel({ getAuthHeaders, initialSearch = '' }: { getAuthHe
   }, [type, initialType, queue]);
   useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 60_000); fetch('/api/service-brands', { cache: 'no-store' }).then(response => response.json()).then(data => setBrands(data.brands || [])).catch(() => {}); return () => clearInterval(timer); }, []);
   async function save(status?: TicketStatus) { if (!selected || busy) return; setBusy(true); setError(''); try { await api(`/${selected.id}`, { status: status || selected.status, companyRefNo: selected.companyRefNo, adminNotes: selected.adminNotes }); dirty.current = false; setSelected(null); await load(query); } catch (e) { setError(e instanceof Error ? e.message : 'Change failed.'); } finally { setBusy(false); } }
+  async function archiveTestTicket(archived: boolean) {
+    if (!selected || busy || !mayLeaveTicket()) return;
+    if (!window.confirm(archived ? 'Exclude this confirmed test ticket from Operations Overview? Payment and refund history will be preserved.' : 'Restore this test ticket to the normal ticket list?')) return;
+    setBusy(true); setError('');
+    try {
+      await api(`/${selected.id}/test-archive`, { archived, confirmed: true });
+      dirty.current = false; setSelected(null); await load(query);
+    } catch (e) { setError(e instanceof Error ? e.message : 'Test ticket could not be updated.'); }
+    finally { setBusy(false); }
+  }
   const detailEntries = selected ? Object.entries({
     Customer: selected.name,
     Phone: selected.phone,
@@ -113,7 +124,7 @@ export function TicketsPanel({ getAuthHeaders, initialSearch = '' }: { getAuthHe
     {cursor && <button className="admin-quiet" disabled={busy} onClick={() => void load(`${query}&cursor=${encodeURIComponent(cursor)}`, true)}>Load more</button>}
     {selected && <article className="rounded-lg border border-rule p-3 space-y-3" onChange={() => { dirty.current = true; }}>
       <header className="flex items-center justify-between gap-2"><div><p className="text-xs text-muted">{selected.type === 'service_request' ? 'Paid DTH complaint' : 'Help ticket'}</p><h3 className="font-semibold">{selected.ticketNo} - {selected.status.replace(/_/g, ' ')}</h3></div><button type="button" className="admin-quiet" onClick={closeTicketDetails}>Close details</button></header>
-      {attention && <p role="alert" className="text-error">{refundProviderStatus === 'failed' ? 'Provider reported a failed refund. Check the existing refund reference before taking further action.' : 'Refund needs attention. Check the existing payment or refund reference.'}</p>}
+      {attention && !isArchivedTestTicket(selected) && <p role="alert" className="text-error">{refundProviderStatus === 'failed' ? 'Provider reported a failed refund. Check the existing refund reference before taking further action.' : 'Refund needs attention. Check the existing payment or refund reference.'}</p>}
       {!selected.payment.required && ['open', 'in_progress'].includes(selected.status) && <form className="space-y-2 rounded border border-rule p-3" onSubmit={async event => {
         event.preventDefault(); const values = new FormData(event.currentTarget); setBusy(true); setError('');
         try { await api(`/${selected.id}/reclassify`, { route: values.get('route'), reason: values.get('reason') }); dirty.current = false; await open(selected.id); await load(query); }
@@ -127,6 +138,10 @@ export function TicketsPanel({ getAuthHeaders, initialSearch = '' }: { getAuthHe
       <section className="space-y-2"><h4 className="text-sm font-semibold">Ticket details</h4>
         <dl className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-sm">{detailEntries.map(([key, value]) => <div key={key} className="min-w-0 rounded border border-rule bg-paper-2 p-2"><dt className="text-xs text-muted">{key}</dt><dd className="break-words">{value || '-'}{key === 'Phone' && value && <button className="admin-quiet ml-1" onClick={() => void navigator.clipboard.writeText(value).catch(() => setError('Copy is unavailable in this browser. Select the value to copy it.'))}>Copy</button>}</dd></div>)}</dl>
       </section>
+      {selected.type === 'service_request' && (isArchivedTestTicket(selected) || canArchiveTestTicket(selected)) && <div className="rounded border border-rule p-2 text-sm">
+        {isArchivedTestTicket(selected) ? <><p>Archived test record. Not included in operational refund counts. Payment and refund history retained.</p><button type="button" disabled={busy} className="admin-quiet" onClick={() => void archiveTestTicket(false)}>Restore test record</button></>
+          : <><p>For confirmed test data only.</p><button type="button" disabled={busy} className="admin-quiet" onClick={() => void archiveTestTicket(true)}>Archive test ticket</button></>}
+      </div>}
       <section className="space-y-1"><h4 className="text-sm font-semibold">Issue description</h4><p className="whitespace-pre-wrap rounded border border-rule p-2 text-sm">{selected.description}</p></section>
       {(selected.type === 'service_request' || (transitions[selected.status] || []).length > 0) && <section className="space-y-2 rounded border border-rule p-3">
         {selected.type === 'service_request' && <>

@@ -40,6 +40,7 @@ export const ticketSchema = z.object({
   issueCategory: z.string(), description: z.string().max(1000), orderId: z.string().optional(),
   status: ticketStatusSchema, statusHistory: z.array(z.object({ status: ticketStatusSchema, timestamp: z.string().datetime(), by: z.string(), type: z.enum(['support', 'dth_service', 'service_request']).optional(), event: z.string().max(100).optional() }).strict()),
   companyRefNo: z.string().max(120), adminNotes: z.string().max(3000),
+  adminTestArchived: z.boolean().optional(),
   payment: z.object({ required: z.boolean(), amount: z.number(), status: z.enum(['not_required', 'pending', 'paid', 'refunding', 'refunded', 'failed']),
     testMode: z.boolean().optional(),
     gatewayOrderId: z.string().nullable(), paymentId: z.string().nullable(), paidAt: z.string().datetime().nullable(),
@@ -51,3 +52,18 @@ export const ticketSchema = z.object({
   if (!statuses.includes(ticket.status) || ticket.payment.required !== (ticket.type === 'service_request') || ticket.payment.amount !== (ticket.type === 'service_request' ? 50 : 0)) context.addIssue({ code: 'custom', message: 'Invalid ticket lifecycle or amount.' });
 });
 export type Ticket = z.infer<typeof ticketSchema>;
+
+
+// Admin-only archival classification does not change the actual gateway payment mode.
+export function isArchivedTestTicket(ticket: Pick<Ticket, 'adminTestArchived' | 'payment'>): boolean {
+  return ticket.adminTestArchived === true && ticket.payment.testMode !== false;
+}
+export function isOperationalRefundTicket(ticket: Pick<Ticket, 'adminTestArchived' | 'payment'>): boolean {
+  return ticket.payment.testMode !== true && !isArchivedTestTicket(ticket);
+}
+
+// Missing gateway mode is eligible only for the specific legacy refunding case.
+export function canArchiveTestTicket(ticket: Pick<Ticket, 'type' | 'status' | 'payment'>): boolean {
+  return ticket.type === 'service_request' && ticket.payment.testMode !== false &&
+    (ticket.payment.testMode === true || (ticket.status === 'paid' && ticket.payment.status === 'refunding'));
+}
