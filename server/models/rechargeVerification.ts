@@ -3,7 +3,7 @@ import { normalizeSubscriberId } from '../../src/lib/subscriberValidation';
 import { lookupOperatorId, type DthLookupResponse } from '../../src/lib/dthLookup';
 import { PaymentError } from '../payments';
 
-// Only the match result is exposed, never the returned subscriber details.
+// Classification is proof-only; the explicit authenticated Check route separately allowlists display fields.
 export function classifyRechargeVerification(response: DthLookupResponse, subscriberId: string): 'verified' | 'not_found' | 'unavailable' {
   if (response.mode !== 'live') return 'unavailable';
   if (response.success && response.outcome === 'found' && response.details && Object.keys(response.details).length) {
