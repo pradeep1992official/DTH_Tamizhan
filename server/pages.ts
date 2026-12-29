@@ -17,6 +17,7 @@ import { createElement } from 'react';
 import { SignalLostPage } from '../src/components/SignalLostPage';
 import { ServerSignalPage } from '../src/components/ServerSignalPage';
 import { isResourceExhausted, logServerError } from './errorDiagnostics';
+import { pwaIdentity } from '../src/lib/pwaIdentity';
 
 const escapeHtml = (value: string) => value.replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]!));
 export function requestLanguage(req: Request): Language {
@@ -39,7 +40,12 @@ export function injectPageMetadata(html: string, pathname: string, lang: Languag
   const tag = (attribute: string, key: string, value: string) => `<meta ${attribute}="${key}" content="${escapeHtml(value)}" />`;
   const head = `<title>${escapeHtml(meta.title)}</title>\n${tag('name', 'description', meta.description)}\n${tag('name', 'robots', meta.noindex ? 'noindex, nofollow' : 'index, follow')}\n${tag('name', 'twitter:card', 'summary_large_image')}\n${tag('name', 'twitter:title', meta.title)}\n${tag('name', 'twitter:description', meta.description)}\n${tag('name', 'twitter:image', new URL(SOCIAL_PREVIEW_IMAGE, origin).href)}\n${tag('property', 'og:title', meta.title)}\n${tag('property', 'og:description', meta.description)}\n${tag('property', 'og:type', 'website')}\n${tag('property', 'og:url', url)}\n${tag('property', 'og:image', new URL(SOCIAL_PREVIEW_IMAGE, origin).href)}\n${tag('property', 'og:locale', lang === 'ta' ? 'ta_IN' : 'en_IN')}\n${meta.status === 200 ? `<link rel="canonical" href="${escapeHtml(url)}" />` : ''}`;
   if (!/<meta\s+charset=/i.test(html)) html = html.replace('</head>', '<meta charset="UTF-8" /></head>');
-  const icons = /<link\b[^>]*rel=["'][^"']*icon/i.test(html) ? '' : '<link rel="icon" type="image/png" href="/dth-tamizhan-logo.png?v=logo" /><link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180" /><link rel="manifest" href="/site.webmanifest" />';
+  // The browser receives the correct manifest before it evaluates installability.
+  // Replace the template defaults rather than adding a second, conflicting manifest.
+  const app = pwaIdentity(pathname);
+  html = html.replace(/<link\b(?=[^>]*rel=["'](?:icon|shortcut icon|apple-touch-icon|manifest)["'])[^>]*>/gi, '');
+  html = html.replace(/<meta\b(?=[^>]*name=["'](?:application-name|apple-mobile-web-app-title)["'])[^>]*>/gi, '');
+  const icons = `<link rel="icon" type="image/png" href="${app.favicon}" /><link rel="apple-touch-icon" href="${app.appleIcon}" sizes="180x180" /><link rel="manifest" href="${app.manifest}" />${tag('name', 'application-name', app.name)}${tag('name', 'apple-mobile-web-app-title', app.name)}`;
   const bootstrap = '<script id="dth-features" type="application/json">' + JSON.stringify({ rechargeEnabled: rechargeEnabled() }) + '</script>';
   const data = pageStructuredData(meta, origin);
   if (data && extraSchema.length) {

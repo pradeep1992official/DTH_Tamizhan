@@ -4,7 +4,9 @@ import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
 import './index.css';
 import { registerAppWorker } from './lib/pwa';
+import { initializePwaInstall } from './lib/pwaInstall';
 import { observePushAccount, listenForJobPush, pushDevice } from './lib/technicianPush';
+initializePwaInstall();
 observePushAccount();
 // Keep account cleanup eager; download messaging only for devices with job alerts.
 let listening = false;

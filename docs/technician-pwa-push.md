@@ -1,6 +1,8 @@
 # Technician app installation and job push
 
-The footer offers **Install app**. Chromium uses its native install prompt; Safari shows Home Screen instructions. The app opens `/technician/jobs`. Installing and opting into notifications are separate actions. On iPhone/iPad, install from Safari before enabling alerts.
+Customers install **DTH Tamizhan** from the home or account page and launch the customer homepage. Technicians install **DTH Technician** from the jobs menu or profile and launch their job dashboard. Each page serves a separate manifest with its own stable ID and icon; technician scope is `/technician/`. Native installation prompts are captured at startup and never reused across portal boundaries. iPhone/iPad users can use Safari → Share → Add to Home Screen. Installing and opting into notifications are separate actions.
+
+Existing installs using the old shared manifest ID `/` may continue opening the old technician route or displaying the placeholder icon until the browser refreshes metadata. The ID is retained for the customer app; existing technicians should remove the old shortcut and install DTH Technician from the jobs portal. No account, job history, or payment data is changed. Test both apps on Android Chrome, Samsung Internet and iOS Safari, including installing both, opening each from the launcher, and tapping a technician job notification.
 
 The service worker is bundled locally from `src/pwa-sw.ts` during `npm run build`. It caches only the offline information page and app icons. It never caches authenticated pages, API responses, payments or customer data. Requests and acceptance still require an internet connection.
 

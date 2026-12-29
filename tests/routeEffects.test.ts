@@ -24,7 +24,7 @@ beforeEach(() => {
   vi.useFakeTimers(); hooks.slots = []; hooks.location = { key: 'recharge', pathname: '/recharge', search: '', hash: '' }; hooks.type = 'POP';
   events = new Map(); observers = [];
   doc = { body: {}, documentElement: { scrollHeight: 4000, style: { setProperty: vi.fn() } }, querySelector: () => ({ getBoundingClientRect: () => ({ height: 160 }) }), getElementById: vi.fn(() => null) };
-  win = { scrollX: 0, scrollY: 0, innerHeight: 900,
+  win = { scrollX: 0, scrollY: 0, innerHeight: 900, location: { reload: vi.fn() },
     addEventListener: (name: string, callback: () => void) => { if (!events.has(name)) events.set(name, new Set()); events.get(name)!.add(callback); },
     removeEventListener: (name: string, callback: () => void) => events.get(name)?.delete(callback),
     scrollTo: vi.fn(({ left, top }) => { win.scrollX = left; win.scrollY = Math.min(top, Math.max(0, doc.documentElement.scrollHeight - win.innerHeight)); emit('scroll'); }),
@@ -58,4 +58,12 @@ it('honors an explicit custom-top-up destination and focuses the amount field be
   hooks.location = { key: 'topup', pathname: '/recharge', search: '?operator=dish_tv&topup=1', hash: '#custom-recharge-card' }; hooks.type = 'PUSH'; render();
   expect(scrollIntoView).toHaveBeenCalledWith({ block: 'start', behavior: 'instant' });
   expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+});
+
+it('loads a new document when switching customer and technician install identities', () => {
+  render();
+  hooks.location = { key: 'account', pathname: '/account', search: '', hash: '' }; hooks.type = 'PUSH'; render();
+  expect(win.location.reload).not.toHaveBeenCalled();
+  hooks.location = { key: 'technician', pathname: '/technician/jobs', search: '', hash: '' }; render();
+  expect(win.location.reload).toHaveBeenCalledTimes(1);
 });

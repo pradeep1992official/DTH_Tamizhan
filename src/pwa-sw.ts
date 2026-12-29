@@ -39,6 +39,6 @@ onBackgroundMessage(getMessaging(initializeApp(config)), payload => {
   if (data?.kind !== 'technician_job' || Number(data.expiresAt) <= Date.now()) return;
   return worker.registration.showNotification('New service request', {
     body: `PIN ${data.pinCode} · ${data.issueType}. Tap to view available jobs.`,
-    icon: '/icon-192.png', badge: '/icon-192.png', tag: data.notificationId, data: { url: '/technician/jobs' },
+    icon: '/technician-icon-192.png', badge: '/technician-icon-192.png', tag: data.notificationId, data: { url: '/technician/jobs' },
   });
 });

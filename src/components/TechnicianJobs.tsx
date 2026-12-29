@@ -9,6 +9,7 @@ import { serviceVisitLabel, serviceVisitToday, type ServiceVisitSlot } from '../
 import { unsuccessfulVisitReasons, type UnsuccessfulVisitReason } from '../lib/technicianJobReasons';
 import './technician.css';
 import { TechnicianPush } from './TechnicianPush';
+import { InstallApp } from './InstallApp';
 
 type Job = {
   id: string;
@@ -447,9 +448,10 @@ export function TechnicianJobs({ user, lang, onOpenAuth, onLanguageChange, onSig
           }}>
             <summary aria-label={say('Menu', 'பட்டி')}><Menu size={23} aria-hidden="true" /></summary>
             <nav aria-label={say('Technician menu', 'தொழில்நுட்ப நிபுணர் பட்டி')}>
+              <InstallApp lang={lang} role="technician" />
               <Link to="/technician/signup">{say('Technician profile', 'சுயவிவரம்')}</Link>
-              <Link to="/help">{say('Get help', 'உதவி பெறவும்')}</Link>
-              <Link to="/">{say('DTH Tamizhan home', 'DTH தமிழன் முகப்பு')}</Link>
+              <Link to="/help" reloadDocument>{say('Get help', 'உதவி பெறவும்')}</Link>
+              <Link to="/" reloadDocument>{say('DTH Tamizhan home', 'DTH தமிழன் முகப்பு')}</Link>
               {user && <button type="button" onClick={event => {
                 const menu = event.currentTarget.closest('details');
                 if (menu) menu.open = false;
