@@ -9,7 +9,7 @@ export function pageStructuredData(meta: PageMetadata, origin: string) {
   const url = new URL(meta.path, origin).href;
   const guide = findFaqGuide(meta.path);
   const location = findServiceLocation(meta.path);
-  const organization = { '@type': 'Organization', '@id': site + '#organization', name: 'DTH Tamizhan', legalName: BUSINESS_DETAILS.legalName, url: site, telephone: BUSINESS_DETAILS.phone, email: BUSINESS_DETAILS.email, logo: new URL('/icon-512.png', origin).href };
+  const organization = { '@type': 'Organization', '@id': site + '#organization', name: 'DTH Tamizhan', legalName: BUSINESS_DETAILS.legalName, url: site, telephone: BUSINESS_DETAILS.phone, email: BUSINESS_DETAILS.email, logo: new URL('/dth-tamizhan-logo.png?v=share-20261230', origin).href };
   const website = { '@type': 'WebSite', '@id': site + '#website', name: 'DTH Tamizhan', url: site, publisher: { '@id': organization['@id'] } };
   const page = { '@type': guide ? 'FAQPage' : ['/faq', '/locations'].includes(meta.path) ? 'CollectionPage' : 'WebPage', '@id': url + '#webpage', url, name: meta.title, description: meta.description, isPartOf: { '@id': website['@id'] },
     ...(guide ? { inLanguage: 'en', mainEntity: guide.questions.map(item => ({ '@type': 'Question', name: item.question, acceptedAnswer: { '@type': 'Answer', text: item.answer } })) } : {}),

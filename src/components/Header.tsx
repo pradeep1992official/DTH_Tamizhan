@@ -168,7 +168,7 @@ export const Header: React.FC<HeaderProps> = ({
           aria-label={translations[currentLang].uiDTHTamizhanHome}
         >
           <span className="brand-logo-mark" aria-hidden="true">
-            <img className="brand-logo-image" src="/dth-tamizhan-logo-64.webp" srcSet="/dth-tamizhan-logo-64.webp 64w, /dth-tamizhan-logo-128.webp 128w" sizes="44px" width="1024" height="1024" alt="" />
+            <img className="brand-logo-image" src="/dth-tamizhan-logo-64.webp?v=brand-20261230" srcSet="/dth-tamizhan-logo-64.webp?v=brand-20261230 64w, /dth-tamizhan-logo-128.webp?v=brand-20261230 128w" sizes="48px" width="128" height="128" alt="" />
           </span>
           <span className="brand-title">{t.brandTitle}</span>
         </Link>

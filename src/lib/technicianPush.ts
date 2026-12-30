@@ -43,6 +43,6 @@ export async function listenForJobPush(callback: () => void) {
     if (auth?.currentUser?.uid !== pushDevice()?.uid) return;
     if (payload.data?.kind !== 'technician_job' || Number(payload.data.expiresAt) <= Date.now()) return;
     callback(); const registration = await registerAppWorker();
-    await registration.showNotification('New service request', { body: `PIN ${payload.data.pinCode} · ${payload.data.issueType}. Tap to view available jobs.`, icon: '/technician-icon-192.png', tag: payload.data.notificationId, data: { url: '/technician/jobs' } });
+    await registration.showNotification('New service request', { body: `PIN ${payload.data.pinCode} · ${payload.data.issueType}. Tap to view available jobs.`, icon: '/technician-icon-192.png?v=brand-20261230', tag: payload.data.notificationId, data: { url: '/technician/jobs' } });
   });
 }

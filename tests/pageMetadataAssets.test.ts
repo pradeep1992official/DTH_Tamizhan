@@ -27,8 +27,8 @@ describe('page-specific metadata and icons (QA-19 / QA-20)', () => {
     expect(doc.title).toBe(pageMetadata('/plans').title);
     expect(elements.get('description').content).toBe(pageMetadata('/plans').description);
     expect(elements.get('canonical').href).toBe('https://example.test/plans');
-    expect(elements.get('og:image').content).toBe('https://example.test/dth-tamizhan-logo.png?v=share-20261227');
-    expect(elements.get('twitter:image').content).toBe('https://example.test/dth-tamizhan-logo.png?v=share-20261227');
+    expect(elements.get('og:image').content).toBe('https://example.test/dth-tamizhan-logo.png?v=share-20261230');
+    expect(elements.get('twitter:image').content).toBe('https://example.test/dth-tamizhan-logo.png?v=share-20261230');
     updatePageMetadata(doc, '/admin/reports', 'ta', 'https://example.test');
     expect(elements.get('robots').content).toContain('noindex'); expect(doc.documentElement.lang).toBe('ta');
     updatePageMetadata(doc, '/missing', 'en', 'https://example.test');
@@ -38,8 +38,8 @@ describe('page-specific metadata and icons (QA-19 / QA-20)', () => {
   it('declares ICO, PNG, apple-touch and manifest assets with valid image headers', () => {
     const html = fs.readFileSync('index.html', 'utf8');
     for (const path of ['dth-tamizhan-logo.png', 'apple-touch-icon.png', 'site.webmanifest']) { expect(html).toContain('/' + path); expect(fs.existsSync('public/' + path)).toBe(true); }
-    expect(html).toContain('property="og:image" content="https://dthtamizhan.in/dth-tamizhan-logo.png?v=share-20261227"');
-    expect(html).toContain('name="twitter:image" content="https://dthtamizhan.in/dth-tamizhan-logo.png?v=share-20261227"');
+    expect(html).toContain('property="og:image" content="https://dthtamizhan.in/dth-tamizhan-logo.png?v=share-20261230"');
+    expect(html).toContain('name="twitter:image" content="https://dthtamizhan.in/dth-tamizhan-logo.png?v=share-20261230"');
     const share = fs.readFileSync('public/dth-tamizhan-logo.png');
     expect(share.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a');
     expect(share.readUInt32BE(16)).toBe(1024);

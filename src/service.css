@@ -994,10 +994,10 @@ html[lang="ta"] :is(.task-language,.tabular-nums) { unicode-bidi: isolate; }
 
 .app-header-inner{padding-block:10px}
 .app-header #brand-logo-btn{flex-shrink:0;gap:10px;padding:0;border-radius:6px}
-.brand-logo-mark{position:relative;display:block;flex-shrink:0;width:48px;height:44px;border-radius:6px;background:#fff;overflow:hidden}
-.brand-logo-image{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:block;width:64px;height:64px;max-width:none;object-fit:contain}
+.brand-logo-mark{position:relative;display:block;flex-shrink:0;width:48px;height:44px;border-radius:6px;background:#fff9f0;overflow:hidden}
+.brand-logo-image{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:block;width:100%;height:100%;max-width:100%;object-fit:contain}
 .brand-title{color:var(--color-ivory);font-size:18px;font-weight:700;line-height:1.25;white-space:nowrap}
-@media(max-width:640px){.app-header #brand-logo-btn{gap:8px}.brand-logo-mark{width:44px;height:40px}.brand-logo-image{width:58px;height:58px}.brand-title{font-size:15px}}
+@media(max-width:640px){.app-header #brand-logo-btn{gap:8px}.brand-logo-mark{width:44px;height:40px}.brand-logo-image{width:100%;height:100%}.brand-title{font-size:15px}}
 .app-header{position:sticky;top:0;z-index:var(--z-sticky-nav)}
 .app-header-inner{min-height:64px;flex-wrap:nowrap;gap:16px}
 .app-header #brand-logo-btn{text-decoration:none}

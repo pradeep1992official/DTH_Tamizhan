@@ -101,12 +101,12 @@ describe('SEO indexing and preview regressions', () => {
     for (const key of ['card', 'title', 'description', 'image']) {
       expect(html.match(new RegExp(`name="twitter:${key}"`, 'g'))).toHaveLength(1);
     }
-    expect(html).toContain('name="twitter:image" content="https://example.test/dth-tamizhan-logo.png?v=share-20261227"');
-    expect(html).toContain('property="og:image" content="https://example.test/dth-tamizhan-logo.png?v=share-20261227"');
+    expect(html).toContain('name="twitter:image" content="https://example.test/dth-tamizhan-logo.png?v=share-20261230"');
+    expect(html).toContain('property="og:image" content="https://example.test/dth-tamizhan-logo.png?v=share-20261230"');
     expect(html.match(/property="og:image"/g)).toHaveLength(1);
     for (const lang of ['en', 'ta'] as const) {
       const home = injectPageMetadata(template, '/', lang, 'https://example.test');
-      expect(home).toContain('property="og:image" content="https://example.test/dth-tamizhan-logo.png?v=share-20261227"');
+      expect(home).toContain('property="og:image" content="https://example.test/dth-tamizhan-logo.png?v=share-20261230"');
     }
   });
   it('does not describe private or error pages as a business', () => {
