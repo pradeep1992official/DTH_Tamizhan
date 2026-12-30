@@ -19,7 +19,7 @@ export function SignalLostPage({ recharge = clientRechargeEnabled(), currentLang
   return <>
     <link rel="stylesheet" href="/assets/channel-not-found.css" />
     <section className="signal-page" aria-labelledby="signal-page-title">
-      <div className="signal-eyebrow"><span className="signal-brand-mark" aria-hidden="true">DTH</span><span>DTH TAMIZHAN <span aria-hidden="true">/</span> {text('SIGNAL CHECK', 'சிக்னல் சோதனை')}</span></div>
+      <div className="signal-eyebrow"><span className="signal-brand-mark" aria-hidden="true"><img src="/dth-tamizhan-logo-64.webp?v=brand-20261230" alt="" width="32" height="32" /></span><span>DTH TAMIZHAN <span aria-hidden="true">/</span> {text('SIGNAL CHECK', 'சிக்னல் சோதனை')}</span></div>
       <div className="signal-layout">
         <div className="signal-tv" aria-hidden="true">
           <div className="signal-screen">

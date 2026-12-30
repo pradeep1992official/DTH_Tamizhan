@@ -702,7 +702,7 @@ export function MainApp() {
         <div className="app-footer-inner">
           <div className="footer-overview">
             <Link to="/" className="footer-brand" aria-label={t.uiDTHTamizhanHome}>
-              <span className="brand-logo-mark" aria-hidden="true"><img className="brand-logo-image" src="/dth-tamizhan-logo-64.webp" srcSet="/dth-tamizhan-logo-64.webp 64w, /dth-tamizhan-logo-128.webp 128w" sizes="44px" width="1024" height="1024" alt="" /></span>
+              <span className="brand-logo-mark" aria-hidden="true"><img className="brand-logo-image" src="/dth-tamizhan-logo-64.webp?v=brand-20261230" srcSet="/dth-tamizhan-logo-64.webp?v=brand-20261230 64w, /dth-tamizhan-logo-128.webp?v=brand-20261230 128w" sizes="48px" width="128" height="128" alt="" /></span>
               <span className="footer-brand-title">{t.brandTitle}</span>
             </Link>
             <p className="footer-tagline">{recharge ? t.brandTagline : t.launchTagline}</p>

@@ -8,15 +8,15 @@ export const pwaIdentities = {
   customer: {
     name: 'DTH Tamizhan',
     manifest: '/site.webmanifest',
-    appleIcon: '/apple-touch-icon.png?v=brand-20261229',
-    favicon: '/dth-tamizhan-logo.png?v=logo',
+    appleIcon: '/apple-touch-icon.png?v=brand-20261230',
+    favicon: '/favicon.png?v=brand-20261230',
     startUrl: '/',
   },
   technician: {
     name: 'DTH Technician',
     manifest: '/technician.webmanifest',
-    appleIcon: '/technician-icon-180.png',
-    favicon: '/technician-icon-192.png',
+    appleIcon: '/technician-icon-180.png?v=brand-20261230',
+    favicon: '/technician-icon-192.png?v=brand-20261230',
     startUrl: '/technician/jobs',
   },
 } as const;

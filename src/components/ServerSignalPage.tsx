@@ -15,7 +15,7 @@ export function ServerSignalPage({ recharge = clientRechargeEnabled(), currentLa
     <link rel="stylesheet" href="/assets/server-signal-error.css" />
     <section className="server-error-page" aria-labelledby="server-error-title">
       <div className="server-error-card">
-        <header className="server-error-header"><a href="/" aria-label="DTH Tamizhan home"><span className="server-error-brand-mark">DTH</span>DTH TAMIZHAN</a><span className="server-error-badge">ERR 500 <span aria-hidden="true">·</span> {text('SIGNAL LOST', 'சிக்னல் இல்லை')}</span></header>
+        <header className="server-error-header"><a href="/" aria-label="DTH Tamizhan home"><span className="server-error-brand-mark" aria-hidden="true"><img src="/dth-tamizhan-logo-64.webp?v=brand-20261230" alt="" width="32" height="32" /></span>DTH TAMIZHAN</a><span className="server-error-badge">ERR 500 <span aria-hidden="true">·</span> {text('SIGNAL LOST', 'சிக்னல் இல்லை')}</span></header>
         <div className="server-error-main">
           <div className="server-error-art" aria-hidden="true">
             <div className="server-error-rain" />

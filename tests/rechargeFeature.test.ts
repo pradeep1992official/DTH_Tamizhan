@@ -93,6 +93,6 @@ it('serves exactly one matching install manifest and iOS app name on direct rout
     expect(html.match(/rel="manifest"/g)).toHaveLength(1);
     expect(html).toContain(`rel="manifest" href="/${tech ? 'technician' : 'site'}.webmanifest"`);
     expect(html).toContain(`name="apple-mobile-web-app-title" content="${tech ? 'DTH Technician' : 'DTH Tamizhan'}"`);
-    expect(html).toContain(tech ? '/technician-icon-180.png' : '/apple-touch-icon.png?v=brand-20261229');
+    expect(html).toContain(tech ? '/technician-icon-180.png?v=brand-20261230' : '/apple-touch-icon.png?v=brand-20261230');
   }
 });

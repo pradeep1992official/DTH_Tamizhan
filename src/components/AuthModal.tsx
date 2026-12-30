@@ -2,7 +2,6 @@ import { ConsentNotice } from './ConsentNotice';
 import { savedReferralCode, saveReferralCode } from '../lib/useRewards';
 import { authModalCopy } from '../lib/authModalCopy';
 ﻿import React, { useEffect, useRef, useState } from 'react';
-import { ShieldCheck } from '../lib/icons';
 import { Smartphone, ArrowRight, ArrowLeft, Mail, LoaderCircle, Eye, EyeOff } from '../lib/icons';
 import type { Language, UserProfile } from '../types';
 import { auth, db, isFirebaseConfigured } from '../lib/firebase';
@@ -191,7 +190,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, currentLa
       onOpenAutoFocus={() => { previousFocus.current = document.activeElement as HTMLElement; }}
       onCloseAutoFocus={event => { event.preventDefault(); previousFocus.current?.focus(); }}>
       <DialogHeader className="signin-header">
-        {!createdAccount && (formVisible || googlePending) ? <Button type="button" variant="ghost" size="icon" className="signin-back" disabled={busy} aria-label={text('Back to sign in', '\u0b89\u0bb3\u0bcd\u0ba8\u0bc1\u0bb4\u0bc8\u0bb5\u0bc1\u0b95\u0bcd\u0b95\u0bc1\u0ba4\u0bcd \u0ba4\u0bbf\u0bb0\u0bc1\u0bae\u0bcd\u0baa\u0bb5\u0bc1\u0bae\u0bcd')} title={text('Back to sign in', '\u0b89\u0bb3\u0bcd\u0ba8\u0bc1\u0bb4\u0bc8\u0bb5\u0bc1\u0b95\u0bcd\u0b95\u0bc1\u0ba4\u0bcd \u0ba4\u0bbf\u0bb0\u0bc1\u0bae\u0bcd\u0baa\u0bb5\u0bc1\u0bae\u0bcd')} onClick={() => changeFlow('signin')}><ArrowLeft size={20} aria-hidden="true" /></Button> : <span className="signin-brand-mark"><ShieldCheck size={22} aria-hidden="true" /></span>}
+        {!createdAccount && (formVisible || googlePending) ? <Button type="button" variant="ghost" size="icon" className="signin-back" disabled={busy} aria-label={text('Back to sign in', '\u0b89\u0bb3\u0bcd\u0ba8\u0bc1\u0bb4\u0bc8\u0bb5\u0bc1\u0b95\u0bcd\u0b95\u0bc1\u0ba4\u0bcd \u0ba4\u0bbf\u0bb0\u0bc1\u0bae\u0bcd\u0baa\u0bb5\u0bc1\u0bae\u0bcd')} title={text('Back to sign in', '\u0b89\u0bb3\u0bcd\u0ba8\u0bc1\u0bb4\u0bc8\u0bb5\u0bc1\u0b95\u0bcd\u0b95\u0bc1\u0ba4\u0bcd \u0ba4\u0bbf\u0bb0\u0bc1\u0bae\u0bcd\u0baa\u0bb5\u0bc1\u0bae\u0bcd')} onClick={() => changeFlow('signin')}><ArrowLeft size={20} aria-hidden="true" /></Button> : <span className="signin-brand-mark" aria-hidden="true"><img src="/dth-tamizhan-logo-64.webp?v=brand-20261230" alt="" width="38" height="38" /></span>}
         <DialogTitle>{modalCopy.title}</DialogTitle>
         <DialogDescription>{modalCopy.description}</DialogDescription>
       </DialogHeader>

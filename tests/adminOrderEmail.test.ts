@@ -5,7 +5,7 @@ const payment = { id: 'pay_demo', orderId: 'order_demo', amount: 10, currency: '
 afterEach(() => vi.unstubAllEnvs());
 it('brands the alert with real logos, operational details and escaped customer data', () => {
   const email = adminOrderEmail(payment);
-  expect(email.htmlContent).toContain('https://dthtamizhan.in/dth-tamizhan-logo.png');
+  expect(email.htmlContent).toContain('https://dthtamizhan.in/icon-192.png?v=brand-20261230');
   expect(email.htmlContent).toContain('https://dthtamizhan.in/airtel_logo.png');
   expect(email.htmlContent).toContain('Customer &lt;script&gt;');
   expect(email.htmlContent).not.toContain('Customer <script>');

@@ -11,7 +11,7 @@ import { serviceTitle, searchDescription } from './seoText';
 import { isSearchLandingPath, searchLandingMetadata } from './searchLandingContent';
 
 // Version the share image URL so preview caches request the updated brand logo.
-export const SOCIAL_PREVIEW_IMAGE = '/dth-tamizhan-logo.png?v=share-20261227';
+export const SOCIAL_PREVIEW_IMAGE = '/dth-tamizhan-logo.png?v=share-20261230';
 
 export interface PageMetadata { title: string; description: string; status: 200 | 404 | 500; noindex: boolean; path: string }
 const pages: Record<string, { en: [string, string]; ta: [string, string] }> = {

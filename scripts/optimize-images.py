@@ -9,7 +9,6 @@ sources = [
 ]
 sources += [
     (ROOT / "public/images/dth-family-hero.webp", [480, 768, 1280]),
-    (ROOT / "public/dth-tamizhan-logo.png", [64, 128]),
 ]
 for path, widths in sources:
     with Image.open(path) as original:
