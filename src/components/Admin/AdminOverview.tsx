@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { AdminSiteTraffic } from './AdminSiteTraffic';
 
 const queues = [
   ['shopReview', 'Shop orders awaiting review', '/admin/shop?status=requested', 'Review stock before confirming'],
@@ -56,6 +57,7 @@ export function AdminOverview({ getAuthHeaders }: { getAuthHeaders: () => Promis
   const unavailable = !loading && (failed || queues.some(([id]) => counts[id] == null));
   const allUnavailable = failed || queues.every(([id]) => counts[id] == null);
   return <section aria-busy={loading}>
+    <AdminSiteTraffic getAuthHeaders={getAuthHeaders} />
     <div className="admin-overview-toolbar">
       <button type="button" className="admin-quiet" disabled={loading} onClick={() => { setLoading(true); setFailed(false); setVersion(value => value + 1); }}>Refresh queue counts</button>
       {loading && <p role="status">Loading queue counts...</p>}

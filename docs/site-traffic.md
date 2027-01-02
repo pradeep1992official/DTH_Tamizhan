@@ -1,0 +1,7 @@
+# Website traffic analytics
+
+This feature records anonymous, consented public page views via the same-origin API and existing Cloud Run structured stdout logs. No GA4 account, Firestore write, API key or external tracker is required. The admin overview queries only that service's tagged traffic events via the Cloud Logging API using application default credentials. The runtime identity needs logging.logEntries.list; logging.googleapis.com must be enabled. No IAM role is changed by this code.
+
+The dashboard shows today and the current Monday-start week (Asia/Kolkata), last 30 days, seven-day daily visitors/views, sources, pages and devices. Unique visitors are distinct browser identifiers, not people; opt-outs, blockers, storage clearing, multiple devices and bot filtering affect the estimate. No historical backfill is implied. Log retention determines available history; the default Cloud Logging bucket retains 30 days. No names, IPs (in custom event payload), subscriber IDs, query strings, full URLs or payment data are sent. Normal infrastructure request logging remains separate. Browser identifiers expire after 30 days; users may decline or revoke in Privacy. The backend stores a SHA-256 hash and emits aggregated responses only. Local development uses a bounded in-memory dataset; never test production with synthetic traffic.
+
+Reports are cached for one minute and capped at 20,000 events. Incomplete reports explicitly show lower bounds. Query failure appears as unavailable, not zero. No payments, order or customer records are changed.
