@@ -9,6 +9,8 @@ import { paymentAuthHeaders } from './lib/paymentAuth';
 const MyBookings = React.lazy(() => import('./components/NewConnection/MyBookings').then(module => ({ default: module.MyBookings })));
 import { connectionCacheKey, ownedConnections, readConnectionCache } from './lib/connectionCache';
 import { RouteEffects } from './components/RouteEffects';
+import { SiteTraffic } from './components/SiteTraffic';
+import { isUserAdmin } from './types';
 const AccountPage = React.lazy(() => import('./components/AccountPage').then(module => ({ default: module.AccountPage })));
 const CustomerHistoryPage = React.lazy(() => import('./components/CustomerHistoryPage').then(module => ({ default: module.CustomerHistoryPage })));
 const SupportTicketsPage = React.lazy(() => import('./components/SupportTicketsPage').then(module => ({ default: module.SupportTicketsPage })));
@@ -562,6 +564,7 @@ export function MainApp() {
         currentTheme={currentTheme}
       />}
 
+      <SiteTraffic excluded={authInitializing || Boolean(user && (user.role !== 'customer' || user.is_worker || user.is_plan_admin || isUserAdmin(user)))} lang={currentLang} />
       {/* Main Content View Container */}
       <main id="main-content" className={`app-main${showTechnicianDashboard ? ' app-main-technician' : ''}`}>
         {connectionError && <p role="alert" className="border border-rule rounded-lg p-3 my-3 text-error">{connectionError}</p>}

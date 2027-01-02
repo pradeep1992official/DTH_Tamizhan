@@ -43,6 +43,7 @@ import { adminTicketsRouter } from './server/routes/adminTickets';
 import { aiRouter } from './server/routes/ai';
 import { shopRouter } from './server/routes/shop';
 import { coreRouter } from './server/routes/core';
+import { siteTrafficRouter } from './server/routes/siteTraffic';
 
 dotenv.config();
 
@@ -95,6 +96,7 @@ async function startServer() {
 
   // 4. Mount MVC API routes
   app.use(coreRouter);
+  app.use(siteTrafficRouter);
   app.use(shopRouter);
   app.use(ordersRouter);
   app.use(paymentsRouter);
