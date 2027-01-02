@@ -15,7 +15,7 @@
     "lint": "tsc --noEmit",
     "check:i18n": "tsx scripts/check-localization.ts",
     "test": "vitest run",
-    "test:unit": "vitest run tests/calculateSavings.test.ts tests/filterAndSortPlans.test.ts tests/excelParser.test.ts tests/adminCustomerRenewal.test.ts tests/adminCustomerDeletionUI.test.tsx tests/rechargeVerification.test.ts tests/rechargeVerificationRoute.test.ts tests/rechargeVerificationCopy.test.ts tests/rechargeCheckDetails.test.tsx tests/rechargePlanHandoff.test.tsx tests/rechargeStatus.test.ts tests/adminOrderEmail.test.ts tests/shop.test.ts tests/shopRoute.test.ts tests/shopPayment.test.ts tests/pwaIdentity.test.ts tests/pageMetadataAssets.test.ts tests/rechargeFeature.test.ts tests/routeEffects.test.ts",
+    "test:unit": "vitest run tests/calculateSavings.test.ts tests/filterAndSortPlans.test.ts tests/excelParser.test.ts tests/adminCustomerRenewal.test.ts tests/adminCustomerDeletionUI.test.tsx tests/rechargeVerification.test.ts tests/rechargeVerificationRoute.test.ts tests/rechargeVerificationCopy.test.ts tests/rechargeCheckDetails.test.tsx tests/rechargePlanHandoff.test.tsx tests/rechargeStatus.test.ts tests/adminOrderEmail.test.ts tests/shop.test.ts tests/shopRoute.test.ts tests/shopPayment.test.ts tests/pwaIdentity.test.ts tests/pageMetadataAssets.test.ts tests/rechargeFeature.test.ts tests/routeEffects.test.ts tests/siteTraffic.test.ts tests/siteTrafficRoute.test.ts",
     "test:rules": "npx vitest run tests/firestore.rules.test.ts tests/newConnectionCatalog.rules.test.ts",
     "test:emulator": "npm exec --yes --package=firebase-tools@16.0.1 -- firebase emulators:exec --project demo-dth-tamizhan --only firestore \"npm run test:rules\"",
     "backfill:connection-ledger": "tsx scripts/backfill-new-connection-ledger.ts",
